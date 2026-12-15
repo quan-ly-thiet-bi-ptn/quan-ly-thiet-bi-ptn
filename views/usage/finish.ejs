@@ -1,0 +1,39 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/usage">Nhật ký sử dụng</a> / <a href="/equipment/<%= l.equipment_id %>" class="mono"><%= l.code %></a></div>
+    <h1>Kết thúc sử dụng</h1>
+    <p class="muted"><%= l.code %> – <%= l.name %></p>
+  </div>
+</div>
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title"><%- icon('clipboard') %> Lượt sử dụng</h2>
+    <dl class="dl">
+      <dt>Người sử dụng</dt><dd><%= l.user_name || '—' %></dd>
+      <dt>Bắt đầu</dt><dd><%= h.fmtDateTime(l.start_at) %></dd>
+      <dt>Mục đích / phép thử</dt><dd><%= l.purpose || '—' %></dd>
+      <dt>Mã mẫu</dt><dd><%= l.sample_ref || '—' %></dd>
+      <dt>Tình trạng trước</dt><dd><%= L.condition[l.condition_before] %></dd>
+    </dl>
+  </section>
+  <form class="card" method="post" action="/usage/<%= l.id %>/finish" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="stack">
+      <div class="field"><label for="end_local">Thời gian kết thúc</label><input id="end_local" type="datetime-local" name="end_local" value="<%= endLocal %>" required<%- errors.end_local ? ' aria-invalid="true" aria-describedby="err-end"' : '' %>><% if (errors.end_local) { %><span class="field-error" id="err-end"><%= errors.end_local %></span><% } %></div>
+      <fieldset class="form-section">
+        <legend>Tình trạng thiết bị sau khi dùng</legend>
+        <div class="stack">
+          <label class="check"><input type="radio" name="condition_after" value="ok" checked> <span>Bình thường</span></label>
+          <label class="check"><input type="radio" name="condition_after" value="issue"> <span>Có vấn đề — chuyển sang báo cáo sự cố</span></label>
+        </div>
+      </fieldset>
+      <div class="field"><label for="notes">Ghi chú thêm</label><textarea id="notes" name="notes" rows="2"></textarea></div>
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="/equipment/<%= l.equipment_id %>?tab=usage">Huỷ</a>
+      <button class="btn btn-primary" type="submit"><%- icon('stop') %> Kết thúc sử dụng</button>
+    </div>
+  </form>
+</div>
+<%- include('../partials/bottom') %>

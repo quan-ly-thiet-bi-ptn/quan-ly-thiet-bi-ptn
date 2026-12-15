@@ -1,0 +1,102 @@
+<%- include('partials/top') %>
+<%
+  const kpis = [
+    { label: 'Thiết bị đang quản lý', value: counts.total, icon: 'microscope', tone: 'info', href: '/equipment' },
+    { label: 'Quá hạn hiệu chuẩn', value: counts.cal_overdue, icon: 'alert', tone: counts.cal_overdue ? 'danger' : 'success', href: '/equipment?due=cal_overdue' },
+    { label: `Sắp hạn hiệu chuẩn (${h.ALERT_DAYS} ngày)`, value: counts.cal_soon, icon: 'gauge', tone: counts.cal_soon ? 'warning' : 'success', href: '/equipment?due=cal_soon' },
+    { label: 'Đến hạn bảo trì', value: counts.maint_due, icon: 'wrench', tone: counts.maint_due ? 'warning' : 'success', href: '/equipment?due=maint_due' },
+    { label: 'Hỏng / đang bảo trì', value: counts.down, icon: 'x', tone: counts.down ? 'danger' : 'success', href: '/equipment?status=broken' },
+    { label: 'Đang được sử dụng', value: active.length, icon: 'clock', tone: 'neutral', href: '/usage?view=active' },
+  ];
+  const statusOrder = ['in_use', 'standby', 'calibrating', 'maintenance', 'broken', 'retired'];
+  const totalAll = statusOrder.reduce((s, k) => s + (byStatus[k] || 0), 0);
+%>
+<div class="page-head">
+  <div>
+    <h1>Xin chào, <%= user.full_name %></h1>
+    <p class="muted">Hôm nay <%= h.fmtDate(today) %> · Tình hình thiết bị phòng thử nghiệm</p>
+  </div>
+  <div class="actions">
+    <% if (can('usage.create')) { %><a class="btn btn-success" href="/usage/new"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
+    <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/new"><%- icon('plus') %> Thêm thiết bị</a><% } %>
+  </div>
+</div>
+
+<section class="kpis" aria-label="Chỉ số chính">
+  <% kpis.forEach((k) => { %>
+    <a class="kpi" href="<%= k.href %>">
+      <span class="kpi-icon tone-<%= k.tone %>"><%- icon(k.icon, 20) %></span>
+      <span><span class="kpi-value"><%= k.value %></span><br><span class="kpi-label"><%= k.label %></span></span>
+    </a>
+  <% }) %>
+</section>
+
+<% if (totalAll) { %>
+<section class="card">
+  <h2 class="card-title">Phân bố trạng thái thiết bị</h2>
+  <% let x = 0; %>
+  <svg class="status-bar" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="<%= statusOrder.filter((k) => byStatus[k]).map((k) => L.status[k] + ': ' + byStatus[k]).join(', ') %>">
+    <% statusOrder.forEach((k) => { if (!byStatus[k]) return; const w = byStatus[k] / totalAll * 100; %><rect class="seg-<%= L.statusTone[k] %>" x="<%= x %>" y="0" width="<%= w %>" height="4"><title><%= L.status[k] %>: <%= byStatus[k] %></title></rect><% x += w; }) %>
+  </svg>
+  <ul class="legend">
+    <% statusOrder.forEach((k) => { if (!byStatus[k]) return; %>
+      <li><a href="/equipment?status=<%= k %>"><span class="badge tone-<%= L.statusTone[k] %>"><%= L.status[k] %></span> <strong><%= byStatus[k] %></strong></a></li>
+    <% }) %>
+  </ul>
+</section>
+<% } %>
+
+<div class="grid-2">
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title"><%- icon('alert') %> Cảnh báo hiệu chuẩn</h2><a class="btn btn-sm btn-ghost" href="/calibrations">Xem lịch</a></div>
+    <ul class="list">
+      <% if (!calOverdue.length && !calSoon.length) { %><li class="list-empty">Không có thiết bị quá hạn hoặc sắp đến hạn hiệu chuẩn.</li><% } %>
+      <% calOverdue.concat(calSoon).forEach((e) => { const s = h.dueState(e.next_calibration_date, today); %>
+        <li>
+          <div class="list-main"><a class="cell-title mono" href="/equipment/<%= e.id %>?tab=calibration"><%= e.code %></a> <span><%= e.name %></span><div class="cell-sub"><%= e.location || '' %> · Hạn <%= h.fmtDate(e.next_calibration_date) %></div></div>
+          <span class="badge tone-<%= h.dueTone[s] %>"><%= h.dueText(e.next_calibration_date, today) %></span>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title"><%- icon('wrench') %> Sự cố & sửa chữa đang mở</h2><a class="btn btn-sm btn-ghost" href="/maintenance">Xem tất cả</a></div>
+    <ul class="list">
+      <% if (!openIssues.length) { %><li class="list-empty">Không có sự cố đang mở.</li><% } %>
+      <% openIssues.forEach((m) => { %>
+        <li>
+          <div class="list-main"><a class="cell-title mono" href="/equipment/<%= m.equipment_id %>?tab=maintenance"><%= m.code %></a> <span><%= m.title %></span><div class="cell-sub"><%= L.maintKind[m.kind] %> · <%= h.fmtDate(m.reported_date) %></div></div>
+          <span class="badge tone-<%= L.maintStatusTone[m.status] %>"><%= L.maintStatus[m.status] %></span>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title"><%- icon('clock') %> Đến hạn bảo trì</h2><a class="btn btn-sm btn-ghost" href="/maintenance?view=schedule">Xem lịch</a></div>
+    <ul class="list">
+      <% if (!maintDue.length) { %><li class="list-empty">Không có thiết bị đến hạn bảo trì.</li><% } %>
+      <% maintDue.forEach((e) => { const s = h.dueState(e.next_maintenance_date, today); %>
+        <li>
+          <div class="list-main"><a class="cell-title mono" href="/equipment/<%= e.id %>?tab=maintenance"><%= e.code %></a> <span><%= e.name %></span><div class="cell-sub">Hạn <%= h.fmtDate(e.next_maintenance_date) %></div></div>
+          <span class="badge tone-<%= h.dueTone[s] %>"><%= h.dueText(e.next_maintenance_date, today) %></span>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title"><%- icon('clipboard') %> Thiết bị đang được sử dụng</h2><a class="btn btn-sm btn-ghost" href="/usage">Nhật ký</a></div>
+    <ul class="list">
+      <% if (!active.length) { %><li class="list-empty">Hiện không có thiết bị nào đang được sử dụng.</li><% } %>
+      <% active.forEach((l) => { %>
+        <li>
+          <div class="list-main"><a class="cell-title mono" href="/equipment/<%= l.equipment_id %>?tab=usage"><%= l.code %></a> <span><%= l.name %></span><div class="cell-sub"><%= l.user_name %> · từ <%= h.fmtDateTime(l.start_at) %><%= l.purpose ? ' · ' + l.purpose : '' %></div></div>
+          <% if (l.user_id === user.id || can('usage.manage')) { %><a class="btn btn-sm" href="/usage/<%= l.id %>/finish"><%- icon('stop', 14) %> Kết thúc</a><% } %>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+</div>
+<%- include('partials/bottom') %>

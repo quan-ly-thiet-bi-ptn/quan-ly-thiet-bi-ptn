@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tem thiết bị <%= e.code %></title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Fira+Sans:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body class="label-page">
+  <div class="label-toolbar">
+    <button type="button" class="btn btn-primary" data-print><%- icon('printer') %> In tem</button>
+    <a class="btn" href="/equipment/<%= e.id %>"><%- icon('back') %> Về hồ sơ thiết bị</a>
+  </div>
+  <div class="label">
+    <img src="/equipment/<%= e.id %>/qr.svg" alt="Mã QR thiết bị <%= e.code %>">
+    <div>
+      <% if (orgName) { %><div class="label-org"><%= orgName %></div><% } %>
+      <div class="label-code"><%= e.code %></div>
+      <div class="label-name"><%= e.name %></div>
+      <table>
+        <% if (e.serial_no) { %><tr><td>S/N:</td><td><%= e.serial_no %></td></tr><% } %>
+        <% if (e.location) { %><tr><td>Vị trí:</td><td><%= e.location %></td></tr><% } %>
+        <tr><td>Hạn HC:</td><td><strong><%= h.fmtDate(e.next_calibration_date) || '—' %></strong></td></tr>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

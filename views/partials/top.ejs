@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof title !== 'undefined' && title ? title + ' · ' : '' %><%= appName %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Bỏ qua đến nội dung chính</a>
+<%
+  const nav = [
+    { href: '/', label: 'Tổng quan', icon: 'dashboard', match: (p) => p === '/' },
+    { href: '/equipment', label: 'Thiết bị', icon: 'microscope', match: (p) => p.startsWith('/equipment') },
+    { href: '/calibrations', label: 'Hiệu chuẩn', icon: 'gauge', match: (p) => p.startsWith('/calibrations') },
+    { href: '/maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', match: (p) => p.startsWith('/maintenance') },
+    { href: '/usage', label: 'Nhật ký sử dụng', icon: 'clipboard', match: (p) => p.startsWith('/usage') },
+  ];
+  if (can('users.manage')) nav.push({ href: '/users', label: 'Người dùng', icon: 'users', match: (p) => p.startsWith('/users') });
+  if (can('audit.view')) nav.push({ href: '/audit', label: 'Nhật ký hệ thống', icon: 'shield', match: (p) => p.startsWith('/audit') });
+%>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Điều hướng chính">
+    <div class="brand">
+      <span class="brand-mark"><%- icon('flask', 20) %></span>
+      <span class="brand-text">
+        <strong><%= appName %></strong>
+        <% if (orgName) { %><small><%= orgName %></small><% } %>
+      </span>
+    </div>
+    <nav>
+      <ul class="nav">
+        <% nav.forEach(function (item) { const active = item.match(currentPath); %>
+          <li><a href="<%= item.href %>" class="nav-link<%= active ? ' is-active' : '' %>"<%- active ? ' aria-current="page"' : '' %>><%- icon(item.icon) %><span><%= item.label %></span></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+    <div class="sidebar-foot">
+      <a href="/account" class="user-chip">
+        <span class="avatar" aria-hidden="true"><%= (user.full_name || user.username).trim().split(/\s+/).pop().charAt(0).toUpperCase() %></span>
+        <span class="user-meta"><strong><%= user.full_name %></strong><small><%= L.role[user.role] %></small></span>
+      </a>
+      <form method="post" action="/logout">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-ghost btn-block"><%- icon('logout') %> Đăng xuất</button>
+      </form>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop" data-sidebar-close hidden></div>
+  <div class="main-wrap">
+    <header class="topbar">
+      <button type="button" class="btn btn-icon menu-toggle" data-sidebar-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Mở menu"><%- icon('menu', 22) %></button>
+      <form class="topbar-search" method="get" action="/equipment" role="search">
+        <label for="global-q" class="sr-only">Tìm thiết bị</label>
+        <%- icon('search') %>
+        <input id="global-q" type="search" name="q" placeholder="Tìm theo mã, tên, serial thiết bị…" autocomplete="off">
+      </form>
+    </header>
+    <main id="main" class="content" tabindex="-1">
+      <% if (flash) { %>
+        <div class="alert alert-<%= flash.type %>" role="status"><%- icon(flash.type === 'success' ? 'check' : 'alert') %><span><%= flash.message %></span></div>
+      <% } %>

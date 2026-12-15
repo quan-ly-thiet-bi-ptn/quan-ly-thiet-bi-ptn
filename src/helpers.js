@@ -1,0 +1,188 @@
+// Hàm tiện ích, nhãn tiếng Việt, định dạng ngày và icon SVG (Lucide, giấy phép ISC).
+const TZ = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
+const ALERT_DAYS = Number(process.env.ALERT_DAYS || 30);
+
+const labels = {
+  status: {
+    in_use: 'Đang sử dụng',
+    standby: 'Dự phòng',
+    calibrating: 'Đang hiệu chuẩn',
+    maintenance: 'Đang bảo trì',
+    broken: 'Hỏng / chờ sửa',
+    retired: 'Ngưng sử dụng',
+  },
+  statusTone: { in_use: 'success', standby: 'neutral', calibrating: 'info', maintenance: 'warning', broken: 'danger', retired: 'muted' },
+  calType: { calibration: 'Hiệu chuẩn', verification: 'Kiểm định', intermediate_check: 'Kiểm tra giữa kỳ' },
+  calResult: { pass: 'Đạt', conditional: 'Đạt có điều kiện', fail: 'Không đạt' },
+  calResultTone: { pass: 'success', conditional: 'warning', fail: 'danger' },
+  maintKind: { preventive: 'Bảo trì định kỳ', repair: 'Sửa chữa', incident: 'Sự cố' },
+  maintKindTone: { preventive: 'info', repair: 'warning', incident: 'danger' },
+  maintStatus: { open: 'Chờ xử lý', in_progress: 'Đang xử lý', done: 'Hoàn thành' },
+  maintStatusTone: { open: 'danger', in_progress: 'warning', done: 'success' },
+  role: { admin: 'Quản trị viên', manager: 'Quản lý thiết bị', analyst: 'Kiểm nghiệm viên' },
+  condition: { ok: 'Bình thường', issue: 'Có vấn đề' },
+  action: { create: 'Tạo mới', update: 'Cập nhật', delete: 'Xoá', login: 'Đăng nhập', upload: 'Tải tệp lên', finish: 'Kết thúc sử dụng', password: 'Đổi mật khẩu' },
+  entity: { equipment: 'Thiết bị', calibration: 'Hiệu chuẩn', maintenance: 'Bảo trì/Sự cố', usage: 'Nhật ký sử dụng', attachment: 'Tệp đính kèm', user: 'Người dùng' },
+};
+
+// Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD.
+function todayVN() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+// Giờ hiện tại theo VN, dạng YYYY-MM-DDTHH:mm (cho input datetime-local).
+function nowLocalInput() {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date())
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+// 'YYYY-MM-DDTHH:mm' (giờ VN) → chuỗi timestamptz có offset.
+function localInputToTs(v) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null;
+  return `${v}:00+07:00`;
+}
+
+function tsToLocalInput(ts) {
+  if (!ts) return '';
+  const d = ts instanceof Date ? ts : new Date(ts);
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  const s = typeof d === 'string' ? d.slice(0, 10) : todayFromDate(d);
+  const [y, m, day] = s.split('-');
+  return `${day}/${m}/${y}`;
+}
+
+function todayFromDate(d) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+function fmtDateTime(ts) {
+  if (!ts) return '';
+  const d = ts instanceof Date ? ts : new Date(ts);
+  return new Intl.DateTimeFormat('vi-VN', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+}
+
+function fmtMoney(n) {
+  if (n === null || n === undefined || n === '') return '';
+  return new Intl.NumberFormat('vi-VN').format(Number(n)) + ' đ';
+}
+
+function fmtSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function addMonths(dateStr, months) {
+  if (!dateStr || !months) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + Number(months), 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, lastDay));
+  return target.toISOString().slice(0, 10);
+}
+
+function addDays(dateStr, days) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function daysBetween(fromStr, toStr) {
+  const a = Date.parse(fromStr + 'T00:00:00Z');
+  const b = Date.parse(toStr + 'T00:00:00Z');
+  return Math.round((b - a) / 86400000);
+}
+
+// Trạng thái hạn: overdue | soon | ok | none
+function dueState(dateStr, today = todayVN()) {
+  if (!dateStr) return 'none';
+  if (dateStr < today) return 'overdue';
+  if (dateStr <= addDays(today, ALERT_DAYS)) return 'soon';
+  return 'ok';
+}
+
+function dueText(dateStr, today = todayVN()) {
+  if (!dateStr) return 'Chưa có lịch';
+  const n = daysBetween(today, dateStr);
+  if (n < 0) return `Quá hạn ${-n} ngày`;
+  if (n === 0) return 'Đến hạn hôm nay';
+  return `Còn ${n} ngày`;
+}
+
+const dueTone = { overdue: 'danger', soon: 'warning', ok: 'success', none: 'muted' };
+
+// ---- Icon SVG (Lucide) ----
+const ICONS = {
+  dashboard: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+  microscope: '<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  clipboard: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  qr: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  menu: '<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
+  back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  stop: '<rect width="14" height="14" x="5" y="5" rx="1"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+};
+
+function icon(name, size = 18) {
+  const body = ICONS[name] || '';
+  return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+
+// ---- Đọc dữ liệu form ----
+const str = (v, max = 500) => {
+  if (v === undefined || v === null) return null;
+  const s = String(v).trim();
+  return s === '' ? null : s.slice(0, max);
+};
+const dateOrNull = (v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null);
+const intOrNull = (v) => {
+  if (v === undefined || v === null || String(v).trim() === '') return null;
+  const n = Number.parseInt(String(v).replace(/[^\d-]/g, ''), 10);
+  return Number.isFinite(n) ? n : null;
+};
+const oneOf = (v, allowed, fallback) => (allowed.includes(v) ? v : fallback);
+
+function csvCell(v) {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+module.exports = {
+  TZ, ALERT_DAYS, labels, todayVN, nowLocalInput, localInputToTs, tsToLocalInput,
+  fmtDate, fmtDateTime, fmtMoney, fmtSize, addMonths, addDays, daysBetween, dueState, dueText, dueTone,
+  icon, str, dateOrNull, intOrNull, oneOf, csvCell,
+};

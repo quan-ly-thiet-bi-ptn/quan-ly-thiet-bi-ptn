@@ -1,0 +1,32 @@
+<%- include('../partials/top') %>
+<%
+  const isEdit = !!u.id;
+  const v = (k) => (u[k] === null || u[k] === undefined ? '' : u[k]);
+  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${errors[k]}</span>` : '';
+  const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/users">Người dùng</a></div>
+    <h1><%= isEdit ? 'Sửa tài khoản' : 'Thêm người dùng' %></h1>
+  </div>
+</div>
+<% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
+<form class="card" method="post" action="<%= isEdit ? '/users/' + u.id : '/users' %>" novalidate autocomplete="off">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field"><label for="full_name">Họ và tên <span class="req">*</span></label><input id="full_name" name="full_name" value="<%= v('full_name') %>" maxlength="120" required<%- inv('full_name') %>><%- err('full_name') %></div>
+    <div class="field"><label for="username">Tên đăng nhập <span class="req">*</span></label><input id="username" name="username" class="mono" value="<%= v('username') %>" maxlength="60" autocapitalize="none" required<%- inv('username') %> placeholder="VD: nguyenvana"><%- err('username') %></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" value="<%= v('email') %>" maxlength="160"<%- inv('email') %>><%- err('email') %></div>
+    <div class="field"><label for="role">Vai trò</label>
+      <select id="role" name="role"<%- inv('role') %>><% Object.entries(L.role).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('role') === k ? ' selected' : '' %>><%= l %></option><% }) %></select><%- err('role') %></div>
+    <div class="field"><label for="password"><%= isEdit ? 'Đặt lại mật khẩu' : 'Mật khẩu' %><% if (!isEdit) { %> <span class="req">*</span><% } %></label><input id="password" type="password" name="password" autocomplete="new-password" minlength="8"<%- errors.password ? inv('password') : ' aria-describedby="pw-help"' %>><small class="help" id="pw-help"><%= isEdit ? 'Để trống nếu không đổi. ' : '' %>Tối thiểu 8 ký tự. Người dùng nên tự đổi sau lần đăng nhập đầu.</small><%- err('password') %></div>
+    <div class="field"><span class="label">Trạng thái</span>
+      <label class="check"><input type="checkbox" name="active" value="1"<%= u.active ? ' checked' : '' %>> <span>Tài khoản đang hoạt động</span></label><%- err('active') %></div>
+  </div>
+  <div class="form-actions">
+    <a class="btn" href="/users">Huỷ</a>
+    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản' %></button>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

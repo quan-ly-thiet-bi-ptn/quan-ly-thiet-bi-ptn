@@ -1,0 +1,122 @@
+# Phần mềm quản lý thiết bị phòng thử nghiệm
+
+Ứng dụng web quản lý thiết bị phòng thử nghiệm, có các phân hệ phục vụ yêu cầu về thiết bị của ISO/IEC 17025:
+
+| Phân hệ | Chức năng |
+|---|---|
+| **Hồ sơ thiết bị** | Lý lịch thiết bị (mã, model, serial, hãng, vị trí, người phụ trách, phạm vi đo, độ chính xác…), tài liệu đính kèm, **mã QR + in tem**, xuất Excel (CSV) |
+| **Hiệu chuẩn / kiểm định** | Ghi nhận kết quả, lưu giấy chứng nhận, tự tính hạn kế tiếp theo chu kỳ, cảnh báo sắp đến hạn / quá hạn |
+| **Bảo trì & sự cố** | Kế hoạch bảo trì định kỳ, sửa chữa, báo cáo sự cố, chi phí, cập nhật trạng thái thiết bị |
+| **Nhật ký sử dụng** | Bắt đầu / kết thúc sử dụng, mục đích, mã mẫu, tình trạng trước/sau; tình trạng sau là "Có vấn đề" thì chuyển sang trang báo sự cố |
+| **Tổng quan** | Bảng chỉ số và danh sách cảnh báo |
+| **Người dùng & nhật ký hệ thống** | 3 vai trò, lưu vết mọi thao tác |
+
+**Vai trò**
+
+- **Quản trị viên**: toàn quyền, quản lý tài khoản, xoá thiết bị.
+- **Quản lý thiết bị**: thêm/sửa thiết bị, hiệu chuẩn, bảo trì, xử lý sự cố, tài liệu.
+- **Kiểm nghiệm viên**: xem hồ sơ, ghi nhật ký sử dụng, báo sự cố.
+
+**Công nghệ:** Node.js 20+, Express 5, EJS, PostgreSQL (Neon). Không cần bước build.
+
+---
+
+## 1. Chạy thử trên máy
+
+```powershell
+npm install
+copy .env.example .env      # rồi điền ADMIN_PASSWORD, SESSION_SECRET
+npm run seed:demo           # (tuỳ chọn) tạo dữ liệu mẫu
+npm run dev
+```
+
+Mở <http://localhost:3000> và đăng nhập bằng `ADMIN_USERNAME` / `ADMIN_PASSWORD` trong `.env`.
+Khi `DATABASE_URL` để trống, ứng dụng dùng **PGlite** (PostgreSQL chạy ngay trong Node, dữ liệu lưu ở `data/pglite`), nên không cần cài PostgreSQL.
+
+---
+
+## 2. Đưa mã nguồn lên GitHub
+
+1. Tạo repository mới (nên để **Private**) trên <https://github.com/new>. Không tick README hay .gitignore.
+2. Trong thư mục dự án:
+
+```powershell
+git remote add origin https://github.com/<tai-khoan>/<ten-repo>.git
+git branch -M main
+git push -u origin main
+```
+
+> File `.env` và thư mục `data/` đã nằm trong `.gitignore`, nên mật khẩu và dữ liệu cục bộ không bị đẩy lên GitHub.
+
+---
+
+## 3. Tạo CSDL miễn phí trên Neon
+
+1. Đăng ký tại <https://neon.tech> (gói **Free**).
+2. **Create project**, region nên chọn **AWS Asia Pacific (Singapore)**.
+3. Mở **Connection Details** và sao chép chuỗi kết nối, dạng:
+   `postgresql://user:password@ep-xxxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`
+
+Không cần tạo bảng. Ứng dụng tự tạo bảng ở lần chạy đầu tiên.
+
+---
+
+## 4. Deploy miễn phí lên Render
+
+1. Đăng ký <https://render.com> bằng tài khoản GitHub.
+2. **New → Blueprint**, chọn repository vừa đẩy lên. Render đọc file `render.yaml` và tạo sẵn web service.
+3. Điền các biến môi trường Render yêu cầu:
+   - `DATABASE_URL`: chuỗi kết nối Neon ở bước 3.
+   - `ADMIN_PASSWORD`: mật khẩu tài khoản `admin` (tối thiểu 8 ký tự).
+   - `ORG_NAME`: tên đơn vị, hiển thị trên giao diện và tem QR.
+   - `SESSION_SECRET`: Render tự sinh.
+4. Bấm **Apply**. Sau 2–3 phút, website chạy tại `https://<ten-service>.onrender.com`.
+5. Đăng nhập bằng `admin` và mật khẩu vừa đặt. Vào **Người dùng** để tạo tài khoản cho nhân viên.
+
+Mỗi lần `git push` lên nhánh `main`, Render tự deploy lại.
+
+### Giới hạn của gói miễn phí
+
+| | Giới hạn | Ảnh hưởng |
+|---|---|---|
+| Render Free | Service "ngủ" sau 15 phút không có truy cập | Lần mở đầu tiên sau đó chờ khoảng 30–60 giây |
+| Render Free | 750 giờ chạy mỗi tháng | Đủ cho 1 service chạy cả tháng |
+| Neon Free | 0,5 GB dung lượng | Đủ cho hàng nghìn thiết bị. Tệp đính kèm lưu trong CSDL, nên hạn chế tải ảnh lớn (giới hạn 10 MB/tệp) |
+
+Để dùng ổn định lâu dài, có thể nâng Render lên gói Starter, hoặc chuyển sang Hostinger (Business/VPS) mà **không cần sửa code**: chỉ cần chạy `npm start` với cùng các biến môi trường.
+
+---
+
+## 5. Biến môi trường
+
+| Biến | Bắt buộc | Mô tả |
+|---|---|---|
+| `DATABASE_URL` | Có (production) | Chuỗi kết nối PostgreSQL / Neon |
+| `SESSION_SECRET` | Có (production) | Chuỗi bí mật ngẫu nhiên để ký cookie |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Lần đầu | Tạo tài khoản quản trị khi CSDL chưa có quản trị viên |
+| `APP_NAME`, `ORG_NAME` | Không | Tên hiển thị |
+| `ALERT_DAYS` | Không | Số ngày cảnh báo trước hạn (mặc định 30) |
+| `BASE_URL` | Không | URL công khai, dùng để tạo mã QR (mặc định lấy theo tên miền đang truy cập) |
+| `APP_TIMEZONE` | Không | Mặc định `Asia/Ho_Chi_Minh` |
+
+---
+
+## 6. Cấu trúc thư mục
+
+```
+db/schema.sql        Cấu trúc CSDL (tự chạy khi khởi động)
+src/server.js        Khởi tạo Express, bảo mật, phiên đăng nhập
+src/db.js            Kết nối PostgreSQL / PGlite
+src/middleware.js    Phân quyền, CSRF, session store, nhật ký hệ thống
+src/routes/          equipment, calibrations, maintenance, usage, users, dashboard, auth
+views/               Giao diện EJS
+public/              CSS, JS, favicon
+render.yaml          Cấu hình deploy Render
+```
+
+## 7. Bảo mật
+
+- Mật khẩu băm bằng bcrypt. Đăng nhập bị giới hạn 10 lần sai trong 15 phút.
+- Mọi biểu mẫu có token chống CSRF. Cookie phiên là `HttpOnly`, `SameSite=Lax` và `Secure` khi chạy production.
+- Helmet + Content-Security-Policy, không dùng script inline.
+- Mọi thao tác thêm / sửa / xoá được lưu trong **Nhật ký hệ thống**.

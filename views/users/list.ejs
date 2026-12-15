@@ -1,0 +1,36 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Người dùng</h1>
+    <p class="muted"><%= users.filter((u) => u.active).length %> tài khoản đang hoạt động</p>
+  </div>
+  <div class="actions"><a class="btn btn-primary" href="/users/new"><%- icon('plus') %> Thêm người dùng</a></div>
+</div>
+<section class="card">
+  <h2 class="card-title">Phân quyền</h2>
+  <dl class="dl">
+    <dt><span class="badge tone-danger pill-role">Quản trị viên</span></dt><dd>Toàn quyền, quản lý tài khoản người dùng, xoá thiết bị.</dd>
+    <dt><span class="badge tone-info pill-role">Quản lý thiết bị</span></dt><dd>Thêm/sửa hồ sơ thiết bị, ghi nhận hiệu chuẩn, bảo trì, xử lý sự cố, quản lý tài liệu và nhật ký.</dd>
+    <dt><span class="badge tone-neutral pill-role">Kiểm nghiệm viên</span></dt><dd>Xem toàn bộ hồ sơ, ghi nhật ký sử dụng, báo cáo sự cố.</dd>
+  </dl>
+</section>
+<section class="card card-flush">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th></th></tr></thead>
+      <tbody>
+        <% users.forEach((u) => { %>
+          <tr>
+            <td><div class="cell-title"><%= u.full_name %></div><div class="cell-sub"><%= u.email || '' %></div></td>
+            <td class="mono"><%= u.username %></td>
+            <td><span class="badge tone-<%= { admin: 'danger', manager: 'info', analyst: 'neutral' }[u.role] %>"><%= L.role[u.role] %></span></td>
+            <td><span class="badge tone-<%= u.active ? 'success' : 'muted' %>"><%= u.active ? 'Hoạt động' : 'Đã khoá' %></span></td>
+            <td class="nowrap"><%= u.last_login_at ? h.fmtDateTime(u.last_login_at) : 'Chưa đăng nhập' %></td>
+            <td><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/users/<%= u.id %>/edit" aria-label="Sửa <%= u.username %>"><%- icon('edit', 16) %></a></div></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/bottom') %>

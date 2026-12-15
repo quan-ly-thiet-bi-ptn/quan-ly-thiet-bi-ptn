@@ -1,0 +1,27 @@
+# Render Blueprint — tạo web service miễn phí từ repo GitHub.
+services:
+  - type: web
+    name: quan-ly-thiet-bi-ptn
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ORG_NAME
+        sync: false
+      - key: APP_TIMEZONE
+        value: Asia/Ho_Chi_Minh

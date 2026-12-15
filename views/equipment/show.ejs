@@ -1,0 +1,233 @@
+<%- include('../partials/top') %>
+<%
+  const cs = h.dueState(e.next_calibration_date, today);
+  const ms = h.dueState(e.next_maintenance_date, today);
+  const tabs = [
+    { key: 'info', label: 'Thông tin', icon: 'file' },
+    { key: 'calibration', label: 'Hiệu chuẩn', icon: 'gauge', n: calibrations.length },
+    { key: 'maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', n: maintenance.length },
+    { key: 'usage', label: 'Nhật ký sử dụng', icon: 'clipboard', n: usage.length },
+    { key: 'files', label: 'Tài liệu', icon: 'upload', n: files.length },
+  ];
+  const blocked = ['broken', 'retired'].includes(e.status);
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/equipment">Thiết bị</a> / <span class="mono"><%= e.code %></span></div>
+    <h1><%= e.name %> <span class="badge tone-<%= L.statusTone[e.status] %>"><%= L.status[e.status] %></span></h1>
+    <p class="muted"><span class="mono"><%= e.code %></span><%= e.model ? ' · ' + e.model : '' %><%= e.location ? ' · ' + e.location : '' %></p>
+  </div>
+  <div class="actions">
+    <% if (can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
+    <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo sự cố</a><% } %>
+    <a class="btn" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer') %> In tem QR</a>
+    <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/<%= e.id %>/edit"><%- icon('edit') %> Sửa</a><% } %>
+  </div>
+</div>
+
+<% if (cs === 'overdue') { %>
+  <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn hiệu chuẩn</strong> (<%= h.fmtDate(e.next_calibration_date) %>). Không sử dụng cho phép thử cho đến khi được hiệu chuẩn lại.</span></div>
+<% } %>
+<% if (activeUsage.length) { %>
+  <div class="alert alert-info" role="status"><%- icon('clock') %><span>Đang được sử dụng bởi <strong><%= activeUsage.map((u) => u.user_name).join(', ') %></strong> từ <%= h.fmtDateTime(activeUsage[0].start_at) %>. <a href="/usage/<%= activeUsage[0].id %>/finish">Kết thúc sử dụng</a></span></div>
+<% } %>
+
+<div class="due-grid">
+  <div class="due-box tone-<%= h.dueTone[cs] %>">
+    <span class="small">Hạn hiệu chuẩn</span>
+    <strong><%= h.fmtDate(e.next_calibration_date) || 'Chưa có' %></strong>
+    <span class="small"><%= h.dueText(e.next_calibration_date, today) %><%= e.calibration_interval_months ? ' · chu kỳ ' + e.calibration_interval_months + ' tháng' : '' %></span>
+  </div>
+  <div class="due-box tone-<%= h.dueTone[ms] %>">
+    <span class="small">Hạn bảo trì</span>
+    <strong><%= h.fmtDate(e.next_maintenance_date) || 'Chưa có' %></strong>
+    <span class="small"><%= h.dueText(e.next_maintenance_date, today) %><%= e.maintenance_interval_months ? ' · chu kỳ ' + e.maintenance_interval_months + ' tháng' : '' %></span>
+  </div>
+  <div class="due-box tone-neutral">
+    <span class="small">Sự cố / sửa chữa đang mở</span>
+    <strong><%= maintenance.filter((m) => m.kind !== 'preventive' && m.status !== 'done').length %></strong>
+    <span class="small">Tổng <%= maintenance.length %> bản ghi bảo trì</span>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Hồ sơ thiết bị">
+  <% tabs.forEach((t) => { %>
+    <a href="?tab=<%= t.key %>" class="<%= tab === t.key ? 'is-active' : '' %>"<%- tab === t.key ? ' aria-current="page"' : '' %>><%- icon(t.icon, 16) %> <%= t.label %><% if (t.n !== undefined) { %> <span class="count"><%= t.n %></span><% } %></a>
+  <% }) %>
+</nav>
+
+<% if (tab === 'info') { %>
+<div class="grid-3">
+  <section class="card">
+    <h2 class="card-title">Lý lịch thiết bị</h2>
+    <dl class="dl">
+      <dt>Mã thiết bị</dt><dd class="mono"><%= e.code %></dd>
+      <dt>Tên thiết bị</dt><dd><%= e.name %></dd>
+      <dt>Nhóm</dt><dd><%= e.category || '—' %></dd>
+      <dt>Model</dt><dd><%= e.model || '—' %></dd>
+      <dt>Số serial</dt><dd class="mono"><%= e.serial_no || '—' %></dd>
+      <dt>Hãng sản xuất / Xuất xứ</dt><dd><%= e.manufacturer || '—' %></dd>
+      <dt>Nhà cung cấp</dt><dd><%= e.supplier || '—' %></dd>
+      <dt>Vị trí</dt><dd><%= e.location || '—' %></dd>
+      <dt>Bộ phận</dt><dd><%= e.department || '—' %></dd>
+      <dt>Người phụ trách</dt><dd><%= e.responsible_name || '—' %></dd>
+      <dt>Ngày mua</dt><dd><%= h.fmtDate(e.purchase_date) || '—' %></dd>
+      <dt>Ngày đưa vào sử dụng</dt><dd><%= h.fmtDate(e.in_service_date) || '—' %></dd>
+      <dt>Phạm vi đo</dt><dd><%= e.measuring_range || '—' %></dd>
+      <dt>Độ chính xác</dt><dd><%= e.accuracy || '—' %></dd>
+      <% if (e.specs) { %><dt>Thông số khác</dt><dd class="prewrap"><%= e.specs %></dd><% } %>
+      <% if (e.notes) { %><dt>Ghi chú</dt><dd class="prewrap"><%= e.notes %></dd><% } %>
+      <dt>Cập nhật lần cuối</dt><dd><%= h.fmtDateTime(e.updated_at) %></dd>
+    </dl>
+  </section>
+  <div class="stack">
+    <section class="card">
+      <h2 class="card-title"><%- icon('qr') %> Mã QR</h2>
+      <div class="qr-box">
+        <img src="/equipment/<%= e.id %>/qr.svg" alt="Mã QR mở hồ sơ thiết bị <%= e.code %>" width="120" height="120">
+        <div class="stack">
+          <p class="small muted">Dán tem lên thiết bị. Quét mã để mở hồ sơ, ghi nhật ký sử dụng hoặc báo sự cố.</p>
+          <a class="btn btn-sm" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer', 16) %> In tem</a>
+        </div>
+      </div>
+    </section>
+    <% if (can('equipment.delete')) { %>
+    <section class="card">
+      <h2 class="card-title">Vùng nguy hiểm</h2>
+      <p class="small muted">Xoá thiết bị sẽ xoá toàn bộ hồ sơ hiệu chuẩn, bảo trì, nhật ký và tài liệu. Nếu thiết bị chỉ ngưng sử dụng, hãy đổi trạng thái thành “Ngưng sử dụng”.</p>
+      <form method="post" action="/equipment/<%= e.id %>/delete" class="mt-3" data-confirm="Xoá vĩnh viễn thiết bị <%= e.code %> và toàn bộ hồ sơ liên quan? Thao tác này không thể hoàn tác.">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-danger" type="submit"><%- icon('trash') %> Xoá thiết bị</button>
+      </form>
+    </section>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
+<% if (tab === 'calibration') { %>
+<section class="card card-flush">
+  <div class="card-head">
+    <h2 class="card-title">Lịch sử hiệu chuẩn / kiểm định</h2>
+    <% if (can('calibration.write')) { %><a class="btn btn-primary btn-sm" href="/calibrations/new?equipment_id=<%= e.id %>"><%- icon('plus', 16) %> Ghi nhận kết quả</a><% } %>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Ngày thực hiện</th><th>Loại</th><th>Đơn vị thực hiện</th><th>Số giấy CN</th><th>Kết quả</th><th>Hạn kế tiếp</th><th></th></tr></thead>
+      <tbody>
+        <% if (!calibrations.length) { %><tr class="empty-row"><td colspan="7">Chưa có bản ghi hiệu chuẩn.</td></tr><% } %>
+        <% calibrations.forEach((c) => { %>
+          <tr>
+            <td class="nowrap"><%= h.fmtDate(c.performed_date) %></td>
+            <td><%= L.calType[c.type] %></td>
+            <td><%= c.provider || '—' %><% if (c.notes) { %><div class="cell-sub"><%= c.notes %></div><% } %></td>
+            <td class="mono"><%= c.certificate_no || '—' %><% if (c.file_count > 0) { %><div class="cell-sub"><%= c.file_count %> tệp đính kèm</div><% } %></td>
+            <td><span class="badge tone-<%= L.calResultTone[c.result] %>"><%= L.calResult[c.result] %></span></td>
+            <td class="nowrap"><%= h.fmtDate(c.due_date) || '—' %></td>
+            <td><% if (can('calibration.write')) { %><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/edit" aria-label="Sửa bản ghi"><%- icon('edit', 16) %></a></div><% } %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<% if (tab === 'maintenance') { %>
+<section class="card card-flush">
+  <div class="card-head">
+    <h2 class="card-title">Bảo trì, sửa chữa & sự cố</h2>
+    <div class="actions">
+      <% if (can('incident.create')) { %><a class="btn btn-sm" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert', 16) %> Báo sự cố</a><% } %>
+      <% if (can('maintenance.write')) { %><a class="btn btn-primary btn-sm" href="/maintenance/new?equipment_id=<%= e.id %>"><%- icon('plus', 16) %> Thêm bản ghi</a><% } %>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th>Thực hiện</th><th>Trạng thái</th><th class="right">Chi phí</th><th></th></tr></thead>
+      <tbody>
+        <% if (!maintenance.length) { %><tr class="empty-row"><td colspan="7">Chưa có bản ghi bảo trì hay sự cố.</td></tr><% } %>
+        <% maintenance.forEach((m) => { %>
+          <tr>
+            <td class="nowrap"><%= h.fmtDate(m.reported_date) %><% if (m.performed_date) { %><div class="cell-sub">Xong: <%= h.fmtDate(m.performed_date) %></div><% } %></td>
+            <td><span class="badge no-dot tone-<%= L.maintKindTone[m.kind] %>"><%= L.maintKind[m.kind] %></span></td>
+            <td><div class="cell-title"><%= m.title %></div><% if (m.description) { %><div class="cell-sub prewrap"><%= m.description %></div><% } %><div class="cell-sub">Ghi nhận: <%= m.created_by_name || '—' %></div></td>
+            <td><%= m.performed_by || '—' %></td>
+            <td><span class="badge tone-<%= L.maintStatusTone[m.status] %>"><%= L.maintStatus[m.status] %></span></td>
+            <td class="num"><%= h.fmtMoney(m.cost) || '—' %></td>
+            <td><% if (can('maintenance.write')) { %><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/edit" aria-label="Sửa bản ghi"><%- icon('edit', 16) %></a></div><% } %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<% if (tab === 'usage') { %>
+<section class="card card-flush">
+  <div class="card-head">
+    <h2 class="card-title">Nhật ký sử dụng (100 lượt gần nhất)</h2>
+    <% if (can('usage.create') && !blocked) { %><a class="btn btn-success btn-sm" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play', 16) %> Bắt đầu sử dụng</a><% } %>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Người sử dụng</th><th>Bắt đầu</th><th>Kết thúc</th><th>Mục đích / Mẫu</th><th>Tình trạng</th><th></th></tr></thead>
+      <tbody>
+        <% if (!usage.length) { %><tr class="empty-row"><td colspan="6">Chưa có nhật ký sử dụng.</td></tr><% } %>
+        <% usage.forEach((u) => { %>
+          <tr>
+            <td><%= u.user_name || '—' %></td>
+            <td class="nowrap"><%= h.fmtDateTime(u.start_at) %></td>
+            <td class="nowrap"><%= u.end_at ? h.fmtDateTime(u.end_at) : '' %><% if (!u.end_at) { %><span class="badge tone-info">Đang sử dụng</span><% } %></td>
+            <td><%= u.purpose || '—' %><% if (u.sample_ref) { %><div class="cell-sub">Mẫu: <%= u.sample_ref %></div><% } %></td>
+            <td>
+              <div class="cell-sub">Trước: <%= L.condition[u.condition_before] %></div>
+              <% if (u.condition_after) { %><span class="badge no-dot tone-<%= u.condition_after === 'ok' ? 'success' : 'danger' %>">Sau: <%= L.condition[u.condition_after] %></span><% } %>
+            </td>
+            <td><% if (!u.end_at && (u.user_id === user.id || can('usage.manage'))) { %><a class="btn btn-sm" href="/usage/<%= u.id %>/finish"><%- icon('stop', 14) %> Kết thúc</a><% } %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<% if (tab === 'files') { %>
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">Tài liệu & giấy chứng nhận</h2></div>
+  <% if (can('attachment.write')) { %>
+    <form class="filters" method="post" action="/equipment/<%= e.id %>/attachments" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field field-grow">
+        <label for="files">Tải lên tài liệu (hướng dẫn vận hành, giấy CN, biên bản…)</label>
+        <input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" aria-describedby="files-help">
+        <small class="help" id="files-help">PDF, ảnh, Word, Excel · tối đa 10 MB/tệp, 5 tệp/lần.</small>
+      </div>
+      <button class="btn btn-primary" type="submit"><%- icon('upload') %> Tải lên</button>
+    </form>
+  <% } %>
+  <ul class="list">
+    <% if (!files.length) { %><li class="list-empty">Chưa có tài liệu.</li><% } %>
+    <% files.forEach((f) => { %>
+      <li>
+        <div class="list-main">
+          <a class="cell-title" href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%- icon('file', 16) %> <%= f.filename %></a>
+          <div class="cell-sub"><%= h.fmtSize(f.size) %> · <%= h.fmtDateTime(f.created_at) %> · <%= f.uploaded_by_name || '—' %><%= f.calibration_id ? ' · Giấy chứng nhận hiệu chuẩn' : '' %><%= f.maintenance_id ? ' · Hồ sơ bảo trì' : '' %></div>
+        </div>
+        <div class="row-actions">
+          <a class="btn btn-sm btn-ghost" href="/attachments/<%= f.id %>" aria-label="Tải xuống <%= f.filename %>"><%- icon('download', 16) %></a>
+          <% if (can('attachment.write')) { %>
+            <form method="post" action="/attachments/<%= f.id %>/delete" class="inline-form" data-confirm="Xoá tệp <%= f.filename %>?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= f.filename %>"><%- icon('trash', 16) %></button>
+            </form>
+          <% } %>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+<% } %>
+<%- include('../partials/bottom') %>

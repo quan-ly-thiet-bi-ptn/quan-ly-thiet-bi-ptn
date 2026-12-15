@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập · <%= appName %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="login-brand">
+      <span class="brand-mark brand-mark-lg"><%- icon('flask', 28) %></span>
+      <h1><%= appName %></h1>
+      <p class="muted"><%= orgName || 'Quản lý hồ sơ, hiệu chuẩn, bảo trì và nhật ký sử dụng thiết bị' %></p>
+    </div>
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div>
+    <% } %>
+    <form method="post" action="/login" class="stack" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="username">Tên đăng nhập</label>
+        <input id="username" name="username" type="text" value="<%= username %>" autocomplete="username" autocapitalize="none" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Mật khẩu</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">Đăng nhập</button>
+    </form>
+    <p class="login-help muted">Quên mật khẩu? Liên hệ quản trị viên hệ thống để được cấp lại.</p>
+  </main>
+</body>
+</html>

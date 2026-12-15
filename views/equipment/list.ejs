@@ -1,0 +1,100 @@
+<%- include('../partials/top') %>
+<%
+  const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString();
+  const dueLabels = { cal_overdue: 'Quá hạn hiệu chuẩn', cal_soon: 'Sắp đến hạn hiệu chuẩn', maint_due: 'Đến hạn bảo trì' };
+%>
+<div class="page-head">
+  <div>
+    <h1>Thiết bị</h1>
+    <p class="muted"><%= items.length %> thiết bị<%= q.due ? ' · ' + (dueLabels[q.due] || '') : '' %></p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/equipment/export.csv<%= qs ? '?' + qs : '' %>"><%- icon('download') %> Xuất Excel (CSV)</a>
+    <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/new"><%- icon('plus') %> Thêm thiết bị</a><% } %>
+  </div>
+</div>
+
+<section class="card card-flush">
+  <form class="filters" method="get" action="/equipment">
+    <div class="field field-grow">
+      <label for="f-q">Tìm kiếm</label>
+      <input id="f-q" type="search" name="q" value="<%= q.q %>" placeholder="Mã, tên, serial, model, hãng…">
+    </div>
+    <div class="field">
+      <label for="f-status">Trạng thái</label>
+      <select id="f-status" name="status" data-autosubmit>
+        <option value="">Đang quản lý (trừ ngưng SD)</option>
+        <option value="all"<%= q.status === 'all' ? ' selected' : '' %>>Tất cả</option>
+        <% Object.entries(L.status).forEach(([k, v]) => { %><option value="<%= k %>"<%= q.status === k ? ' selected' : '' %>><%= v %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-cat">Nhóm thiết bị</label>
+      <select id="f-cat" name="category" data-autosubmit>
+        <option value="">Tất cả nhóm</option>
+        <% categories.forEach((c) => { %><option<%= q.category === c ? ' selected' : '' %>><%= c %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-loc">Vị trí</label>
+      <select id="f-loc" name="location" data-autosubmit>
+        <option value="">Tất cả vị trí</option>
+        <% locations.forEach((c) => { %><option<%= q.location === c ? ' selected' : '' %>><%= c %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-due">Cảnh báo</label>
+      <select id="f-due" name="due" data-autosubmit>
+        <option value="">Không lọc</option>
+        <% Object.entries(dueLabels).forEach(([k, v]) => { %><option value="<%= k %>"<%= q.due === k ? ' selected' : '' %>><%= v %></option><% }) %>
+      </select>
+    </div>
+    <div class="actions">
+      <button class="btn" type="submit"><%- icon('search') %> Lọc</button>
+      <% if (qs) { %><a class="btn btn-ghost" href="/equipment">Xoá lọc</a><% } %>
+    </div>
+  </form>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Mã / Tên thiết bị</th>
+          <th scope="col">Model · Serial</th>
+          <th scope="col">Vị trí</th>
+          <th scope="col">Trạng thái</th>
+          <th scope="col">Hạn hiệu chuẩn</th>
+          <th scope="col">Hạn bảo trì</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!items.length) { %>
+          <tr class="empty-row"><td colspan="6">Không có thiết bị nào phù hợp.<% if (can('equipment.write') && !qs) { %> <a href="/equipment/new">Thêm thiết bị đầu tiên</a>.<% } %></td></tr>
+        <% } %>
+        <% items.forEach((e) => { const cs = h.dueState(e.next_calibration_date, today); const ms = h.dueState(e.next_maintenance_date, today); %>
+          <tr>
+            <td>
+              <a class="cell-title" href="/equipment/<%= e.id %>"><span class="mono"><%= e.code %></span></a>
+              <div><%= e.name %></div>
+              <% if (e.category) { %><div class="cell-sub"><%= e.category %></div><% } %>
+            </td>
+            <td><div><%= e.model || '—' %></div><div class="cell-sub mono"><%= e.serial_no || '' %></div></td>
+            <td><div><%= e.location || '—' %></div><div class="cell-sub"><%= e.responsible_name || '' %></div></td>
+            <td>
+              <span class="badge tone-<%= L.statusTone[e.status] %>"><%= L.status[e.status] %></span>
+              <% if (e.in_use_now > 0) { %><div class="cell-sub mt-1">Đang có người dùng</div><% } %>
+            </td>
+            <td class="nowrap">
+              <div><%= h.fmtDate(e.next_calibration_date) || '—' %></div>
+              <% if (e.next_calibration_date) { %><span class="badge no-dot tone-<%= h.dueTone[cs] %>"><%= h.dueText(e.next_calibration_date, today) %></span><% } %>
+            </td>
+            <td class="nowrap">
+              <div><%= h.fmtDate(e.next_maintenance_date) || '—' %></div>
+              <% if (e.next_maintenance_date) { %><span class="badge no-dot tone-<%= h.dueTone[ms] %>"><%= h.dueText(e.next_maintenance_date, today) %></span><% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/bottom') %>

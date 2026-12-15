@@ -1,0 +1,70 @@
+<%- include('../partials/top') %>
+<%
+  const isEdit = !!e.id;
+  const v = (k) => (e[k] === null || e[k] === undefined ? '' : e[k]);
+  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${errors[k]}</span>` : '';
+  const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/equipment">Thiết bị</a><% if (isEdit) { %> / <a href="/equipment/<%= e.id %>"><%= e.code %></a><% } %></div>
+    <h1><%= isEdit ? 'Sửa thông tin thiết bị' : 'Thêm thiết bị mới' %></h1>
+  </div>
+</div>
+<% if (Object.keys(errors).length) { %>
+  <div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div>
+<% } %>
+<form class="card" method="post" action="<%= isEdit ? '/equipment/' + e.id : '/equipment' %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <fieldset class="form-section">
+    <legend>Thông tin chung</legend>
+    <div class="form-grid">
+      <div class="field"><label for="code">Mã thiết bị <span class="req">*</span></label><input id="code" name="code" class="mono" value="<%= v('code') %>" required maxlength="40"<%- inv('code') %> placeholder="VD: TB-HPLC-01"><%- err('code') %></div>
+      <div class="field"><label for="name">Tên thiết bị <span class="req">*</span></label><input id="name" name="name" value="<%= v('name') %>" required maxlength="200"<%- inv('name') %> placeholder="VD: Máy sắc ký lỏng hiệu năng cao"><%- err('name') %></div>
+      <div class="field"><label for="category">Nhóm thiết bị</label><input id="category" name="category" value="<%= v('category') %>" list="cat-list" maxlength="100" placeholder="VD: Cân, Tủ sấy, Máy đo pH">
+        <datalist id="cat-list"><% categories.forEach((c) => { %><option value="<%= c %>"><% }) %></datalist></div>
+      <div class="field"><label for="status">Trạng thái</label>
+        <select id="status" name="status"><% Object.entries(L.status).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('status') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+      <div class="field"><label for="model">Model</label><input id="model" name="model" value="<%= v('model') %>" maxlength="120"></div>
+      <div class="field"><label for="serial_no">Số serial</label><input id="serial_no" name="serial_no" class="mono" value="<%= v('serial_no') %>" maxlength="120"></div>
+      <div class="field"><label for="manufacturer">Hãng sản xuất / Xuất xứ</label><input id="manufacturer" name="manufacturer" value="<%= v('manufacturer') %>" maxlength="120"></div>
+      <div class="field"><label for="supplier">Nhà cung cấp</label><input id="supplier" name="supplier" value="<%= v('supplier') %>" maxlength="160"></div>
+    </div>
+  </fieldset>
+  <fieldset class="form-section">
+    <legend>Vị trí & quản lý</legend>
+    <div class="form-grid">
+      <div class="field"><label for="location">Vị trí đặt</label><input id="location" name="location" value="<%= v('location') %>" list="loc-list" maxlength="160" placeholder="VD: Phòng Hoá lý – P.201">
+        <datalist id="loc-list"><% locations.forEach((c) => { %><option value="<%= c %>"><% }) %></datalist></div>
+      <div class="field"><label for="department">Bộ phận / Tổ</label><input id="department" name="department" value="<%= v('department') %>" maxlength="120"></div>
+      <div class="field"><label for="responsible_user_id">Người phụ trách</label>
+        <select id="responsible_user_id" name="responsible_user_id"><option value="">— Chưa phân công —</option>
+          <% users.forEach((u) => { %><option value="<%= u.id %>"<%= String(v('responsible_user_id')) === String(u.id) ? ' selected' : '' %>><%= u.full_name %></option><% }) %></select></div>
+      <div class="field"><label for="purchase_date">Ngày mua</label><input id="purchase_date" type="date" name="purchase_date" value="<%= v('purchase_date') %>"></div>
+      <div class="field"><label for="in_service_date">Ngày đưa vào sử dụng</label><input id="in_service_date" type="date" name="in_service_date" value="<%= v('in_service_date') %>"></div>
+    </div>
+  </fieldset>
+  <fieldset class="form-section">
+    <legend>Đặc tính kỹ thuật</legend>
+    <div class="form-grid">
+      <div class="field"><label for="measuring_range">Phạm vi đo</label><input id="measuring_range" name="measuring_range" value="<%= v('measuring_range') %>" maxlength="200" placeholder="VD: 0 – 220 g"></div>
+      <div class="field"><label for="accuracy">Độ chính xác / Cấp chính xác</label><input id="accuracy" name="accuracy" value="<%= v('accuracy') %>" maxlength="200" placeholder="VD: d = 0,1 mg"></div>
+      <div class="field span-2"><label for="specs">Thông số khác</label><textarea id="specs" name="specs" rows="3"><%= v('specs') %></textarea></div>
+    </div>
+  </fieldset>
+  <fieldset class="form-section">
+    <legend>Hiệu chuẩn & bảo trì</legend>
+    <div class="form-grid">
+      <div class="field"><label for="calibration_interval_months">Chu kỳ hiệu chuẩn (tháng)</label><input id="calibration_interval_months" type="number" min="1" max="120" name="calibration_interval_months" value="<%= v('calibration_interval_months') %>"<%- inv('calibration_interval_months') %> aria-describedby="cal-help"><small class="help" id="cal-help">Dùng để tự tính hạn khi ghi nhận kết quả hiệu chuẩn.</small><%- err('calibration_interval_months') %></div>
+      <div class="field"><label for="next_calibration_date">Hạn hiệu chuẩn kế tiếp</label><input id="next_calibration_date" type="date" name="next_calibration_date" value="<%= v('next_calibration_date') %>" aria-describedby="ncal-help"><small class="help" id="ncal-help">Tự cập nhật theo lần hiệu chuẩn mới nhất.</small></div>
+      <div class="field"><label for="maintenance_interval_months">Chu kỳ bảo trì (tháng)</label><input id="maintenance_interval_months" type="number" min="1" max="120" name="maintenance_interval_months" value="<%= v('maintenance_interval_months') %>"<%- inv('maintenance_interval_months') %>><%- err('maintenance_interval_months') %></div>
+      <div class="field"><label for="next_maintenance_date">Hạn bảo trì kế tiếp</label><input id="next_maintenance_date" type="date" name="next_maintenance_date" value="<%= v('next_maintenance_date') %>"></div>
+      <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="3"><%= v('notes') %></textarea></div>
+    </div>
+  </fieldset>
+  <div class="form-actions">
+    <a class="btn" href="<%= isEdit ? '/equipment/' + e.id : '/equipment' %>">Huỷ</a>
+    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Thêm thiết bị' %></button>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

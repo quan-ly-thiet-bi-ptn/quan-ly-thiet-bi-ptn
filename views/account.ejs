@@ -1,0 +1,27 @@
+<%- include('partials/top') %>
+<div class="page-head">
+  <div><h1>Tài khoản của tôi</h1><p class="muted"><%= user.full_name %> · <%= L.role[user.role] %></p></div>
+</div>
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title"><%- icon('user') %> Thông tin</h2>
+    <dl class="dl">
+      <dt>Tên đăng nhập</dt><dd class="mono"><%= user.username %></dd>
+      <dt>Họ tên</dt><dd><%= user.full_name %></dd>
+      <dt>Email</dt><dd><%= user.email || '—' %></dd>
+      <dt>Vai trò</dt><dd><%= L.role[user.role] %></dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2 class="card-title"><%- icon('key') %> Đổi mật khẩu</h2>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+    <form method="post" action="/account/password" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="cp">Mật khẩu hiện tại</label><input id="cp" type="password" name="current_password" autocomplete="current-password" required></div>
+      <div class="field"><label for="np">Mật khẩu mới</label><input id="np" type="password" name="new_password" autocomplete="new-password" minlength="8" required aria-describedby="np-help"><small id="np-help" class="help">Tối thiểu 8 ký tự.</small></div>
+      <div class="field"><label for="np2">Nhập lại mật khẩu mới</label><input id="np2" type="password" name="confirm_password" autocomplete="new-password" minlength="8" required></div>
+      <div><button class="btn btn-primary" type="submit">Lưu mật khẩu</button></div>
+    </form>
+  </section>
+</div>
+<%- include('partials/bottom') %>

@@ -1,0 +1,36 @@
+<%- include('partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Nhật ký hệ thống</h1>
+    <p class="muted">500 thao tác gần nhất — phục vụ truy xuất hồ sơ theo ISO/IEC 17025.</p>
+  </div>
+</div>
+<section class="card card-flush">
+  <form class="filters" method="get" action="/audit">
+    <div class="field"><label for="entity">Đối tượng</label>
+      <select id="entity" name="entity" data-autosubmit>
+        <option value="">Tất cả</option>
+        <% Object.entries(L.entity).forEach(([k, l]) => { %><option value="<%= k %>"<%= entity === k ? ' selected' : '' %>><%= l %></option><% }) %>
+      </select>
+    </div>
+    <noscript><button class="btn" type="submit">Lọc</button></noscript>
+  </form>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr class="empty-row"><td colspan="5">Chưa có dữ liệu.</td></tr><% } %>
+        <% rows.forEach((r) => { %>
+          <tr>
+            <td class="nowrap"><%= h.fmtDateTime(r.created_at) %></td>
+            <td><%= r.full_name || '—' %></td>
+            <td><%= L.action[r.action] || r.action %></td>
+            <td><% if (r.entity === 'equipment' && r.action !== 'delete') { %><a href="/equipment/<%= r.entity_id %>"><%= L.entity[r.entity] %> #<%= r.entity_id %></a><% } else { %><%= L.entity[r.entity] || r.entity %><%= r.entity_id ? ' #' + r.entity_id : '' %><% } %></td>
+            <td class="small"><%= r.details || '' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('partials/bottom') %>

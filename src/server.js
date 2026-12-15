@@ -1,0 +1,106 @@
+try { process.loadEnvFile(require('path').join(__dirname, '..', '.env')); } catch { /* không có .env — dùng biến môi trường hệ thống */ }
+
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const session = require('express-session');
+const helmet = require('helmet');
+const bcrypt = require('bcryptjs');
+const db = require('./db');
+const mw = require('./middleware');
+
+const isProd = process.env.NODE_ENV === 'production';
+
+async function ensureAdmin() {
+  const row = await db.one("SELECT COUNT(*)::int AS n FROM users WHERE role = 'admin'");
+  if (row.n > 0) return;
+  const username = process.env.ADMIN_USERNAME || 'admin';
+  let password = process.env.ADMIN_PASSWORD;
+  if (!password) {
+    password = crypto.randomBytes(9).toString('base64url');
+    console.warn(`[setup] Chưa đặt ADMIN_PASSWORD → tạo mật khẩu ngẫu nhiên cho "${username}": ${password}`);
+    console.warn('[setup] Hãy đăng nhập và đổi mật khẩu ngay.');
+  }
+  await db.query('INSERT INTO users (username, password_hash, full_name, role) VALUES ($1, $2, $3, $4)', [
+    username, await bcrypt.hash(password, 10), process.env.ADMIN_FULLNAME || 'Quản trị hệ thống', 'admin',
+  ]);
+  console.log(`[setup] Đã tạo tài khoản quản trị "${username}".`);
+}
+
+async function main() {
+  await db.init();
+  await ensureAdmin();
+
+  const app = express();
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(__dirname, '..', 'views'));
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        'default-src': ["'self'"],
+        'style-src': ["'self'", 'https://fonts.googleapis.com'],
+        'font-src': ["'self'", 'https://fonts.gstatic.com'],
+        'img-src': ["'self'", 'data:'],
+        'script-src': ["'self'"],
+        'form-action': ["'self'"],
+        'upgrade-insecure-requests': isProd ? [] : null,
+      },
+    },
+  }));
+
+  app.get('/healthz', (req, res) => res.type('text').send('ok'));
+  app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? '7d' : 0 }));
+  app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+
+  let secret = process.env.SESSION_SECRET;
+  if (!secret) {
+    if (isProd) throw new Error('Thiếu biến môi trường SESSION_SECRET');
+    secret = crypto.randomBytes(32).toString('hex');
+  }
+  const store = new mw.PgStore();
+  setInterval(() => store.prune(), 60 * 60 * 1000).unref();
+  app.use(session({
+    name: 'ptn.sid',
+    secret,
+    store,
+    resave: false,
+    saveUninitialized: false,
+    rolling: true,
+    cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 8 * 60 * 60 * 1000 },
+  }));
+
+  app.use(mw.loadUser);
+  app.use(mw.locals);
+  app.use(mw.csrfGuard);
+
+  app.use(require('./routes/auth'));
+  app.use(mw.requireLogin);
+  app.use(require('./routes/dashboard'));
+  app.use(require('./routes/equipment'));
+  app.use(require('./routes/calibrations'));
+  app.use(require('./routes/maintenance'));
+  app.use(require('./routes/usage'));
+  app.use(require('./routes/users'));
+
+  app.use((req, res) => res.status(404).render('error', { title: 'Không tìm thấy', message: 'Trang bạn tìm không tồn tại hoặc đã bị xoá.' }));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    console.error(err);
+    if (!res.locals.icon) return res.status(500).type('text').send('Lỗi máy chủ. Vui lòng thử lại.');
+    let message = 'Đã xảy ra lỗi. Vui lòng thử lại.';
+    if (err.code === 'LIMIT_FILE_SIZE') message = 'Tệp quá lớn (tối đa 10 MB).';
+    if (err.code === 'BAD_FILE_TYPE') message = err.message;
+    res.status(err.status || 500).render('error', { title: 'Lỗi', message });
+  });
+
+  const port = Number(process.env.PORT || 3000);
+  app.listen(port, () => console.log(`[app] Đang chạy tại http://localhost:${port}`));
+}
+
+main().catch((err) => {
+  console.error('[app] Không khởi động được:', err);
+  process.exit(1);
+});

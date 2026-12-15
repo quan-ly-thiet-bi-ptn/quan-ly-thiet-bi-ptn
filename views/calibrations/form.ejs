@@ -1,0 +1,56 @@
+<%- include('../partials/top') %>
+<%
+  const isEdit = !!c.id;
+  const v = (k) => (c[k] === null || c[k] === undefined ? '' : c[k]);
+  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${errors[k]}</span>` : '';
+  const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
+  const files = typeof locals.files !== 'undefined' ? locals.files : [];
+  const eq = equipment.find((x) => String(x.id) === String(c.equipment_id));
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/calibrations">Hiệu chuẩn</a><% if (eq) { %> / <a href="/equipment/<%= eq.id %>?tab=calibration" class="mono"><%= eq.code %></a><% } %></div>
+    <h1><%= isEdit ? 'Sửa bản ghi hiệu chuẩn' : 'Ghi nhận kết quả hiệu chuẩn / kiểm định' %></h1>
+  </div>
+</div>
+<% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
+<form class="card" method="post" action="<%= isEdit ? '/calibrations/' + c.id : '/calibrations' %>" enctype="multipart/form-data" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field span-2"><label for="equipment_id">Thiết bị <span class="req">*</span></label>
+      <% if (isEdit) { %>
+        <input type="hidden" name="equipment_id" value="<%= c.equipment_id %>">
+        <input id="equipment_id" type="text" value="<%= eq ? eq.code + ' – ' + eq.name : '#' + c.equipment_id %>" disabled>
+      <% } else { %>
+        <select id="equipment_id" name="equipment_id" required<%- inv('equipment_id') %>>
+          <option value="">— Chọn thiết bị —</option>
+          <% equipment.forEach((x) => { %><option value="<%= x.id %>"<%= String(v('equipment_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %><%= x.calibration_interval_months ? ' (chu kỳ ' + x.calibration_interval_months + ' th)' : '' %></option><% }) %>
+        </select><%- err('equipment_id') %>
+      <% } %>
+    </div>
+    <div class="field"><label for="type">Loại</label>
+      <select id="type" name="type"><% Object.entries(L.calType).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('type') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+    <div class="field"><label for="result">Kết quả</label>
+      <select id="result" name="result"><% Object.entries(L.calResult).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('result') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+    <div class="field"><label for="performed_date">Ngày thực hiện <span class="req">*</span></label><input id="performed_date" type="date" name="performed_date" value="<%= v('performed_date') %>" required<%- inv('performed_date') %>><%- err('performed_date') %></div>
+    <div class="field"><label for="due_date">Hạn hiệu chuẩn kế tiếp</label><input id="due_date" type="date" name="due_date" value="<%= v('due_date') %>"<%- errors.due_date ? inv('due_date') : ' aria-describedby="due-help"' %>><small class="help" id="due-help">Để trống để tự tính theo chu kỳ của thiết bị.</small><%- err('due_date') %></div>
+    <div class="field"><label for="provider">Đơn vị thực hiện</label><input id="provider" name="provider" value="<%= v('provider') %>" maxlength="200" placeholder="VD: Trung tâm Kỹ thuật TC-ĐL-CL 3 / Nội bộ"></div>
+    <div class="field"><label for="certificate_no">Số giấy chứng nhận</label><input id="certificate_no" class="mono" name="certificate_no" value="<%= v('certificate_no') %>" maxlength="120"></div>
+    <div class="field span-2"><label for="notes">Ghi chú / Độ không đảm bảo đo / Hệ số hiệu chính</label><textarea id="notes" name="notes" rows="3"><%= v('notes') %></textarea></div>
+    <div class="field span-2"><label for="files">Giấy chứng nhận (PDF/ảnh)</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" aria-describedby="files-help"><small class="help" id="files-help">Tối đa 10 MB/tệp.</small>
+      <% if (files.length) { %><ul class="small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> (<%= h.fmtSize(f.size) %>)</li><% }) %></ul><% } %>
+    </div>
+  </div>
+  <% if (!isEdit) { %><p class="help mt-3">Nếu thiết bị đang ở trạng thái “Đang hiệu chuẩn”, hệ thống sẽ tự chuyển về “Đang sử dụng” (kết quả Đạt) hoặc “Hỏng / chờ sửa” (Không đạt).</p><% } %>
+  <div class="form-actions">
+    <a class="btn" href="<%= eq ? '/equipment/' + eq.id + '?tab=calibration' : '/calibrations' %>">Huỷ</a>
+    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Ghi nhận' %></button>
+  </div>
+</form>
+<% if (isEdit) { %>
+<form method="post" action="/calibrations/<%= c.id %>/delete" data-confirm="Xoá bản ghi hiệu chuẩn này cùng giấy chứng nhận đính kèm?">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <button class="btn btn-danger" type="submit"><%- icon('trash') %> Xoá bản ghi</button>
+</form>
+<% } %>
+<%- include('../partials/bottom') %>
