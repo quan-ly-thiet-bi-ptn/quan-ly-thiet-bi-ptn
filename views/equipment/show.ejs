@@ -8,9 +8,10 @@
     { key: 'calibration', label: 'Hiệu chuẩn', icon: 'gauge', n: calibrations.length },
     { key: 'checks', label: 'Kiểm tra', icon: 'checklist', n: checks.length },
     { key: 'maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', n: maintenance.length },
-    { key: 'usage', label: 'Nhật ký sử dụng', icon: 'clipboard', n: usage.length },
+    { key: 'logbook', label: 'Sổ theo dõi', icon: 'clipboard', n: logbook.length },
+    features.usage_log ? { key: 'usage', label: 'Nhật ký sử dụng', icon: 'clipboard', n: usage.length } : null,
     { key: 'files', label: 'Tài liệu', icon: 'upload', n: files.length },
-  ];
+  ].filter(Boolean);
   const blocked = ['broken', 'retired'].includes(e.status);
   const canCheck = can('check.create') && (e.requires_intermediate_check || e.check_template_id) && e.status !== 'retired';
   const icLabel = e.intermediate_check_interval === 'samples' && e.intermediate_check_samples ? e.intermediate_check_samples + ' mẫu/lần' : (L.icInterval[e.intermediate_check_interval] || '');
@@ -24,7 +25,7 @@
   </div>
   <div class="actions">
     <% if (canCheck) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> Ghi kết quả kiểm tra</a><% } %>
-    <% if (can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
+    <% if (features.usage_log && can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
     <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo hư</a><% } %>
     <a class="btn" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer') %> In tem QR</a>
     <% if (can('equipment.write')) { %><a class="btn" href="/equipment/<%= e.id %>/edit"><%- icon('edit') %> Sửa</a><% } %>
@@ -37,7 +38,7 @@
 <% if (cs === 'overdue') { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn hiệu chuẩn</strong> (<%= h.fmtDate(e.next_calibration_date) %>). Không sử dụng cho phép thử cho đến khi được hiệu chuẩn lại.</span></div>
 <% } %>
-<% if (activeUsage.length) { %>
+<% if (features.usage_log && activeUsage.length) { %>
   <div class="alert alert-info" role="status"><%- icon('clock') %><span>Đang được sử dụng bởi <strong><%= activeUsage.map((u) => u.user_name).join(', ') %></strong> từ <%= h.fmtDateTime(activeUsage[0].start_at) %>. <a href="/usage/<%= activeUsage[0].id %>/finish">Kết thúc sử dụng</a></span></div>
 <% } %>
 
@@ -208,7 +209,7 @@
   <div class="card-head">
     <h2 class="card-title">Kết quả kiểm tra giữa kỳ / hằng ngày (200 lần gần nhất)</h2>
     <div class="actions">
-      <a class="btn btn-sm" href="/checks/print?equipment_id=<%= e.id %>" target="_blank" rel="noopener"><%- icon('printer', 16) %> In sổ theo dõi</a>
+      <a class="btn btn-sm" href="/checks/print?equipment_id=<%= e.id %>" target="_blank" rel="noopener"><%- icon('printer', 16) %> In phiếu kiểm tra</a>
       <% if (canCheck) { %><a class="btn btn-primary btn-sm" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('plus', 16) %> Ghi kết quả kiểm tra</a><% } %>
     </div>
   </div>
@@ -248,6 +249,34 @@
               <% if (can('maintenance.write')) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/edit" aria-label="Sửa bản ghi"><%- icon('edit', 16) %></a><% } %>
             </div></td>
           </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<% if (tab === 'logbook') { %>
+<section class="card card-flush">
+  <div class="card-head">
+    <h2 class="card-title"><%- icon('clipboard') %> Sổ theo dõi thiết bị (QF 16-03)</h2>
+    <a class="btn btn-sm" href="/equipment/<%= e.id %>/logbook/print" target="_blank" rel="noopener"><%- icon('printer', 16) %> In sổ theo dõi QF 16-03</a>
+  </div>
+  <p class="small muted pad">Tự tổng hợp từ hiệu chuẩn / kiểm định (HC, KĐ), kiểm tra (KT), bảo trì (BT) và sửa chữa, báo hư (SC). Kiểm tra hằng ngày / hằng tuần đạt được gộp thành 1 dòng mỗi tháng.</p>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Ngày</th><th>Người sử dụng</th><th>Tình trạng thiết bị</th><th>Nội dung (KĐ, HC, KT, BT, SC)</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <% if (!logbook.length) { %><tr class="empty-row"><td colspan="6">Chưa có nội dung theo dõi.</td></tr><% } %>
+        <% logbook.slice().reverse().forEach((x) => { %>
+        <tr>
+          <td class="nowrap"><%= h.fmtDate(x.date) %></td>
+          <td><%= x.user || '' %></td>
+          <td><span class="badge tone-<%= x.tone === 'fail' ? 'danger' : 'success' %>"><%= x.status %></span></td>
+          <td><%= x.content %></td>
+          <td><%= x.by %></td>
+          <td class="small"><%= x.notes %></td>
+        </tr>
         <% }) %>
       </tbody>
     </table>

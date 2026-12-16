@@ -77,4 +77,73 @@ async function attachCheckValues(checks) {
   return checks;
 }
 
-module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles, attachCheckValues };
+
+// QF 16-03 – Sổ theo dõi thiết bị: gom hiệu chuẩn/kiểm định (HC/KĐ), kiểm tra (KT), bảo trì (BT), sửa chữa (SC)
+// thành các dòng theo thứ tự ngày. Kiểm tra hằng ngày/tuần Đạt được gộp thành 1 dòng mỗi tháng (chi tiết trên phiếu QF 16-09…).
+const ROUTINE = ['daily', 'weekly', '2w'];
+async function logbookEntries(eq, { year = null, routine = false } = {}) {
+  const h = require('./helpers');
+  const L = h.labels;
+  const yf = (col) => (year ? ` AND EXTRACT(YEAR FROM ${col}) = ${Number(year)}` : '');
+  const num = (v) => (v === null || v === undefined || v === '' ? '' : String(h.fmtNum(v)).replace('.', ','));
+  const [cals, checks, maints] = await Promise.all([
+    db.many(`SELECT * FROM calibrations WHERE equipment_id = $1${yf('performed_date')} ORDER BY performed_date, id`, [eq.id]),
+    db.many(`SELECT k.*, (k.performed_at AT TIME ZONE '${h.TZ}')::date AS d, u.full_name AS by_name, t.form_code AS tpl_code
+      FROM checks k LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id
+      WHERE k.equipment_id = $1${yf(`(k.performed_at AT TIME ZONE '${h.TZ}')`)} ORDER BY k.performed_at, k.id`, [eq.id]),
+    db.many(`SELECT m.*, r.full_name AS reporter, a.full_name AS releaser FROM maintenance m
+      LEFT JOIN users r ON r.id = m.reported_by LEFT JOIN users a ON a.id = m.released_by
+      WHERE m.equipment_id = $1${yf('COALESCE(m.performed_date, m.reported_date)')} ORDER BY COALESCE(m.performed_date, m.reported_date), m.id`, [eq.id]),
+  ]);
+  await attachCheckValues(checks);
+  const out = [];
+  const push = (e) => out.push({ user: '', notes: '', ...e });
+
+  cals.forEach((c) => {
+    const code = c.type === 'verification' ? 'KĐ' : c.type === 'intermediate_check' ? 'KT' : 'HC';
+    const parts = [`${code}: ${L.calType[c.type] || 'Hiệu chuẩn'}`];
+    if (c.certificate_no) parts.push(`GCN số ${c.certificate_no}`);
+    if (c.label_no) parts.push(`tem ${c.label_no}`);
+    if (c.due_date) parts.push(`hạn kế tiếp ${h.fmtDate(c.due_date)}`);
+    push({ ts: c.created_at, date: c.performed_date, kind: code, status: L.calResult[c.result] || '', content: parts.join(', '), by: c.provider || '', notes: c.notes || '', tone: c.result === 'fail' ? 'fail' : '' });
+  });
+
+  const monthly = new Map();
+  checks.forEach((k) => {
+    const d = typeof k.d === 'string' ? k.d.slice(0, 10) : h.tsToLocalInput(k.performed_at).slice(0, 10);
+    if (!routine && ROUTINE.includes(eq.intermediate_check_interval) && k.result === 'pass') {
+      const key = d.slice(0, 7);
+      const g = monthly.get(key) || { n: 0, last: d, by: new Set(), form: k.form_code || k.tpl_code || eq.intermediate_check_form || '' };
+      g.n += 1; g.last = d; g.ts = k.performed_at; if (k.by_name) g.by.add(k.by_name);
+      monthly.set(key, g);
+      return;
+    }
+    const vals = (k.values || []).map((v) => `${v.name}${v.target !== null && v.target !== undefined ? ' ' + num(v.target) : ''}: ${num(v.measured)}${v.unit ? ' ' + v.unit : ''}`).join('; ');
+    push({ ts: k.performed_at, date: d, kind: 'KT', status: L.checkResult[k.result] || '', content: `KT: Kiểm tra${k.form_code || k.tpl_code ? ' theo ' + (k.form_code || k.tpl_code) : ''}${vals ? ' – ' + vals : ''}`, by: k.by_name || '', notes: k.notes || '', tone: k.result === 'fail' ? 'fail' : '' });
+  });
+  monthly.forEach((g, key) => {
+    const [y, m] = key.split('-');
+    push({ ts: g.ts, date: g.last, kind: 'KT', status: 'Đạt', content: `KT: Kiểm tra định kỳ tháng ${m}/${y}: ${g.n} lần, đều đạt${g.form ? ' (chi tiết trên ' + g.form + ')' : ''}`, by: [...g.by].join(', '), tone: '' });
+  });
+
+  maints.forEach((m) => {
+    const code = m.kind === 'preventive' ? 'BT' : 'SC';
+    const ext = m.provider_type === 'external' ? ' (bên ngoài)' : m.provider_type === 'internal' ? ' (nội bộ)' : '';
+    const desc = [m.title, m.description, m.cause ? 'Nguyên nhân: ' + m.cause : ''].filter(Boolean).join('. ');
+    if (m.kind === 'incident') {
+      push({ ts: m.created_at, date: m.reported_date, kind: 'SC', user: m.reporter || '', status: 'Hỏng / bất thường', content: `SC: Báo hư – ${desc}`, by: m.performed_by || '', notes: m.nc_ref ? 'NC: ' + m.nc_ref : '', tone: 'fail' });
+    } else {
+      push({ ts: m.created_at, date: m.performed_date || m.reported_date, kind: code, user: m.reporter && m.kind === 'repair' ? m.reporter : '', status: m.status === 'done' ? 'Hoạt động tốt' : L.maintStatus[m.status], content: `${code}${ext}: ${desc}`, by: m.performed_by || '', notes: m.verification && m.kind !== 'repair' ? m.verification : '' });
+    }
+    if (m.released_at) {
+      push({ ts: m.released_at, date: h.tsToLocalInput(m.released_at).slice(0, 10), kind: 'SC', status: 'Hoạt động tốt', content: `SC: Đưa trở lại sử dụng${m.verification ? ' – ' + m.verification : ''}`, by: m.releaser || '', notes: 'QF 16-08' });
+    }
+  });
+
+  const key = (e) => (typeof e.date === 'string' ? e.date.slice(0, 10) : h.tsToLocalInput(e.date).slice(0, 10));
+  out.forEach((e) => { e.date = key(e); });
+  const t = (e) => (e.ts ? new Date(e.ts).getTime() : 0);
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : t(a) - t(b)));
+}
+
+module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles, attachCheckValues, logbookEntries };

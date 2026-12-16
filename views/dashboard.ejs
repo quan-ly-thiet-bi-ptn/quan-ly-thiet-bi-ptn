@@ -6,8 +6,8 @@
     { label: `Sắp hạn hiệu chuẩn (${h.ALERT_DAYS} ngày)`, value: counts.cal_soon, icon: 'gauge', tone: counts.cal_soon ? 'warning' : 'success', href: '/equipment?due=cal_soon' },
     { label: 'Đến hạn bảo trì', value: counts.maint_due, icon: 'wrench', tone: counts.maint_due ? 'warning' : 'success', href: '/equipment?due=maint_due' },
     { label: 'Hỏng / đang bảo trì', value: counts.down, icon: 'x', tone: counts.down ? 'danger' : 'success', href: '/equipment?status=broken' },
-    { label: 'Đang được sử dụng', value: active.length, icon: 'clock', tone: 'neutral', href: '/usage?view=active' },
-  ];
+    features.usage_log ? { label: 'Đang được sử dụng', value: active.length, icon: 'clock', tone: 'neutral', href: '/usage?view=active' } : null,
+  ].filter(Boolean);
   const statusOrder = ['in_use', 'standby', 'calibrating', 'maintenance', 'broken', 'retired'];
   const totalAll = statusOrder.reduce((s, k) => s + (byStatus[k] || 0), 0);
 %>
@@ -17,7 +17,7 @@
     <p class="muted">Hôm nay <%= h.fmtDate(today) %> · Tình hình thiết bị phòng thử nghiệm</p>
   </div>
   <div class="actions">
-    <% if (can('usage.create')) { %><a class="btn btn-success" href="/usage/new"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
+    <% if (features.usage_log && can('usage.create')) { %><a class="btn btn-success" href="/usage/new"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
     <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/new"><%- icon('plus') %> Thêm thiết bị</a><% } %>
   </div>
 </div>
@@ -86,6 +86,7 @@
     </ul>
   </section>
 
+  <% if (features.usage_log) { %>
   <section class="card card-flush">
     <div class="card-head"><h2 class="card-title"><%- icon('clipboard') %> Thiết bị đang được sử dụng</h2><a class="btn btn-sm btn-ghost" href="/usage">Nhật ký</a></div>
     <ul class="list">
@@ -98,5 +99,6 @@
       <% }) %>
     </ul>
   </section>
+  <% } %>
 </div>
 <%- include('partials/bottom') %>

@@ -9,7 +9,7 @@
 | **Kiểm tra thiết bị** | Kiểm tra giữa kỳ / hằng ngày theo mẫu phiếu QF 16-09…16-20, nhập nhanh trên điện thoại sau khi quét QR, tự so giới hạn, in bảng tháng; kế hoạch năm QF 16-05 |
 | **Bảo trì & sự cố** | Bảo trì nội bộ / bên ngoài, kế hoạch năm QF 16-02 (N/B), tổng hợp QF 16-02-1; phiếu báo hư QF 16-07 (đánh giá ảnh hưởng, số NC); phiếu sửa chữa QF 16-08; chỉ Trưởng phòng được đưa thiết bị trở lại sử dụng khi đã có kết quả kiểm tra / hiệu chuẩn Đạt |
 | **Danh mục** | Chuẩn hoá Loại thiết bị / Vị trí / Bộ phận; đổi tên, gộp giá trị trùng (cập nhật mọi thiết bị) |
-| **Nhật ký sử dụng** | Bắt đầu / kết thúc sử dụng, mục đích, mã mẫu, tình trạng trước/sau; bắt buộc chọn tình trạng sau khi dùng (Bất thường → báo hư); thiết bị hỏng bị chặn, quá hạn HC/kiểm tra phải ghi lý do |
+| **Sổ theo dõi thiết bị (QF 16-03)** | Tự tổng hợp hiệu chuẩn / kiểm định, kiểm tra, bảo trì, sửa chữa theo ngày; in đúng biểu mẫu (trang bìa + trang ghi chép khổ ngang). Nhật ký sử dụng (Bắt đầu / Kết thúc sử dụng) đang tạm ẩn – bật lại ở trang Cấu hình khi áp dụng IoT |
 | **Tổng quan** | Bảng chỉ số và danh sách cảnh báo |
 | **Người dùng & nhật ký hệ thống** | 4 vai trò, lưu vết mọi thao tác |
 

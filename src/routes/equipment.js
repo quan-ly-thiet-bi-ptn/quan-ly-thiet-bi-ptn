@@ -3,7 +3,7 @@ const QRCode = require('qrcode');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
-const { upload, saveFiles, attachCheckValues } = require('../services');
+const { upload, saveFiles, attachCheckValues, logbookEntries } = require('../services');
 const { sendCsv, sendXlsx } = require('../xlsx');
 
 const router = express.Router();
@@ -308,7 +308,7 @@ async function loadEquipment(id) {
 router.get('/equipment/:id', async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
-  const tab = ['info', 'calibration', 'checks', 'maintenance', 'usage', 'files'].includes(req.query.tab) ? req.query.tab : 'info';
+  const tab = ['info', 'calibration', 'checks', 'maintenance', 'logbook', 'usage', 'files'].includes(req.query.tab) ? req.query.tab : 'info';
   const [calibrations, maintenance, usage, files, activeUsage] = await Promise.all([
     db.many(`SELECT c.*, u.full_name AS created_by_name,
                (SELECT COUNT(*) FROM attachments a WHERE a.calibration_id = c.id) AS file_count
@@ -332,7 +332,21 @@ router.get('/equipment/:id', async (req, res, next) => {
     e.check_template_id ? db.one('SELECT id, form_code, title FROM check_templates WHERE id = $1', [e.check_template_id]) : null,
   ]);
   await attachCheckValues(checks);
-  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, tab, calibrations, maintenance, usage, files, activeUsage, latestCal, points, checks, template, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  const logbook = await logbookEntries(e);
+  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, points, checks, template, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+});
+
+// ---------- QF 16-03: In sổ theo dõi thiết bị ----------
+router.get('/equipment/:id/logbook/print', async (req, res, next) => {
+  const e = await loadEquipment(req.params.id);
+  if (!e) return next();
+  const year = /^\d{4}$/.test(req.query.year || '') ? Number(req.query.year) : null;
+  const routine = req.query.routine === '1';
+  const [entries, responsible] = await Promise.all([
+    logbookEntries(e, { year, routine }),
+    e.responsible_user_id ? db.one('SELECT full_name FROM users WHERE id = $1', [e.responsible_user_id]) : null,
+  ]);
+  res.render('equipment/logbook-print', { e, entries, year, routine, responsible: responsible ? responsible.full_name : '' });
 });
 
 // ---------- Sửa ----------

@@ -76,7 +76,9 @@ async function main() {
   app.use(mw.loadUser);
   app.use(mw.locals);
   const { getSetting } = require('./settings');
-  app.use((req, res, next) => { getSetting('print').then((pr) => { res.locals.pr = pr; next(); }, next); });
+  app.use((req, res, next) => {
+    Promise.all([getSetting('print'), getSetting('features')]).then(([pr, ft]) => { res.locals.pr = pr; res.locals.features = ft; next(); }, next);
+  });
   app.use(mw.csrfGuard);
 
   app.use(require('./routes/public'));

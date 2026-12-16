@@ -93,7 +93,7 @@
             <td><div><%= e.location || '—' %></div><div class="cell-sub"><%= e.responsible_name || '' %></div></td>
             <td>
               <span class="badge tone-<%= L.statusTone[e.status] %>"><%= L.status[e.status] %></span>
-              <% if (e.in_use_now > 0) { %><div class="cell-sub mt-1">Đang có người dùng</div><% } %>
+              <% if (features.usage_log && e.in_use_now > 0) { %><div class="cell-sub mt-1">Đang có người dùng</div><% } %>
             </td>
             <td class="nowrap">
               <% if (!e.requires_calibration) { %><span class="muted small">Không yêu cầu</span><% } else { %>

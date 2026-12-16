@@ -4,6 +4,14 @@ const h = require('../helpers');
 const { requirePerm, flash, audit, can } = require('../middleware');
 
 const router = express.Router();
+
+// Nhật ký sử dụng đang tạm ẩn (bật lại ở trang Cấu hình khi áp dụng IoT).
+router.use('/usage', (req, res, next) => {
+  if (res.locals.features && res.locals.features.usage_log) return next();
+  flash(req, 'info', 'Nhật ký sử dụng đang tạm ẩn – tình trạng thiết bị xem ở Sổ theo dõi thiết bị (QF 16-03).');
+  const id = h.intOrNull(req.query.equipment_id);
+  return res.redirect(id ? `/equipment/${id}?tab=logbook` : '/equipment');
+});
 const CONDS = ['ok', 'issue'];
 
 router.get('/usage', async (req, res) => {

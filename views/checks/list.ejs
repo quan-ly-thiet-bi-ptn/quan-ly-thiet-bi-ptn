@@ -41,7 +41,7 @@
           <td><span class="badge tone-<%= h.dueTone[s] %>"><%= h.dueText(e.next_intermediate_check_date, today) %></span></td>
           <td><div class="row-actions">
             <% if (can('check.create')) { %><a class="btn btn-sm" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('plus', 14) %> Ghi kết quả</a><% } %>
-            <a class="btn btn-sm btn-ghost" href="/checks/print?equipment_id=<%= e.id %>" target="_blank" rel="noopener" aria-label="In sổ theo dõi <%= e.code %>"><%- icon('printer', 16) %></a>
+            <a class="btn btn-sm btn-ghost" href="/checks/print?equipment_id=<%= e.id %>" target="_blank" rel="noopener" aria-label="In phiếu kiểm tra <%= e.code %>"><%- icon('printer', 16) %></a>
           </div></td>
         </tr>
         <% }) %>

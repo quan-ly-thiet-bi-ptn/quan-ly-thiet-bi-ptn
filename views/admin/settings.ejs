@@ -25,6 +25,9 @@
     <div class="field"><label for="org_line2">Dòng 2 – phòng / bộ phận</label><input id="org_line2" name="org_line2" value="<%= pr.org_line2 %>" maxlength="200"></div>
     <div class="field"><label for="place">Địa danh ghi ngày</label><input id="place" name="place" value="<%= pr.place %>" maxlength="60"></div>
   </div>
+  <h2 class="card-title mt-4"><%- icon('clipboard') %> Tính năng</h2>
+  <label class="check"><input type="checkbox" name="usage_log" value="1"<%= ft.usage_log ? ' checked' : '' %>> <span>Nhật ký sử dụng thiết bị (Bắt đầu / Kết thúc sử dụng)</span></label>
+  <p class="help mt-1">Đang tạm ẩn – tình trạng thiết bị được thể hiện qua Sổ theo dõi thiết bị (QF 16-03). Bật lại khi áp dụng IoT; dữ liệu nhật ký cũ vẫn được giữ.</p>
   <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu cấu hình</button></div>
 </form>
 <%- include('../partials/bottom') %>

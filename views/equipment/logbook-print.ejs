@@ -1,0 +1,71 @@
+<%
+  // QF 16-03 – Sổ theo dõi thiết bị: trang bìa (khổ đứng) + các trang ghi chép (khổ ngang), giống biểu mẫu giấy TT 16.
+  const MIN_ROWS = 24;
+  const blanks = Math.max(0, MIN_ROWS - entries.length);
+  const q = (o) => { const p = new URLSearchParams(); const y = o.year === undefined ? year : o.year; const r = o.routine === undefined ? routine : o.routine; if (y) p.set('year', y); if (r) p.set('routine', '1'); const s = p.toString(); return `/equipment/${e.id}/logbook/print${s ? '?' + s : ''}`; };
+  const thisYear = Number(h.todayVN().slice(0, 4));
+%>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sổ theo dõi thiết bị <%= e.code %> (QF 16-03)</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body class="print-body">
+  <div class="print-toolbar">
+    <button type="button" class="btn btn-primary" data-print><%- icon('printer') %> In / Lưu PDF</button>
+    <a class="btn" href="/equipment/<%= e.id %>?tab=logbook"><%- icon('back') %> Quay lại</a>
+    <a class="btn<%= !year ? ' btn-primary' : '' %>" href="<%= q({ year: null }) %>">Toàn bộ</a>
+    <% for (let y = thisYear; y >= thisYear - 2; y -= 1) { %><a class="btn<%= year === y ? ' btn-primary' : '' %>" href="<%= q({ year: y }) %>">Năm <%= y %></a><% } %>
+    <a class="btn" href="<%= q({ routine: !routine }) %>"><%= routine ? 'Gộp kiểm tra hằng ngày theo tháng' : 'Ghi từng lần kiểm tra hằng ngày' %></a>
+  </div>
+
+  <!-- Trang bìa -->
+  <div class="print-page logbook-cover">
+    <div class="lb-run-head">TT 16</div>
+    <div class="lb-org"><%= pr.org_line1.replace(/^CÔNG TY TNHH MỘT THÀNH VIÊN\s*/i, '') %><br><strong><%= pr.org_line2 %></strong></div>
+    <h1 class="lb-title">SỔ THEO DÕI THIẾT BỊ</h1>
+    <table class="lb-fields">
+      <tr><th>TÊN THIẾT BỊ</th><td>: <%= e.name %><%= e.name_en ? ' (' + e.name_en + ')' : '' %></td></tr>
+      <tr><th>MÃ SỐ</th><td>: <%= e.code %></td></tr>
+      <tr><th>SỐ MÁY</th><td>: <%= [e.model, e.serial_no].filter(Boolean).join(' – S/N ') %></td></tr>
+      <tr><th>NƯỚC SẢN XUẤT</th><td>: <%= [e.manufacturer, e.country_of_origin].filter(Boolean).join(' – ') %></td></tr>
+      <tr><th>NGÀY ĐƯA VÀO SỬ DỤNG</th><td>: <%= h.fmtFlexDate(e.in_service_date) %></td></tr>
+      <tr><th>NGƯỜI CHỊU TRÁCH NHIỆM</th><td>: <%= [responsible, e.controller_title].filter(Boolean).join(' – ') %></td></tr>
+    </table>
+    <div class="lb-foot"><span>QF 16-03</span><span></span></div>
+  </div>
+
+  <!-- Trang ghi chép -->
+  <div class="print-page logbook-page">
+    <div class="lb-run-head">TT 16</div>
+    <p class="lb-code"><strong><em>* Mã số thiết bị :</em></strong> <span class="fill"><%= e.code %></span><% if (year) { %> <span class="lb-year">(năm <%= year %>)</span><% } %></p>
+    <table class="print-table lb-table">
+      <colgroup><col class="lb-c1"><col class="lb-c2"><col class="lb-c3"><col class="lb-c4"><col class="lb-c5"><col class="lb-c6"><col class="lb-c7"></colgroup>
+      <thead>
+        <tr><th rowspan="2">NGÀY</th><th rowspan="2">NGƯỜI SỬ DỤNG</th><th rowspan="2">TÌNH TRẠNG THIẾT BỊ</th><th colspan="3">KĐ, HC, BT, SC (*)</th><th rowspan="2">GHI CHÚ</th></tr>
+        <tr><th>NỘI DUNG</th><th>NGƯỜI T. HIỆN</th><th>KÝ TÊN</th></tr>
+      </thead>
+      <tbody>
+        <% entries.forEach((x) => { %>
+        <tr<%- x.tone === 'fail' ? ' class="row-fail"' : '' %>>
+          <td><%= h.fmtDate(x.date) %></td>
+          <td><%= x.user %></td>
+          <td><%= x.status %></td>
+          <td class="left"><%= x.content %></td>
+          <td><%= x.by %></td>
+          <td></td>
+          <td class="left"><%= x.notes %></td>
+        </tr>
+        <% }) %>
+        <% for (let i = 0; i < blanks; i += 1) { %><tr class="blank-row"><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><% } %>
+      </tbody>
+    </table>
+    <p class="lb-legend">* KĐ : Kiểm định. &nbsp; HC : Hiệu chuẩn / Hiệu chỉnh. &nbsp; KT : Kiểm tra. &nbsp; BT : Bảo trì định kỳ. &nbsp; SC : Sửa chữa.</p>
+    <div class="lb-foot"><span>QF 16-03</span><span></span></div>
+  </div>
+</body>
+</html>

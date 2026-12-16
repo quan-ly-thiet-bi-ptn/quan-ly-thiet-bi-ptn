@@ -349,3 +349,28 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--tone-d
 .print-fields .fill { display: inline-block; min-width: 120px; border-bottom: 1px dotted #000; padding: 0 4px; }
 .log-table td { height: 26px; }
 .log-table .note-row td { text-align: left; font-style: italic; }
+/* QF 16-03 – Sổ theo dõi thiết bị */
+.logbook-cover { display: flex; flex-direction: column; font-size: 14pt; }
+.logbook-page { page: landscape; width: 297mm; min-height: 200mm; padding: 12mm 5mm 12mm 20mm; }
+.lb-run-head { text-align: left; font-size: 11pt; margin-bottom: 6mm; }
+.lb-org { text-align: center; font-size: 14pt; line-height: 1.5; }
+.lb-title { text-align: center; font-size: 26pt; font-weight: 700; margin: 60mm 0 30mm; }
+.lb-fields { margin: 0 auto; border-collapse: collapse; font-size: 14pt; font-weight: 700; }
+.lb-fields th { text-align: left; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top; }
+.lb-fields td { padding: 6px 0; min-width: 260px; font-weight: 400; }
+.lb-foot { display: flex; justify-content: space-between; border-top: 1px solid #000; margin-top: auto; padding-top: 4px; font-size: 11px; }
+.logbook-page .lb-foot { margin-top: 14px; }
+.lb-code { font-size: 14pt; margin: 0 0 8px; }
+.lb-code .fill { display: inline-block; min-width: 160px; border-bottom: 1px dotted #000; }
+.lb-year { font-size: 11pt; font-style: italic; }
+.lb-table { font-size: 12px; table-layout: fixed; }
+.lb-table th { font-size: 12px; }
+.lb-table td { height: 26px; word-wrap: break-word; }
+.lb-legend { font-size: 11px; font-style: italic; margin: 6px 0 0; }
+@media print {
+  .logbook-cover { min-height: 270mm; page-break-after: always; break-after: page; }
+  .logbook-page { padding: 0; width: auto; }
+  .lb-table thead { display: table-header-group; }
+  .lb-table tr { break-inside: avoid; }
+}
+.lb-c1 { width: 10%; } .lb-c2 { width: 12%; } .lb-c3 { width: 13%; } .lb-c4 { width: 32.5%; } .lb-c5 { width: 13%; } .lb-c6 { width: 9.3%; } .lb-c7 { width: 10.2%; }

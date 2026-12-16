@@ -111,7 +111,7 @@ router.post('/backups/restore', admin, zipUpload.single('file'), csrfAfterUpload
 
 // ---------- Cấu hình trang tra cứu QR ----------
 router.get('/settings', admin, async (req, res) => {
-  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), PUBLIC_FIELDS });
+  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS });
 });
 
 router.post('/settings', admin, async (req, res) => {
@@ -121,7 +121,9 @@ router.post('/settings', admin, async (req, res) => {
   await setSetting('public_page', value);
   const pr = { org_line1: h.str(req.body.org_line1, 200) || '', org_line2: h.str(req.body.org_line2, 200) || '', place: h.str(req.body.place, 60) || '' };
   await setSetting('print', pr);
-  await audit(req, 'update', 'settings', null, `Trang tra cứu QR: ${value.enabled ? 'bật' : 'tắt'}; hiển thị: ${list.map((f) => PUBLIC_FIELDS[f]).join(', ') || '(không)'}; tiêu đề in: ${pr.org_line2}`);
+  const ft = { usage_log: req.body.usage_log === '1' };
+  await setSetting('features', ft);
+  await audit(req, 'update', 'settings', null, `Trang tra cứu QR: ${value.enabled ? 'bật' : 'tắt'}; hiển thị: ${list.map((f) => PUBLIC_FIELDS[f]).join(', ') || '(không)'}; tiêu đề in: ${pr.org_line2}; nhật ký sử dụng: ${ft.usage_log ? 'bật' : 'tắt'}`);
   flash(req, 'success', 'Đã lưu cấu hình.');
   res.redirect('/settings');
 });
