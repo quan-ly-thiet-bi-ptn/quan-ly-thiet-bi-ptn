@@ -17,7 +17,7 @@
 </div>
 <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
 <% const eqSel = equipment.find((x) => String(x.id) === String(m.equipment_id)); %>
-<form class="card" method="post" action="<%= isEdit ? '/maintenance/' + m.id : '/maintenance' % data-autodue="performed_date:next_due_date:equipment_id" data-interval="<%= eqSel && eqSel.maintenance_interval_months || '' %>">" enctype="multipart/form-data" novalidate>
+<form class="card" method="post" action="<%= isEdit ? '/maintenance/' + m.id : '/maintenance' %>" enctype="multipart/form-data" novalidate data-autodue="performed_date:next_due_date:equipment_id" data-interval="<%= eqSel && eqSel.maintenance_interval_months || '' %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="form-grid">
     <div class="field span-2"><label for="equipment_id">Thiết bị <span class="req">*</span></label>
