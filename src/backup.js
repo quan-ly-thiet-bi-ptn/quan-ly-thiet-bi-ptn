@@ -9,7 +9,10 @@ const h = require('./helpers');
 const FORMAT = 'qltb-ptn-backup';
 const VERSION = 1;
 // Thứ tự chèn khi khôi phục (bảng cha trước). Không sao lưu sessions và backups.
-const TABLES = ['users', 'equipment', 'calibrations', 'maintenance', 'usage_logs', 'attachments', 'audit_log', 'settings'];
+const TABLES = [
+  'users', 'catalog_items', 'check_templates', 'check_template_items', 'equipment', 'calibrations', 'calibration_points',
+  'maintenance', 'usage_logs', 'checks', 'check_values', 'attachments', 'plan_approvals', 'audit_log', 'settings',
+];
 const AUTO_KEEP = Number(process.env.BACKUP_KEEP || 4);
 const AUTO_DAYS = Number(process.env.BACKUP_EVERY_DAYS || 7);
 
@@ -32,9 +35,11 @@ async function createBackup({ withFiles = true } = {}) {
   const counts = {};
   for (const t of TABLES) {
     if (!(await tableExists(t))) continue;
-    const cols = t === 'attachments'
-      ? 'id, equipment_id, calibration_id, maintenance_id, filename, mime, size, uploaded_by, created_at'
-      : '*';
+    let cols = '*';
+    if (t === 'attachments') {
+      const names = await db.many("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'attachments' AND column_name <> 'data' ORDER BY ordinal_position");
+      cols = names.map((r) => r.column_name).join(', ');
+    }
     const rows = await db.many(`SELECT ${cols} FROM ${t} ORDER BY 1`);
     counts[t] = rows.length;
     files[`data/${t}.json`] = strToU8(JSON.stringify(rows));
@@ -119,6 +124,9 @@ async function restoreBackup(buf) {
       }
     }
   });
+  // Bản sao lưu cũ (trước Đợt 2) → chạy lại bước chuyển đổi dữ liệu cho phù hợp cấu trúc mới.
+  require('./settings').clearSettingsCache();
+  await require('./migrations').runMigrations();
   return { manifest, restored };
 }
 

@@ -12,10 +12,9 @@
     <h1>Bắt đầu sử dụng thiết bị</h1>
   </div>
 </div>
-<% if (eq && calState === 'overdue') { %>
-  <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong><%= eq.code %> đã quá hạn hiệu chuẩn</strong> (<%= h.fmtDate(eq.next_calibration_date) %>). Kết quả đo có thể không được chấp nhận — hãy báo quản lý thiết bị trước khi sử dụng.</span></div>
-<% } else if (eq && ['calibrating', 'maintenance'].includes(eq.status)) { %>
-  <div class="alert alert-warning" role="alert"><%- icon('alert') %><span>Thiết bị đang ở trạng thái “<%= L.status[eq.status] %>”.</span></div>
+<% const warnings = locals.warnings || []; %>
+<% if (eq && warnings.length) { %>
+  <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong><%= eq.code %> – KHÔNG NÊN SỬ DỤNG:</strong> <%= warnings.join('; ') %>. Kết quả đo có thể không được chấp nhận. Nếu vẫn phải sử dụng, ghi rõ lý do bên dưới (lý do được lưu vào nhật ký).</span></div>
 <% } %>
 <form class="card" method="post" action="/usage" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -31,6 +30,9 @@
       <select id="condition_before" name="condition_before"><% Object.entries(L.condition).forEach(([k, t]) => { %><option value="<%= k %>"<%= v('condition_before') === k ? ' selected' : '' %>><%= t %></option><% }) %></select></div>
     <div class="field"><label for="purpose">Mục đích / Phép thử <span class="req">*</span></label><input id="purpose" name="purpose" value="<%= v('purpose') %>" maxlength="300" required<%- inv('purpose') %> placeholder="VD: Xác định độ ẩm theo TCVN 6089"><%- err('purpose') %></div>
     <div class="field"><label for="sample_ref">Mã mẫu / Số phiếu</label><input id="sample_ref" name="sample_ref" value="<%= v('sample_ref') %>" maxlength="200" placeholder="VD: M-2026-0123"></div>
+    <% if (warnings.length) { %>
+    <div class="field span-2"><label for="override_reason">Lý do vẫn sử dụng dù có cảnh báo <span class="req">*</span></label><input id="override_reason" name="override_reason" value="<%= v('override_reason') %>" maxlength="300"<%- inv('override_reason') %> placeholder="VD: Chỉ dùng để chuẩn bị mẫu, không dùng để đo kết quả"><%- err('override_reason') %></div>
+    <% } %>
     <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="2" placeholder="Điều kiện môi trường, chế độ vận hành…"><%= v('notes') %></textarea></div>
   </div>
   <div class="form-actions">

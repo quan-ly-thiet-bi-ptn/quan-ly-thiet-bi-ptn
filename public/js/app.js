@@ -90,4 +90,126 @@
     src.addEventListener('change', sync);
     sync();
   });
+
+  // ===== Đợt 2 =====
+  function parseNum(v) {
+    var s = String(v == null ? '' : v).replace(/±/g, '').replace(/\s+/g, '').replace(',', '.');
+    var m = /^[+-]?\d*\.?\d+(e[+-]?\d+)?/i.exec(s);
+    return m ? Number(m[0]) : null;
+  }
+
+  // Bảng nhập nhiều dòng: thêm / xoá dòng (data-row-add="idBảng", data-row-remove).
+  function clearRow(tr) {
+    tr.querySelectorAll('input').forEach(function (x) { x.value = ''; });
+    tr.querySelectorAll('select').forEach(function (x) { x.selectedIndex = 0; });
+  }
+  function addRow(table) {
+    var body = table.tBodies[0];
+    var last = body.rows[body.rows.length - 1];
+    if (!last) return null;
+    var tr = last.cloneNode(true);
+    clearRow(tr);
+    body.appendChild(tr);
+    return tr;
+  }
+  document.querySelectorAll('[data-row-add]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = document.getElementById(b.getAttribute('data-row-add'));
+      var tr = t && addRow(t);
+      if (tr) { var f = tr.querySelector('input'); if (f) f.focus(); }
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-row-remove]');
+    if (!b) return;
+    var tr = b.closest('tr');
+    var body = tr && tr.parentNode;
+    if (!body) return;
+    if (body.rows.length > 1) body.removeChild(tr); else clearRow(tr);
+  });
+
+  // C1: dán nhiều dòng từ Excel (tab giữa các cột) vào bảng số hiệu chính.
+  document.querySelectorAll('[data-paste-rows]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = document.getElementById(b.getAttribute('data-paste-rows'));
+      var src = document.getElementById(b.getAttribute('data-paste-src'));
+      if (!t || !src || !src.value.trim()) return;
+      var lines = src.value.replace(/\r/g, '').split('\n').filter(function (l) { return l.trim(); });
+      var body = t.tBodies[0];
+      // dùng các dòng trống sẵn có trước, thiếu thì thêm dòng
+      var empty = Array.prototype.filter.call(body.rows, function (r) {
+        return Array.prototype.every.call(r.querySelectorAll('input'), function (x) { return !x.value; });
+      });
+      lines.forEach(function (line) {
+        var cells = line.split('\t');
+        var tr = empty.shift() || addRow(t);
+        var fields = tr.querySelectorAll('input, select');
+        cells.forEach(function (c, i) {
+          var f = fields[i];
+          if (!f) return;
+          c = c.trim();
+          if (f.tagName === 'SELECT') {
+            var low = c.toLowerCase();
+            var val = '';
+            if (f.name === 'pt_evaluation') val = /không/.test(low) ? 'fail' : (/đạt|dat|pass/.test(low) ? 'pass' : '');
+            if (f.name === 'pt_mandatory') val = /^(có|co|x|yes|1|bắt buộc)$/.test(low) ? '1' : '';
+            f.value = val;
+          } else f.value = c;
+        });
+      });
+      src.value = '';
+    });
+  });
+
+  // C2: gợi ý tổng sai số và đánh giá trên bảng số hiệu chính.
+  var ptTable = document.getElementById('pt-table');
+  if (ptTable) {
+    ptTable.addEventListener('input', function (e) {
+      var tr = e.target.closest('tr');
+      if (!tr) return;
+      var g = function (n) { return tr.querySelector('[name="pt_' + n + '"]'); };
+      var b = parseNum(g('correction').value), c = parseNum(g('uncertainty').value);
+      var tot = g('total_error');
+      if (e.target !== tot && (tot.dataset.auto === '1' || !tot.value) && b !== null && c !== null) {
+        tot.value = String(Math.round((Math.abs(b) + Math.abs(c)) * 1e6) / 1e6);
+        tot.dataset.auto = '1';
+      }
+      if (e.target === tot) tot.dataset.auto = '';
+      var d = parseNum(tot.value), req = parseNum(g('required_accuracy').value);
+      var ev = g('evaluation');
+      if (ev.dataset.touched !== '1' && d !== null && req !== null) ev.value = Math.abs(d) <= Math.abs(req) ? 'pass' : 'fail';
+    });
+    ptTable.addEventListener('change', function (e) { if (e.target.name === 'pt_evaluation') e.target.dataset.touched = '1'; });
+  }
+
+  // D3: so giá trị đo với giới hạn ngay khi nhập.
+  var checkForm = document.querySelector('[data-check-form]');
+  if (checkForm) {
+    var failBox = checkForm.querySelector('[data-check-fail]');
+    var evalAll = function () {
+      var anyBad = false;
+      checkForm.querySelectorAll('[data-check-item]').forEach(function (box) {
+        var get = function (k) { var x = box.querySelector('[data-lim="' + k + '"]'); return x ? parseNum(x.value) : null; };
+        var inp = box.querySelector('.check-measured');
+        var st = box.querySelector('.check-status');
+        var m = parseNum(inp.value);
+        var t = get('target'), tol = get('tol'), mn = get('min'), mx = get('max');
+        var ok = null, info = '';
+        if (m !== null) {
+          if (mn !== null || mx !== null) ok = (mn === null || m >= mn) && (mx === null || m <= mx);
+          else if (t !== null && tol !== null) { ok = Math.abs(m - t) <= Math.abs(tol) + 1e-12; info = ' (' + (m - t >= 0 ? '+' : '') + (Math.round((m - t) * 1e6) / 1e6) + ')'; }
+        }
+        box.classList.toggle('is-bad', ok === false);
+        box.classList.toggle('is-ok', ok === true);
+        st.className = 'check-status' + (ok === true ? ' ok' : ok === false ? ' bad' : '');
+        st.textContent = ok === true ? '✓ Đạt' + info : ok === false ? '✗ Vượt' + info : (m !== null ? 'Chưa có giới hạn' : '');
+        var lt = box.querySelector('[data-lim-text]');
+        if (lt) lt.textContent = (mn !== null || mx !== null) ? ((mn !== null ? mn : '…') + ' – ' + (mx !== null ? mx : '…')) : ((t !== null ? t : '—') + (tol !== null ? ' ± ' + tol : ''));
+        if (ok === false) anyBad = true;
+      });
+      if (failBox) failBox.hidden = !anyBad;
+    };
+    checkForm.addEventListener('input', evalAll);
+    evalAll();
+  }
 })();

@@ -1,0 +1,124 @@
+// Kế hoạch năm theo biểu mẫu TT 16 + phê duyệt của Trưởng phòng (F1):
+//   QF 16-05 kế hoạch kiểm tra giữa 2 kỳ HC · QF 16-02 kế hoạch bảo trì · QF 16-02-1 tổng hợp sau bảo trì bên ngoài
+//   QF 16-21 kế hoạch vận hành thiết bị ít sử dụng.
+const express = require('express');
+const db = require('../db');
+const h = require('../helpers');
+const { requirePerm, flash, audit } = require('../middleware');
+
+const router = express.Router();
+const KINDS = Object.keys(h.labels.planKind);
+
+function readYear(v) {
+  const y = Number.parseInt(v, 10);
+  const now = Number(h.todayVN().slice(0, 4));
+  return y >= 2000 && y <= 2100 ? y : now;
+}
+
+async function approvalOf(kind, year) {
+  return db.one(
+    `SELECT p.*, u.full_name AS approved_by_name FROM plan_approvals p LEFT JOIN users u ON u.id = p.approved_by WHERE p.kind = $1 AND p.year = $2`,
+    [kind, year]);
+}
+
+// Tháng (1–12) trong năm có lịch theo hạn kế tiếp + chu kỳ (tháng).
+function plannedMonths(anchor, months, year) {
+  if (!months || months < 1) return [];
+  const [y0, m0] = anchor ? anchor.split('-').map(Number) : [year, 1];
+  const base = y0 * 12 + m0;
+  const out = [];
+  for (let m = 1; m <= 12; m += 1) if (((year * 12 + m - base) % months + months) % months === 0) out.push(m);
+  return out;
+}
+
+// "tháng 4" / "tháng 4, 10" / "tháng 4 và 10" trong kế hoạch bảo trì bên ngoài.
+function monthsFromText(text) {
+  const m = /tháng\s+([\d\s,;và-]+)/i.exec(text || '');
+  if (!m) return [];
+  return [...new Set((m[1].match(/\d{1,2}/g) || []).map(Number).filter((x) => x >= 1 && x <= 12))];
+}
+// "3 tháng/lần" / "hằng ngày" / "hằng tuần" trong nội dung bảo trì nội bộ.
+function internalCycle(text) {
+  const s = String(text || '').toLowerCase();
+  if (/(hàng|hằng) ngày|mỗi ngày/.test(s)) return 'daily';
+  if (/(hàng|hằng) tuần|mỗi tuần/.test(s)) return 'weekly';
+  const m = /(\d+)\s*tháng\s*\/\s*lần/.exec(s);
+  if (m) return Number(m[1]);
+  if (/(\d+)\s*năm\s*\/\s*lần/.test(s)) return 12 * Number(/(\d+)\s*năm/.exec(s)[1]);
+  return null;
+}
+
+const PER_YEAR = { daily: 'Hằng ngày', weekly: '52', '2w': '26', '1m': '12', '3m': '4', '6m': '2', '12m': '1' };
+const STEP = { '1m': 1, '3m': 3, '6m': 6, '12m': 12 };
+
+router.get('/plans/:kind', async (req, res, next) => {
+  const kind = { check: 'check', maintenance: 'maintenance', 'maintenance-external': 'maintenance_external', 'rarely-used': 'rarely_used' }[req.params.kind];
+  if (!kind) return next();
+  const year = readYear(req.query.year);
+  const today = h.todayVN();
+  let rows = [];
+  if (kind === 'check') {
+    rows = await db.many(
+      `SELECT * FROM equipment WHERE status <> 'retired' AND requires_intermediate_check ORDER BY ${h.eqOrder('')}`);
+    rows.forEach((e) => {
+      e.per_year = e.intermediate_check_interval === 'samples' ? `${e.intermediate_check_samples || '…'} mẫu/lần` : PER_YEAR[e.intermediate_check_interval] || '';
+      const step = STEP[e.intermediate_check_interval];
+      e.when = step ? plannedMonths(e.next_intermediate_check_date, step, year).map((m) => `T${m}`).join(', ') : (e.intermediate_check_interval ? 'Cả năm' : '');
+    });
+  } else if (kind === 'maintenance') {
+    rows = await db.many(`SELECT * FROM equipment WHERE status <> 'retired' AND requires_maintenance ORDER BY ${h.eqOrder('')}`);
+    const done = await db.many(
+      `SELECT equipment_id, EXTRACT(MONTH FROM performed_date)::int AS m, provider_type FROM maintenance
+       WHERE kind = 'preventive' AND status = 'done' AND EXTRACT(YEAR FROM performed_date) = $1`, [year]);
+    rows.forEach((e) => {
+      const cyc = internalCycle(e.internal_maintenance);
+      e.n = cyc === 'daily' || cyc === 'weekly' ? [] : plannedMonths(null, typeof cyc === 'number' ? cyc : null, year);
+      e.n_note = cyc === 'daily' ? '(1)' : cyc === 'weekly' ? '(2)' : '';
+      const ext = e.external_maintenance_plan || '';
+      const yearInText = /\b(20\d{2})\b/.exec(ext);
+      e.b = !ext || (yearInText && Number(yearInText[1]) !== year) ? [] : monthsFromText(ext);
+      if (ext && !e.b.length && e.next_maintenance_date && e.next_maintenance_date.startsWith(String(year))) e.b = [Number(e.next_maintenance_date.slice(5, 7))];
+      e.doneN = done.filter((d) => d.equipment_id === e.id && d.provider_type !== 'external').map((d) => d.m);
+      e.doneB = done.filter((d) => d.equipment_id === e.id && d.provider_type === 'external').map((d) => d.m);
+    });
+  } else if (kind === 'maintenance_external') {
+    rows = await db.many(
+      `SELECT m.*, e.code, e.name, e.purpose, e.location FROM maintenance m JOIN equipment e ON e.id = m.equipment_id
+       WHERE m.provider_type = 'external' AND m.kind <> 'incident' AND EXTRACT(YEAR FROM COALESCE(m.performed_date, m.reported_date)) = $1
+       ORDER BY COALESCE(m.performed_date, m.reported_date), ${h.eqOrder('e')}`, [year]);
+  } else {
+    rows = await db.many(`SELECT * FROM equipment WHERE status <> 'retired' AND rarely_used ORDER BY ${h.eqOrder('')}`);
+  }
+  const approvalKind = kind === 'maintenance_external' ? 'maintenance' : kind;
+  const approval = kind === 'maintenance_external' ? null : await approvalOf(approvalKind, year);
+  res.render('plans/show', { kind, year, rows, approval, today, urlKind: req.params.kind });
+});
+
+router.post('/plans/:kind/:year/approve', requirePerm('plan.approve'), async (req, res, next) => {
+  const kind = { check: 'check', maintenance: 'maintenance', 'rarely-used': 'rarely_used', calibration: 'calibration' }[req.params.kind];
+  if (!kind || !KINDS.includes(kind)) return next();
+  const year = readYear(req.params.year);
+  const note = h.str(req.body.note, 300);
+  await db.query(
+    `INSERT INTO plan_approvals (kind, year, approved_by, approved_at, note) VALUES ($1, $2, $3, now(), $4)
+     ON CONFLICT (kind, year) DO UPDATE SET approved_by = EXCLUDED.approved_by, approved_at = now(), note = EXCLUDED.note`,
+    [kind, year, req.user.id, note]);
+  await audit(req, 'approve', 'plan', year, `${h.labels.planKind[kind]} năm ${year}${note ? ': ' + note : ''}`);
+  flash(req, 'success', `Đã phê duyệt ${h.labels.planKind[kind].toLowerCase()} năm ${year}.`);
+  res.redirect(`/plans/${req.params.kind}?year=${year}`);
+});
+
+router.post('/plans/:kind/:year/unapprove', requirePerm('plan.approve'), async (req, res, next) => {
+  const kind = { check: 'check', maintenance: 'maintenance', 'rarely-used': 'rarely_used', calibration: 'calibration' }[req.params.kind];
+  if (!kind) return next();
+  const year = readYear(req.params.year);
+  await db.query('DELETE FROM plan_approvals WHERE kind = $1 AND year = $2', [kind, year]);
+  await audit(req, 'delete', 'plan', year, `Huỷ phê duyệt ${h.labels.planKind[kind].toLowerCase()} năm ${year}`);
+  flash(req, 'info', 'Đã huỷ phê duyệt để chỉnh sửa kế hoạch.');
+  res.redirect(`/plans/${req.params.kind}?year=${year}`);
+});
+
+module.exports = router;
+module.exports.plannedMonths = plannedMonths;
+module.exports.monthsFromText = monthsFromText;
+module.exports.internalCycle = internalCycle;

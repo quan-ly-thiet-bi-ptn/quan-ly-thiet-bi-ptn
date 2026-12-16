@@ -1,0 +1,24 @@
+<%# Bảng kết quả kiểm tra (dùng ở mục Kiểm tra thiết bị và tab Kiểm tra của hồ sơ). %>
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Thời gian</th><% if (showEquipment) { %><th>Thiết bị</th><% } %><th>Biểu mẫu</th><th>Kết quả đo</th><th>Đánh giá</th><th>Người kiểm tra</th><th></th></tr></thead>
+    <tbody>
+      <% if (!checks.length) { %><tr class="empty-row"><td colspan="<%= showEquipment ? 7 : 6 %>">Chưa có kết quả kiểm tra.</td></tr><% } %>
+      <% checks.forEach((k) => { %>
+      <tr>
+        <td class="nowrap"><%= h.fmtDateTime(k.performed_at) %></td>
+        <% if (showEquipment) { %><td><a class="mono" href="/equipment/<%= k.equipment_id %>?tab=checks"><%= k.code %></a><div class="cell-sub"><%= k.name %></div></td><% } %>
+        <td><%= k.form_code || k.tpl_code || '—' %><% if (k.tpl_title) { %><div class="cell-sub"><%= k.tpl_title %></div><% } %></td>
+        <td class="small"><%= (k.values || []).map((x) => `${x.name}: ${h.fmtNum(x.measured)}${x.unit ? ' ' + x.unit : ''}${x.ok === false ? ' ✗' : ''}`).join(' · ') %><% if (k.notes) { %><div class="cell-sub prewrap"><%= k.notes %></div><% } %></td>
+        <td><span class="badge tone-<%= L.checkResultTone[k.result] %>"><%= L.checkResult[k.result] %></span></td>
+        <td><%= k.performed_by_name || '—' %></td>
+        <td><% if (can('check.manage')) { %>
+          <form method="post" action="/checks/<%= k.id %>/delete" class="inline-form" data-confirm="Xoá kết quả kiểm tra này?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá kết quả kiểm tra"><%- icon('trash', 16) %></button>
+          </form><% } %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>

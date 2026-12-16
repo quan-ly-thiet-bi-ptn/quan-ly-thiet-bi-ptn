@@ -1,0 +1,28 @@
+<% if (form === '16-07') { %>
+<%- include('../print/_head', { docTitle: 'PHIẾU BÁO DỤNG CỤ, THIẾT BỊ HƯ', dateText: h.fmtDate(m.reported_date), backHref: '/maintenance/' + m.id + '/edit' }) %>
+<p class="print-line"><em>Kính gởi: Trưởng Bộ phận kiểm nghiệm</em></p>
+<p class="print-line">Thiết bị: <strong><%= eq.name %></strong> – Mã số: <strong><%= eq.code %></strong><%= eq.location ? ' – Vị trí: ' + eq.location : '' %></p>
+<p class="print-line">Vào ngày <strong><%= h.fmtDate(m.reported_date) %></strong> thực hiện chỉ tiêu kiểm nghiệm: <%= m.test_parameter || '……………………………………' %></p>
+<p class="print-line">Người thực hiện: <%= reporter || '……………………………………' %></p>
+<p class="print-line">Tình trạng dụng cụ thiết bị: <strong><%= m.title %></strong></p>
+<% if (m.description) { %><p class="print-line prewrap"><%= m.description %></p><% } %>
+<p class="print-line">Nguyên nhân: <%= m.cause || '……………………………………' %></p>
+<p class="print-line">Đã dán nhãn ngừng sử dụng: <%= m.out_of_service_label ? 'Có' : 'Không' %></p>
+<% if (m.impact) { %>
+<p class="print-line">Đánh giá ảnh hưởng đến kết quả thử nghiệm trước đó: <strong><%= L.impact[m.impact] %></strong><%= m.impact_desc ? ' – ' + m.impact_desc : '' %><%= m.impact_action ? '. Hành động: ' + m.impact_action : '' %><%= m.nc_ref ? '. Phiếu CVKPH số: ' + m.nc_ref : '' %></p>
+<% } %>
+<p class="print-line">Nay kính báo Trưởng Bộ phận kiểm nghiệm.</p>
+<%- include('../print/_sign', { signs: [{ title: '' }, { title: 'NGƯỜI BÁO', name: reporter }] }) %>
+<%- include('../print/_foot', { formCode: 'QF 16-07' }) %>
+<% } else { %>
+<%- include('../print/_head', { docTitle: 'PHIẾU KIỂM TRA, SỬA CHỮA, HIỆU CHUẨN THIẾT BỊ', dateText: h.fmtDate(m.performed_date || m.reported_date), backHref: '/maintenance/' + m.id + '/edit' }) %>
+<p class="print-line">Thiết bị kiểm tra/hiệu chuẩn: <strong><%= eq.name %></strong> – Mã số: <strong><%= eq.code %></strong><%= eq.serial_no ? ' – S/N: ' + eq.serial_no : '' %></p>
+<p class="print-line">Ngày thực hiện: <strong><%= h.fmtDate(m.performed_date) || '……/……/……' %></strong><%= m.performed_by ? ' – Người / đơn vị thực hiện: ' + m.performed_by : '' %></p>
+<p class="print-line">Nội dung: <strong><%= m.title %></strong></p>
+<% if (m.description) { %><p class="print-line prewrap"><%= m.description %></p><% } %>
+<% if (m.cause) { %><p class="print-line">Nguyên nhân: <%= m.cause %></p><% } %>
+<p class="print-line">Kết quả KT/HC: <strong><%= m.verification || (ev.ok ? (ev.cal ? 'Hiệu chuẩn Đạt ngày ' + h.fmtDate(ev.cal.performed_date) : 'Kiểm tra Đạt lúc ' + h.fmtDateTime(ev.chk.performed_at)) : '……………………………………') %></strong></p>
+<% if (m.released_at) { %><p class="print-line">Đưa trở lại sử dụng ngày <%= h.fmtDate(m.released_at) %>.</p><% } %>
+<%- include('../print/_sign', { signs: [{ title: 'NGƯỜI THỰC HIỆN', name: m.performed_by }, { title: 'PHỤ TRÁCH PHÒNG THỬ NGHIỆM', name: releaser, date: m.released_at ? h.fmtDate(m.released_at) : '' }] }) %>
+<%- include('../print/_foot', { formCode: 'QF 16-08' }) %>
+<% } %>

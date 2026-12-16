@@ -3,21 +3,24 @@
   const isEdit = !!m.id;
   const full = can('maintenance.write');
   const v = (k) => (m[k] === null || m[k] === undefined ? '' : m[k]);
-  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${errors[k]}</span>` : '';
+  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${h.esc(errors[k])}</span>` : '';
   const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
-  const files = typeof locals.files !== 'undefined' ? locals.files : [];
   const eq = equipment.find((x) => String(x.id) === String(m.equipment_id));
-  const heading = isEdit ? 'Cập nhật bản ghi bảo trì / sự cố' : (m.kind === 'incident' ? 'Báo cáo sự cố thiết bị' : 'Thêm bản ghi bảo trì / sửa chữa');
+  const isIncident = m.kind === 'incident';
+  const heading = isEdit ? 'Cập nhật bản ghi bảo trì / sự cố' : (isIncident ? 'Phiếu báo hư thiết bị (QF 16-07)' : 'Thêm bản ghi bảo trì / sửa chữa');
 %>
 <div class="page-head">
   <div>
     <div class="breadcrumb"><a href="/maintenance">Bảo trì & sự cố</a><% if (eq) { %> / <a href="/equipment/<%= eq.id %>?tab=maintenance" class="mono"><%= eq.code %></a><% } %></div>
     <h1><%= heading %></h1>
   </div>
+  <% if (isEdit && m.kind !== 'preventive') { %><div class="actions">
+    <a class="btn" href="/maintenance/<%= m.id %>/print?form=16-07" target="_blank" rel="noopener"><%- icon('printer') %> In QF 16-07</a>
+    <a class="btn" href="/maintenance/<%= m.id %>/print?form=16-08" target="_blank" rel="noopener"><%- icon('printer') %> In QF 16-08</a>
+  </div><% } %>
 </div>
 <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
-<% const eqSel = equipment.find((x) => String(x.id) === String(m.equipment_id)); %>
-<form class="card" method="post" action="<%= isEdit ? '/maintenance/' + m.id : '/maintenance' %>" enctype="multipart/form-data" novalidate data-autodue="performed_date:next_due_date:equipment_id" data-interval="<%= eqSel && eqSel.maintenance_interval_months || '' %>">
+<form class="card" method="post" action="<%= isEdit ? '/maintenance/' + m.id : '/maintenance' %>" enctype="multipart/form-data" novalidate data-autodue="performed_date:next_due_date:equipment_id" data-interval="<%= eq && eq.maintenance_interval_months || '' %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="form-grid">
     <div class="field span-2"><label for="equipment_id">Thiết bị <span class="req">*</span></label>
@@ -36,36 +39,83 @@
         <select id="kind" name="kind"><% Object.entries(L.maintKind).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('kind') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
       <div class="field"><label for="status">Trạng thái xử lý</label>
         <select id="status" name="status"><% Object.entries(L.maintStatus).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('status') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+      <div class="field" data-show-when="kind:preventive,repair"><label for="provider_type">Hình thức bảo trì</label>
+        <select id="provider_type" name="provider_type"><option value="">— Chọn —</option><% Object.entries(L.provider).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('provider_type') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+      <div class="field" data-show-when="kind:incident"><label for="reported_by">Người phát hiện / báo</label>
+        <select id="reported_by" name="reported_by"><option value="">— Chọn —</option><% users.forEach((u) => { %><option value="<%= u.id %>"<%= String(v('reported_by')) === String(u.id) ? ' selected' : '' %>><%= u.full_name %></option><% }) %></select></div>
     <% } %>
-    <div class="field span-2"><label for="title"><%= m.kind === 'incident' && !full ? 'Mô tả ngắn sự cố' : 'Nội dung công việc' %> <span class="req">*</span></label><input id="title" name="title" value="<%= v('title') %>" maxlength="200" required<%- inv('title') %> placeholder="<%= m.kind === 'incident' ? 'VD: Cân không ổn định, số đọc nhảy liên tục' : 'VD: Vệ sinh, thay gioăng, kiểm tra nhiệt độ' %>"><%- err('title') %></div>
-    <div class="field span-2"><label for="description">Chi tiết</label><textarea id="description" name="description" rows="4" placeholder="Hiện tượng, nguyên nhân, biện pháp xử lý, ảnh hưởng đến kết quả thử nghiệm…"><%= v('description') %></textarea></div>
-    <div class="field"><label for="reported_date"><%= m.kind === 'incident' ? 'Ngày phát hiện' : 'Ngày lập' %></label><input id="reported_date" type="date" name="reported_date" value="<%= v('reported_date') %>"></div>
+    <div class="field span-2"><label for="title"><%= isIncident ? 'Tình trạng dụng cụ, thiết bị' : 'Nội dung công việc' %> <span class="req">*</span></label><input id="title" name="title" value="<%= v('title') %>" maxlength="200" required<%- inv('title') %> placeholder="<%= isIncident ? 'VD: Cân không ổn định, số đọc nhảy liên tục' : 'VD: Vệ sinh, thay gioăng, kiểm tra nhiệt độ' %>"><%- err('title') %></div>
+    <div class="field span-2" data-show-when="kind:incident"><label for="test_parameter">Chỉ tiêu kiểm nghiệm đang thực hiện khi phát hiện</label><input id="test_parameter" name="test_parameter" value="<%= v('test_parameter') %>" maxlength="200" placeholder="VD: Hàm lượng tro – mẫu SVR 10 lô 1234"></div>
+    <div class="field span-2"><label for="description">Chi tiết</label><textarea id="description" name="description" rows="3" placeholder="Hiện tượng, biện pháp xử lý…"><%= v('description') %></textarea></div>
+    <div class="field span-2" data-show-when="kind:incident,repair"><label for="cause">Nguyên nhân</label><textarea id="cause" name="cause" rows="2"><%= v('cause') %></textarea></div>
+    <div class="field"><label for="reported_date"><%= isIncident ? 'Ngày phát hiện' : 'Ngày lập' %></label><input id="reported_date" type="date" name="reported_date" value="<%= v('reported_date') %>"></div>
+    <label class="check" data-show-when="kind:incident"><input type="checkbox" name="out_of_service_label" value="1"<%= m.out_of_service_label ? ' checked' : '' %>> <span>Đã dán nhãn “Ngừng sử dụng” lên thiết bị</span></label>
     <% if (full) { %>
       <div class="field"><label for="performed_date">Ngày hoàn thành</label><input id="performed_date" type="date" name="performed_date" value="<%= v('performed_date') %>"<%- inv('performed_date') %>><%- err('performed_date') %></div>
       <div class="field"><label for="performed_by">Người / đơn vị thực hiện</label><input id="performed_by" name="performed_by" value="<%= v('performed_by') %>" maxlength="160"></div>
       <div class="field"><label for="cost">Chi phí (VNĐ)</label><input id="cost" type="number" min="0" step="1000" name="cost" value="<%= v('cost') %>"<%- inv('cost') %>><%- err('cost') %></div>
       <div class="field" data-show-when="kind:preventive"><label for="next_due_date">Hạn bảo trì kế tiếp</label><input id="next_due_date" type="date" name="next_due_date" value="<%= v('next_due_date') %>" aria-describedby="nd-help"><small class="help" id="nd-help">Tự điền = ngày hoàn thành + chu kỳ bảo trì của thiết bị; có thể sửa.</small></div>
       <div class="field"><label for="equipment_status">Cập nhật trạng thái thiết bị</label>
-        <select id="equipment_status" name="equipment_status">
+        <select id="equipment_status" name="equipment_status"<%- inv('equipment_status') %>>
           <option value="">— Giữ nguyên<%= eq ? ' (' + L.status[eq.status] + ')' : '' %> —</option>
           <% Object.entries(L.status).forEach(([k, l]) => { %><option value="<%= k %>"<%= eqStatus === k ? ' selected' : '' %>><%= l %></option><% }) %>
-        </select></div>
+        </select><%- err('equipment_status') %></div>
     <% } else { %>
       <div class="field span-2">
         <label class="check"><input type="checkbox" name="mark_broken" value="1" checked> <span>Thiết bị không thể sử dụng – chuyển trạng thái sang “Hỏng / chờ sửa”</span></label>
       </div>
     <% } %>
-    <div class="field span-2"><label for="files">Ảnh / biên bản đính kèm</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" aria-describedby="mf-help"><small class="help" id="mf-help">Tối đa 10 MB/tệp.</small>
-      <% if (files.length) { %><ul class="small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> (<%= h.fmtSize(f.size) %>)</li><% }) %></ul><% } %>
+  </div>
+  <% if (full) { %>
+  <fieldset class="form-section mt-4" data-show-when="kind:incident,repair">
+    <legend>Đánh giá ảnh hưởng đến kết quả thử nghiệm trước đó (ISO/IEC 17025 mục 6.4.9, 7.10)</legend>
+    <div class="form-grid">
+      <div class="field"><label for="impact">Kết luận</label>
+        <select id="impact" name="impact"<%- inv('impact') %>><option value="">— Chưa đánh giá —</option><% Object.entries(L.impact).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('impact') === k ? ' selected' : '' %>><%= l %></option><% }) %></select><%- err('impact') %></div>
+      <div class="field"><label for="nc_ref">Số phiếu công việc không phù hợp</label><input id="nc_ref" name="nc_ref" value="<%= v('nc_ref') %>" maxlength="80" class="mono"></div>
+      <div class="field span-2"><label for="impact_desc">Phạm vi bị ảnh hưởng (mẫu, chỉ tiêu, khoảng thời gian)</label><textarea id="impact_desc" name="impact_desc" rows="2"<%- inv('impact_desc') %>><%= v('impact_desc') %></textarea><%- err('impact_desc') %></div>
+      <div class="field span-2"><label for="impact_action">Hành động (thu hồi kết quả, thông báo khách hàng, thử lại…)</label><textarea id="impact_action" name="impact_action" rows="2"><%= v('impact_action') %></textarea></div>
     </div>
+  </fieldset>
+  <fieldset class="form-section" data-show-when="kind:incident,repair">
+    <legend>Kiểm tra sau sửa chữa (QF 16-08)</legend>
+    <div class="field"><label for="verification">Kết quả kiểm tra / hiệu chuẩn sau sửa chữa</label><textarea id="verification" name="verification" rows="2" placeholder="VD: Kiểm tra cân với quả cân chuẩn 100 g: sai số 0,1 mg – Đạt"><%= v('verification') %></textarea></div>
+  </fieldset>
+  <% } %>
+  <div class="field mt-3"><label for="files">Ảnh / biên bản đính kèm</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" aria-describedby="mf-help"><small class="help" id="mf-help">Tối đa 10 MB/tệp.</small>
+    <% if (files.length) { %><ul class="small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> (<%= h.fmtSize(f.size) %>)</li><% }) %></ul><% } %>
   </div>
   <div class="form-actions">
     <a class="btn" href="<%= eq ? '/equipment/' + eq.id + '?tab=maintenance' : '/maintenance' %>">Huỷ</a>
-    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : (m.kind === 'incident' && !full ? 'Gửi báo cáo sự cố' : 'Lưu') %></button>
+    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : (isIncident && !full ? 'Gửi phiếu báo hư' : 'Lưu') %></button>
   </div>
 </form>
+<% if (release) { %>
+<section class="card mt-4">
+  <h2 class="card-title"><%- icon('shield') %> Đưa thiết bị trở lại sử dụng (QF 16-08)</h2>
+  <% if (m.released_at) { %>
+    <p>Đã đưa trở lại sử dụng ngày <strong><%= h.fmtDate(m.released_at) %></strong> bởi <strong><%= release.releasedBy || '—' %></strong>.</p>
+  <% } else if (!release.needed) { %>
+    <p class="small muted">Thiết bị đang ở trạng thái “<%= L.status[release.eqStatus] %>” – không cần xác nhận.</p>
+  <% } else { %>
+    <p class="small">Điều kiện: có kết quả kiểm tra hoặc hiệu chuẩn <strong>Đạt</strong> từ ngày <%= h.fmtDate(release.ev.since) %> và người xác nhận là Trưởng phòng / Người phê duyệt.</p>
+    <% if (release.ev.ok) { %>
+      <div class="alert alert-success" role="status"><%- icon('check') %><span>Đã có <%= release.ev.cal ? 'kết quả hiệu chuẩn Đạt ngày ' + h.fmtDate(release.ev.cal.performed_date) : 'kết quả kiểm tra Đạt lúc ' + h.fmtDateTime(release.ev.chk.performed_at) %>.</span></div>
+    <% } else { %>
+      <div class="alert alert-warning" role="status"><%- icon('alert') %><span>Chưa có kết quả Đạt sau sửa chữa. <a href="/checks/new?equipment_id=<%= m.equipment_id %>">Ghi kết quả kiểm tra</a> hoặc <a href="/calibrations/new?equipment_id=<%= m.equipment_id %>">ghi nhận hiệu chuẩn</a>.</span></div>
+    <% } %>
+    <% if (can('release.approve') && release.ev.ok) { %>
+    <form method="post" action="/maintenance/<%= m.id %>/release" class="stack mt-3" data-confirm="Xác nhận đưa thiết bị trở lại trạng thái Đang sử dụng?">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="rel-verification">Kết luận kiểm tra sau sửa chữa</label><textarea id="rel-verification" name="verification" rows="2"><%= v('verification') %></textarea></div>
+      <div><button class="btn btn-success" type="submit"><%- icon('check') %> Xác nhận đưa trở lại sử dụng</button></div>
+    </form>
+    <% } else if (!can('release.approve')) { %><p class="small muted">Chờ Trưởng phòng / Người phê duyệt xác nhận.</p><% } %>
+  <% } %>
+</section>
+<% } %>
 <% if (isEdit) { %>
-<form method="post" action="/maintenance/<%= m.id %>/delete" data-confirm="Xoá bản ghi này cùng tệp đính kèm?">
+<form method="post" action="/maintenance/<%= m.id %>/delete" class="mt-4" data-confirm="Xoá bản ghi này cùng tệp đính kèm?">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <button class="btn btn-danger" type="submit"><%- icon('trash') %> Xoá bản ghi</button>
 </form>

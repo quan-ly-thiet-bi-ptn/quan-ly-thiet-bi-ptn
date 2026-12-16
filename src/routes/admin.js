@@ -111,7 +111,7 @@ router.post('/backups/restore', admin, zipUpload.single('file'), csrfAfterUpload
 
 // ---------- Cấu hình trang tra cứu QR ----------
 router.get('/settings', admin, async (req, res) => {
-  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), PUBLIC_FIELDS });
+  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), PUBLIC_FIELDS });
 });
 
 router.post('/settings', admin, async (req, res) => {
@@ -119,7 +119,9 @@ router.post('/settings', admin, async (req, res) => {
   const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter((f) => f in PUBLIC_FIELDS);
   const value = { enabled: req.body.enabled === '1', fields: list };
   await setSetting('public_page', value);
-  await audit(req, 'update', 'settings', null, `Trang tra cứu QR: ${value.enabled ? 'bật' : 'tắt'}; hiển thị: ${list.map((f) => PUBLIC_FIELDS[f]).join(', ') || '(không)'}`);
+  const pr = { org_line1: h.str(req.body.org_line1, 200) || '', org_line2: h.str(req.body.org_line2, 200) || '', place: h.str(req.body.place, 60) || '' };
+  await setSetting('print', pr);
+  await audit(req, 'update', 'settings', null, `Trang tra cứu QR: ${value.enabled ? 'bật' : 'tắt'}; hiển thị: ${list.map((f) => PUBLIC_FIELDS[f]).join(', ') || '(không)'}; tiêu đề in: ${pr.org_line2}`);
   flash(req, 'success', 'Đã lưu cấu hình.');
   res.redirect('/settings');
 });

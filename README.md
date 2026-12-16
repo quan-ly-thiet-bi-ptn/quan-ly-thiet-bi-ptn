@@ -5,17 +5,22 @@
 | Phân hệ | Chức năng |
 |---|---|
 | **Hồ sơ thiết bị** | Lý lịch thiết bị (mã, model, serial, hãng, vị trí, người phụ trách, phạm vi đo, độ chính xác…), tài liệu đính kèm, **mã QR + in tem**, xuất Excel (CSV) |
-| **Hiệu chuẩn / kiểm định** | Ghi nhận kết quả, lưu giấy chứng nhận, tự tính hạn kế tiếp theo chu kỳ, cảnh báo sắp đến hạn / quá hạn |
-| **Bảo trì & sự cố** | Kế hoạch bảo trì định kỳ, sửa chữa, báo cáo sự cố, chi phí, cập nhật trạng thái thiết bị |
-| **Nhật ký sử dụng** | Bắt đầu / kết thúc sử dụng, mục đích, mã mẫu, tình trạng trước/sau; tình trạng sau là "Có vấn đề" thì chuyển sang trang báo sự cố |
+| **Hiệu chuẩn / kiểm định** | Ghi nhận kết quả, số tem, ngày cấp GCN, **bảng số hiệu chính** (dán từ Excel), tự đánh giá Đạt/Không đạt, Trưởng phòng phê duyệt, in QF 16-06; Không đạt → tự lập phiếu báo hư |
+| **Kiểm tra thiết bị** | Kiểm tra giữa kỳ / hằng ngày theo mẫu phiếu QF 16-09…16-20, nhập nhanh trên điện thoại sau khi quét QR, tự so giới hạn, in bảng tháng; kế hoạch năm QF 16-05 |
+| **Bảo trì & sự cố** | Bảo trì nội bộ / bên ngoài, kế hoạch năm QF 16-02 (N/B), tổng hợp QF 16-02-1; phiếu báo hư QF 16-07 (đánh giá ảnh hưởng, số NC); phiếu sửa chữa QF 16-08; chỉ Trưởng phòng được đưa thiết bị trở lại sử dụng khi đã có kết quả kiểm tra / hiệu chuẩn Đạt |
+| **Danh mục** | Chuẩn hoá Loại thiết bị / Vị trí / Bộ phận; đổi tên, gộp giá trị trùng (cập nhật mọi thiết bị) |
+| **Nhật ký sử dụng** | Bắt đầu / kết thúc sử dụng, mục đích, mã mẫu, tình trạng trước/sau; bắt buộc chọn tình trạng sau khi dùng (Bất thường → báo hư); thiết bị hỏng bị chặn, quá hạn HC/kiểm tra phải ghi lý do |
 | **Tổng quan** | Bảng chỉ số và danh sách cảnh báo |
-| **Người dùng & nhật ký hệ thống** | 3 vai trò, lưu vết mọi thao tác |
+| **Người dùng & nhật ký hệ thống** | 4 vai trò, lưu vết mọi thao tác |
 
 **Vai trò**
 
 - **Quản trị viên**: toàn quyền, quản lý tài khoản, xoá thiết bị.
 - **Quản lý thiết bị**: thêm/sửa thiết bị, hiệu chuẩn, bảo trì, xử lý sự cố, tài liệu.
-- **Kiểm nghiệm viên**: xem hồ sơ, ghi nhật ký sử dụng, báo sự cố.
+- **Trưởng phòng / Người phê duyệt**: xem toàn bộ, phê duyệt đánh giá hiệu chuẩn, đưa thiết bị trở lại sử dụng, phê duyệt kế hoạch năm.
+- **Kiểm nghiệm viên**: xem hồ sơ, ghi kết quả kiểm tra, nhật ký sử dụng, báo hư.
+
+**Nâng cấp dữ liệu:** khi khởi động, ứng dụng tự chạy các bước chuyển đổi một lần (`src/migrations.js`, đánh dấu trong bảng `settings`) – ví dụ tách các dòng “Nhãn: giá trị” trong Ghi chú sang trường mới, chuyển cột Hãng/Xuất xứ sang Nước sản xuất. Dữ liệu cũ được giữ nguyên.
 
 **Công nghệ:** Node.js 20+, Express 5, EJS, PostgreSQL (Neon). Không cần bước build.
 

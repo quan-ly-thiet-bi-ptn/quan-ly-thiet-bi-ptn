@@ -39,7 +39,7 @@
       </select>
     </div>
     <div class="field">
-      <label for="f-cat">Nhóm thiết bị</label>
+      <label for="f-cat">Loại thiết bị</label>
       <select id="f-cat" name="category" data-autosubmit>
         <option value="">Tất cả nhóm</option>
         <% categories.forEach((c) => { %><option<%= q.category === c ? ' selected' : '' %>><%= c %></option><% }) %>

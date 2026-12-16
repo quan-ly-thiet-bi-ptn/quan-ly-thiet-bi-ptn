@@ -40,14 +40,15 @@
     <div class="ok-banner" role="status"><%- icon('check') %> Thiết bị được phép sử dụng</div>
   <% } %>
 
+  <% if (show.has('photo') && e.photo_attachment_id) { %><img class="eq-photo" src="/q/<%= e.public_token %>/photo" alt="Ảnh thiết bị <%= e.code %>"><% } %>
   <section class="card">
     <dl class="dl">
       <% if (show.has('status')) { %><dt>Trạng thái</dt><dd><span class="badge tone-<%= L.statusTone[e.status] %>"><%= L.status[e.status] %></span></dd><% } %>
       <% if (show.has('model')) { %><dt>Model</dt><dd><%= e.model || '—' %></dd><% } %>
       <% if (show.has('serial_no')) { %><dt>Số serial</dt><dd class="mono"><%= e.serial_no || '—' %></dd><% } %>
-      <% if (show.has('manufacturer')) { %><dt>Hãng SX / Xuất xứ</dt><dd><%= e.manufacturer || '—' %></dd><% } %>
+      <% if (show.has('manufacturer')) { %><dt>Hãng / Nước SX</dt><dd><%= [e.manufacturer, e.country_of_origin].filter(Boolean).join(' – ') || '—' %></dd><% } %>
       <% if (show.has('location')) { %><dt>Vị trí</dt><dd><%= e.location || '—' %></dd><% } %>
-      <% if (show.has('responsible')) { %><dt>Người phụ trách</dt><dd><%= e.responsible_name || '—' %></dd><% } %>
+      <% if (show.has('responsible')) { %><dt>Người kiểm soát</dt><dd><%= [e.responsible_name, e.controller_title].filter(Boolean).join(' – ') || '—' %></dd><% } %>
       <% if (show.has('measuring')) { %><dt>Phạm vi đo</dt><dd><%= e.measuring_range || '—' %></dd><dt>Độ chính xác</dt><dd><%= e.accuracy || '—' %></dd><% } %>
       <% if (show.has('calibration')) { %><dt>Hạn hiệu chuẩn</dt><dd><span class="badge no-dot tone-<%= cal.tone %>"><%= cal.text %></span></dd><% } %>
       <% if (show.has('intermediate')) { %><dt>Hạn kiểm tra giữa kỳ</dt><dd><span class="badge no-dot tone-<%= ic.tone %>"><%= ic.text %></span></dd><% } %>
@@ -55,7 +56,13 @@
     </dl>
   </section>
 
-  <a class="btn btn-primary btn-lg btn-block" href="/q/<%= e.public_token %>/login"><%- icon('login') %> Đăng nhập để ghi nhật ký / báo sự cố</a>
+  <% if (lastCal && points.length) { %>
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title">Số hiệu chính – HC ngày <%= h.fmtDate(lastCal.performed_date) %><%= lastCal.certificate_no ? " · GCN " + lastCal.certificate_no : "" %></h2></div>
+    <%- include('../calibrations/_points', { points }) %>
+  </section>
+  <% } %>
+  <a class="btn btn-primary btn-lg btn-block" href="/q/<%= e.public_token %>/login"><%- icon('login') %> Đăng nhập để ghi kết quả kiểm tra / nhật ký / báo hư</a>
   <p class="small muted">Thông tin cập nhật lúc <%= h.fmtDateTime(new Date()) %>.</p>
 </main>
 </body>

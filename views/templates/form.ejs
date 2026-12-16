@@ -1,0 +1,53 @@
+<%- include('../partials/top') %>
+<%
+  const isEdit = !!t.id;
+  const v = (k) => (t[k] === null || t[k] === undefined ? '' : t[k]);
+  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${h.esc(errors[k])}</span>` : '';
+  const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
+  const rows = (t.items || []).concat(Array.from({ length: Math.max(1, 3 - (t.items || []).length) }, () => ({})));
+  const n = (x) => (x === null || x === undefined ? '' : h.fmtNum(x));
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/checks">Kiểm tra thiết bị</a> / <a href="/check-templates">Mẫu phiếu</a></div>
+    <h1><%= isEdit ? 'Sửa mẫu phiếu' : 'Thêm mẫu phiếu kiểm tra' %></h1>
+  </div>
+</div>
+<% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.items || 'Vui lòng kiểm tra lại các trường được đánh dấu.' %></span></div><% } %>
+<form class="card" method="post" action="<%= isEdit ? '/check-templates/' + t.id : '/check-templates' %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field"><label for="form_code">Mã biểu mẫu <span class="req">*</span></label><input id="form_code" name="form_code" value="<%= v('form_code') %>" maxlength="40" class="mono" placeholder="QF 16-09"<%- inv('form_code') %>><%- err('form_code') %></div>
+    <div class="field"><label for="title">Tên mẫu phiếu <span class="req">*</span></label><input id="title" name="title" value="<%= v('title') %>" maxlength="200" placeholder="Kiểm tra cân hằng ngày"<%- inv('title') %>><%- err('title') %></div>
+    <div class="field span-2"><label for="description">Hướng dẫn ngắn</label><textarea id="description" name="description" rows="2"><%= v('description') %></textarea></div>
+    <label class="check span-2"><input type="checkbox" name="active" value="1"<%= t.active ? ' checked' : '' %>> <span>Đang dùng</span></label>
+  </div>
+  <fieldset class="form-section mt-4">
+    <legend>Chỉ tiêu kiểm tra</legend>
+    <p class="help">Dùng “Giá trị chuẩn ± Sai số” <em>hoặc</em> “Giới hạn dưới – trên”. Để trống nếu khác nhau theo từng máy – người kiểm tra nhập ở lần đầu, các lần sau tự điền lại.</p>
+    <div class="table-wrap">
+      <table class="table table-compact table-input" id="ti-table">
+        <thead><tr><th>Chỉ tiêu</th><th>Đơn vị</th><th>Giá trị chuẩn</th><th>Sai số ±</th><th>Giới hạn dưới</th><th>Giới hạn trên</th><th></th></tr></thead>
+        <tbody>
+          <% rows.forEach((it, i) => { %>
+          <tr>
+            <td><input name="ti_name" value="<%= it.name || '' %>" maxlength="160" aria-label="Chỉ tiêu dòng <%= i + 1 %>"></td>
+            <td><input name="ti_unit" value="<%= it.unit || '' %>" maxlength="30" aria-label="Đơn vị dòng <%= i + 1 %>"></td>
+            <td><input name="ti_target" value="<%= n(it.target) %>" inputmode="decimal" class="mono" aria-label="Giá trị chuẩn dòng <%= i + 1 %>"></td>
+            <td><input name="ti_tolerance" value="<%= n(it.tolerance) %>" inputmode="decimal" class="mono" aria-label="Sai số dòng <%= i + 1 %>"></td>
+            <td><input name="ti_min" value="<%= n(it.min_value) %>" inputmode="decimal" class="mono" aria-label="Giới hạn dưới dòng <%= i + 1 %>"></td>
+            <td><input name="ti_max" value="<%= n(it.max_value) %>" inputmode="decimal" class="mono" aria-label="Giới hạn trên dòng <%= i + 1 %>"></td>
+            <td><button type="button" class="btn btn-sm btn-ghost" data-row-remove aria-label="Xoá dòng <%= i + 1 %>"><%- icon('x', 16) %></button></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <button type="button" class="btn btn-sm mt-3" data-row-add="ti-table"><%- icon('plus', 16) %> Thêm chỉ tiêu</button>
+  </fieldset>
+  <div class="form-actions">
+    <a class="btn" href="/check-templates">Huỷ</a>
+    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Thêm mẫu phiếu' %></button>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

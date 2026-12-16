@@ -33,10 +33,29 @@ router.get('/q/:token', limiter, async (req, res, next) => {
     return res.redirect('/login');
   }
   const today = h.todayVN();
+  const show = new Set(pub.fields);
+  // C1: bảng số hiệu chính của lần hiệu chuẩn mới nhất.
+  const cal = show.has('cal_points') ? await db.one(
+    `SELECT id, performed_date, certificate_no FROM calibrations WHERE equipment_id = $1 AND type <> 'intermediate_check'
+     ORDER BY performed_date DESC, id DESC LIMIT 1`, [e.id]) : null;
+  const points = cal ? await db.many('SELECT * FROM calibration_points WHERE calibration_id = $1 ORDER BY seq, id', [cal.id]) : [];
   res.set('Cache-Control', 'no-store');
   res.render('public/equipment', {
-    title: `${e.code} – ${e.name}`, e, today, show: new Set(pub.fields), reasons: blockReasons(e, today),
+    title: `${e.code} – ${e.name}`, e, today, show, reasons: blockReasons(e, today), lastCal: cal, points,
   });
+});
+
+// B0: ảnh thiết bị trên trang tra cứu (chỉ ảnh đã chọn làm ảnh thiết bị, khi cấu hình cho phép).
+router.get('/q/:token/photo', limiter, async (req, res, next) => {
+  if (!/^[a-f0-9]{8,32}$/i.test(req.params.token)) return next();
+  const pub = await getSetting('public_page');
+  if (!pub.enabled || !pub.fields.includes('photo')) return next();
+  const a = await db.one(
+    `SELECT a.mime, a.data FROM equipment e JOIN attachments a ON a.id = e.photo_attachment_id
+     WHERE e.public_token = $1 AND a.mime LIKE 'image/%'`, [req.params.token.toLowerCase()]);
+  if (!a) return next();
+  res.set('Content-Type', a.mime).set('Cache-Control', 'public, max-age=3600').set('X-Content-Type-Options', 'nosniff');
+  res.send(Buffer.from(a.data));
 });
 
 // Nút "Đăng nhập để ghi nhật ký / báo sự cố": đăng nhập xong quay về hồ sơ thiết bị.

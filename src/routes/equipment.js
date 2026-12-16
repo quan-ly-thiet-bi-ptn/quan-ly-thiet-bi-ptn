@@ -2,8 +2,8 @@ const express = require('express');
 const QRCode = require('qrcode');
 const db = require('../db');
 const h = require('../helpers');
-const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
-const { upload, saveFiles } = require('../services');
+const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
+const { upload, saveFiles, attachCheckValues } = require('../services');
 const { sendCsv, sendXlsx } = require('../xlsx');
 
 const router = express.Router();
@@ -17,10 +17,14 @@ function readEquipment(body) {
   return {
     code: (h.str(body.code, 60) || '').replace(/\s+/g, ' ').trim() || null,
     name: h.str(body.name, 200),
+    name_en: h.str(body.name_en, 200),
     category: h.str(body.category, 100),
     model: h.str(body.model, 120),
     serial_no: h.str(body.serial_no, 120),
     manufacturer: h.str(body.manufacturer, 120),
+    country_of_origin: h.str(body.country_of_origin, 120),
+    software_version: h.str(body.software_version, 160),
+    purpose: h.str(body.purpose, 3000),
     supplier: h.str(body.supplier, 160),
     location: h.str(body.location, 160),
     department: h.str(body.department, 120),
@@ -28,6 +32,8 @@ function readEquipment(body) {
     in_service_date: h.flexDateOrNull(body.in_service_date),
     status: h.oneOf(body.status, STATUSES, 'in_use'),
     responsible_user_id: h.intOrNull(body.responsible_user_id),
+    controller_title: h.str(body.controller_title, 160),
+    rarely_used: body.rarely_used === '1',
     calibration_interval_months: h.intOrNull(body.calibration_interval_months),
     maintenance_interval_months: h.intOrNull(body.maintenance_interval_months),
     next_calibration_date: h.dateOrNull(body.next_calibration_date),
@@ -36,6 +42,15 @@ function readEquipment(body) {
     requires_maintenance: body.requires_maintenance === '1',
     requires_intermediate_check: body.requires_intermediate_check === '1',
     next_intermediate_check_date: h.dateOrNull(body.next_intermediate_check_date),
+    intermediate_check_interval: h.oneOf(body.intermediate_check_interval, Object.keys(h.labels.icInterval), null),
+    intermediate_check_samples: h.intOrNull(body.intermediate_check_samples),
+    intermediate_check_content: h.str(body.intermediate_check_content, 3000),
+    intermediate_check_form: h.str(body.intermediate_check_form, 120),
+    intermediate_check_tolerance: h.str(body.intermediate_check_tolerance, 300),
+    check_template_id: h.intOrNull(body.check_template_id),
+    internal_maintenance: h.str(body.internal_maintenance, 3000),
+    external_maintenance_plan: h.str(body.external_maintenance_plan, 300),
+    acceptance_criteria: h.str(body.acceptance_criteria, 3000),
     measuring_range: h.str(body.measuring_range, 200),
     accuracy: h.str(body.accuracy, 200),
     specs: h.str(body.specs, 5000),
@@ -57,6 +72,7 @@ function validate(e, body = {}) {
   else if (e.code.length > 40) errors.code = 'Mã thiết bị tối đa 40 ký tự.';
   else if (!/^[\p{L}\p{N}._\-/ ,()]+$/u.test(e.code)) errors.code = 'Mã chỉ gồm chữ, số, khoảng trắng và các ký tự . _ - / , ( )';
   if (!e.name) errors.name = 'Vui lòng nhập tên thiết bị.';
+  if (e.intermediate_check_interval !== 'samples') e.intermediate_check_samples = e.intermediate_check_samples || null;
   for (const k of ['calibration_interval_months', 'maintenance_interval_months']) {
     if (e[k] !== null && (e[k] < 1 || e[k] > 120)) errors[k] = 'Chu kỳ từ 1 đến 120 tháng.';
   }
@@ -64,12 +80,52 @@ function validate(e, body = {}) {
 }
 
 async function formOptions() {
-  const [users, categories, locations] = await Promise.all([
+  const [users, catalog, templates] = await Promise.all([
     db.many("SELECT id, full_name FROM users WHERE active = TRUE ORDER BY full_name"),
-    db.many('SELECT DISTINCT category FROM equipment WHERE category IS NOT NULL ORDER BY category'),
-    db.many('SELECT DISTINCT location FROM equipment WHERE location IS NOT NULL ORDER BY location'),
+    db.many('SELECT kind, name FROM catalog_items ORDER BY lower(name)'),
+    db.many('SELECT id, form_code, title FROM check_templates WHERE active ORDER BY form_code, title'),
   ]);
-  return { users, categories: categories.map((r) => r.category), locations: locations.map((r) => r.location) };
+  const pick = (k) => catalog.filter((r) => r.kind === k).map((r) => r.name);
+  return { users, templates, categories: pick('category'), locations: pick('location'), departments: pick('department') };
+}
+
+// B1: Loại thiết bị / Vị trí / Bộ phận phải chọn từ danh mục (không phân biệt hoa thường → lưu đúng tên chuẩn).
+async function checkCatalog(e, errors, current = {}) {
+  for (const kind of ['category', 'location', 'department']) {
+    if (!e[kind]) continue;
+    const r = await db.one('SELECT name FROM catalog_items WHERE kind = $1 AND lower(name) = lower($2)', [kind, e[kind]]);
+    if (r) e[kind] = r.name;
+    else if (e[kind] !== current[kind]) errors[kind] = `“${e[kind]}” chưa có trong danh mục ${h.labels.catalogKind[kind]}. Chọn giá trị có sẵn hoặc thêm vào trang Danh mục.`;
+  }
+}
+
+// E2: không cho chuyển Hỏng / Đang bảo trì → Đang sử dụng / Dự phòng nếu chưa có kết quả Đạt sau sửa chữa
+// và người thao tác không có quyền phê duyệt.
+async function releaseBlock(user, current, next) {
+  if (!['broken', 'maintenance'].includes(current.status) || !['in_use', 'standby'].includes(next)) return null;
+  if (!can(user, 'release.approve')) return 'Chỉ Trưởng phòng / Người phê duyệt mới được đưa thiết bị trở lại sử dụng (QF 16-08). Hãy dùng nút “Xác nhận đưa trở lại sử dụng” trên phiếu sửa chữa / sự cố.';
+  const ev = await releaseEvidence(current.id);
+  if (!ev.ok) return `Chưa có kết quả kiểm tra hoặc hiệu chuẩn Đạt sau ngày ${h.fmtDate(ev.since)}. Hãy ghi kết quả kiểm tra / hiệu chuẩn trước khi đưa thiết bị trở lại sử dụng.`;
+  return null;
+}
+
+// Bằng chứng Đạt sau lần sửa chữa / sự cố gần nhất.
+async function releaseEvidence(equipmentId) {
+  // Bằng chứng phải được ghi SAU khi lập phiếu sự cố / sửa chữa và không sớm hơn ngày sửa xong.
+  const m = await db.one(
+    `SELECT COALESCE(performed_date, reported_date) AS since, created_at FROM maintenance
+     WHERE equipment_id = $1 AND kind IN ('repair', 'incident') ORDER BY reported_date DESC, id DESC LIMIT 1`, [equipmentId]);
+  const since = m ? m.since : '1900-01-01';
+  const after = m ? m.created_at : new Date(0);
+  const cal = await db.one(
+    `SELECT id, performed_date FROM calibrations WHERE equipment_id = $1 AND result IN ('pass', 'conditional')
+       AND performed_date >= $2 AND created_at > $3
+     ORDER BY performed_date DESC LIMIT 1`, [equipmentId, since, after]);
+  const chk = await db.one(
+    `SELECT id, performed_at FROM checks WHERE equipment_id = $1 AND result = 'pass'
+       AND (performed_at AT TIME ZONE '${h.TZ}')::date >= $2 AND performed_at >= date_trunc('minute', $3::timestamptz) AND created_at > $3
+     ORDER BY performed_at DESC LIMIT 1`, [equipmentId, since, after]);
+  return { ok: !!(cal || chk), since, cal, chk };
 }
 
 const COLS = Object.keys(readEquipment({}));
@@ -147,15 +203,20 @@ const yn = (b) => (b ? 'Có' : 'Không');
 const EXPORT_FIELDS = [
   ['Mã thiết bị', (e) => e.code, 16],
   ['Tên thiết bị', (e) => e.name, 34],
-  ['Nhóm thiết bị', (e) => e.category, 18],
+  ['Tên tiếng Anh', (e) => e.name_en, 28],
+  ['Loại thiết bị', (e) => e.category, 18],
   ['Model', (e) => e.model, 18],
   ['Số serial', (e) => e.serial_no, 16],
-  ['Hãng sản xuất / Xuất xứ', (e) => e.manufacturer, 20],
+  ['Hãng sản xuất', (e) => e.manufacturer, 18],
+  ['Nước sản xuất', (e) => e.country_of_origin, 14],
+  ['Phiên bản phần mềm', (e) => e.software_version, 14],
+  ['Mục đích sử dụng', (e) => e.purpose, 34],
   ['Nhà cung cấp', (e) => e.supplier, 20],
   ['Vị trí', (e) => e.location, 20],
   ['Bộ phận', (e) => e.department, 16],
-  ['Người phụ trách', (e) => e.responsible_name, 20],
-  ['Ngày trang bị', (e) => h.fmtFlexDate(e.purchase_date), 13],
+  ['Người kiểm soát', (e) => e.responsible_name, 20],
+  ['Chức danh người kiểm soát', (e) => e.controller_title, 20],
+  ['Năm nhận / Ngày trang bị', (e) => h.fmtFlexDate(e.purchase_date), 13],
   ['Ngày đưa vào sử dụng', (e) => h.fmtFlexDate(e.in_service_date), 13],
   ['Trạng thái', (e) => h.labels.status[e.status], 16],
   ['Yêu cầu hiệu chuẩn', (e) => yn(e.requires_calibration), 11],
@@ -165,7 +226,15 @@ const EXPORT_FIELDS = [
   ['Chu kỳ BT (tháng)', (e) => e.maintenance_interval_months, 10],
   ['Hạn bảo trì', (e) => h.fmtDate(e.next_maintenance_date), 13],
   ['Yêu cầu kiểm tra giữa kỳ', (e) => yn(e.requires_intermediate_check), 11],
+  ['Tần suất kiểm tra', (e) => (e.intermediate_check_interval === 'samples' && e.intermediate_check_samples ? `${e.intermediate_check_samples} mẫu/lần` : h.labels.icInterval[e.intermediate_check_interval] || ''), 12],
+  ['Nội dung kiểm tra (HD 16-02)', (e) => e.intermediate_check_content, 34],
+  ['Biểu mẫu kiểm tra', (e) => e.intermediate_check_form, 14],
+  ['Sai số cho phép (kiểm tra)', (e) => e.intermediate_check_tolerance, 14],
   ['Hạn kiểm tra giữa kỳ', (e) => h.fmtDate(e.next_intermediate_check_date), 13],
+  ['Bảo trì nội bộ (HD 16-01)', (e) => e.internal_maintenance, 30],
+  ['Bảo trì bên ngoài', (e) => e.external_maintenance_plan, 30],
+  ['Thiết bị ít sử dụng', (e) => yn(e.rarely_used), 10],
+  ['Yêu cầu độ chính xác', (e) => e.acceptance_criteria, 24],
   ['Phạm vi đo', (e) => e.measuring_range, 20],
   ['Độ chính xác', (e) => e.accuracy, 16],
   ['Thông số khác', (e) => e.specs, 40],
@@ -208,6 +277,7 @@ router.post('/equipment', requirePerm('equipment.write'), async (req, res) => {
     const dup = await codeTaken(e.code);
     if (dup) errors.code = `Mã thiết bị đã tồn tại (${dup}).`;
   }
+  await checkCatalog(e, errors);
   if (!Object.keys(errors).length) {
     try {
       const vals = COLS.map((c) => e[c]);
@@ -238,7 +308,7 @@ async function loadEquipment(id) {
 router.get('/equipment/:id', async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
-  const tab = ['info', 'calibration', 'maintenance', 'usage', 'files'].includes(req.query.tab) ? req.query.tab : 'info';
+  const tab = ['info', 'calibration', 'checks', 'maintenance', 'usage', 'files'].includes(req.query.tab) ? req.query.tab : 'info';
   const [calibrations, maintenance, usage, files, activeUsage] = await Promise.all([
     db.many(`SELECT c.*, u.full_name AS created_by_name,
                (SELECT COUNT(*) FROM attachments a WHERE a.calibration_id = c.id) AS file_count
@@ -253,7 +323,16 @@ router.get('/equipment/:id', async (req, res, next) => {
     db.many(`SELECT l.*, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id
              WHERE l.equipment_id = $1 AND l.end_at IS NULL ORDER BY l.start_at`, [e.id]),
   ]);
-  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, tab, calibrations, maintenance, usage, files, activeUsage, qrUrl: `${baseUrl(req)}/equipment/${e.id}` });
+  const latestCal = calibrations.find((c) => c.type !== 'intermediate_check') || null;
+  const [points, checks, template] = await Promise.all([
+    latestCal ? db.many('SELECT * FROM calibration_points WHERE calibration_id = $1 ORDER BY seq, id', [latestCal.id]) : [],
+    db.many(`SELECT k.*, u.full_name AS performed_by_name, t.form_code AS tpl_code, t.title AS tpl_title FROM checks k
+             LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id
+             WHERE k.equipment_id = $1 ORDER BY k.performed_at DESC LIMIT 200`, [e.id]),
+    e.check_template_id ? db.one('SELECT id, form_code, title FROM check_templates WHERE id = $1', [e.check_template_id]) : null,
+  ]);
+  await attachCheckValues(checks);
+  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, tab, calibrations, maintenance, usage, files, activeUsage, latestCal, points, checks, template, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- Sửa ----------
@@ -272,11 +351,17 @@ router.post('/equipment/:id', requirePerm('equipment.write'), async (req, res, n
     const dup = await codeTaken(e.code, current.id);
     if (dup) errors.code = `Mã thiết bị đã tồn tại (${dup}).`;
   }
+  await checkCatalog(e, errors, current);
+  const block = await releaseBlock(req.user, current, e.status);
+  if (block) errors.status = block;
   if (!Object.keys(errors).length) {
     try {
       const sets = COLS.map((c, i) => `${c} = $${i + 2}`).join(', ');
       await db.query(`UPDATE equipment SET ${sets}, updated_at = now() WHERE id = $1`, [current.id, ...COLS.map((c) => e[c])]);
       const changed = COLS.filter((c) => String(current[c] ?? '') !== String(e[c] ?? '')).join(', ');
+      if (current.status !== e.status && ['broken', 'maintenance'].includes(current.status) && ['in_use', 'standby'].includes(e.status)) {
+        await audit(req, 'release', 'equipment', current.id, `${e.code}: ${h.labels.status[current.status]} → ${h.labels.status[e.status]}`);
+      }
       await audit(req, 'update', 'equipment', current.id, `${e.code}${changed ? ': ' + changed : ''}`);
       flash(req, 'success', 'Đã lưu thay đổi.');
       return res.redirect(`/equipment/${current.id}`);
@@ -327,6 +412,26 @@ router.post('/equipment/:id/attachments', requirePerm('attachment.write'), uploa
   res.redirect(`/equipment/${e.id}?tab=files`);
 });
 
+// B0: ảnh thiết bị (hiện trên hồ sơ và trang tra cứu QR).
+const photoUpload = upload.single('photo');
+router.post('/equipment/:id/photo', requirePerm('equipment.write'), photoUpload, csrfAfterUpload, async (req, res, next) => {
+  const e = await loadEquipment(req.params.id);
+  if (!e) return next();
+  const f = req.file;
+  if (!f || !f.mimetype.startsWith('image/')) {
+    flash(req, 'error', 'Vui lòng chọn ảnh PNG, JPG hoặc WebP.');
+    return res.redirect(`/equipment/${e.id}`);
+  }
+  const r = await db.one(
+    `INSERT INTO attachments (equipment_id, filename, mime, size, data, uploaded_by, category) VALUES ($1, $2, $3, $4, $5, $6, 'photo') RETURNING id`,
+    [e.id, Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 255), f.mimetype, f.size, f.buffer, req.user.id],
+  );
+  await db.query('UPDATE equipment SET photo_attachment_id = $2, updated_at = now() WHERE id = $1', [e.id, r.id]);
+  await audit(req, 'upload', 'equipment', e.id, `${e.code}: ảnh thiết bị`);
+  flash(req, 'success', 'Đã cập nhật ảnh thiết bị.');
+  res.redirect(`/equipment/${e.id}`);
+});
+
 router.get('/attachments/:id', async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
   const a = await db.one('SELECT filename, mime, data FROM attachments WHERE id = $1', [req.params.id]);
@@ -343,6 +448,7 @@ router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (r
   const a = await db.one('SELECT id, equipment_id, filename FROM attachments WHERE id = $1', [req.params.id]);
   if (!a) return next();
   await db.query('DELETE FROM attachments WHERE id = $1', [a.id]);
+  await db.query('UPDATE equipment SET photo_attachment_id = NULL WHERE photo_attachment_id = $1', [a.id]);
   await audit(req, 'delete', 'attachment', a.equipment_id, a.filename);
   flash(req, 'success', `Đã xoá tệp ${a.filename}.`);
   res.redirect(`/equipment/${a.equipment_id}?tab=files`);
@@ -350,3 +456,4 @@ router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (r
 
 module.exports = router;
 module.exports.loadEquipment = loadEquipment;
+module.exports.releaseEvidence = releaseEvidence;

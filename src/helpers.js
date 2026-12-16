@@ -12,17 +12,28 @@ const labels = {
     retired: 'Ngưng sử dụng',
   },
   statusTone: { in_use: 'success', standby: 'neutral', calibrating: 'info', maintenance: 'warning', broken: 'danger', retired: 'muted' },
-  calType: { calibration: 'Hiệu chuẩn', verification: 'Kiểm định', intermediate_check: 'Kiểm tra giữa kỳ' },
+  calType: { calibration: 'Hiệu chuẩn', verification: 'Kiểm định', intermediate_check: 'Kiểm tra giữa kỳ (cũ)' },
+  // C3: loại chọn được khi ghi hiệu chuẩn (kiểm tra giữa kỳ chuyển sang mục "Kiểm tra thiết bị").
+  calTypeSelectable: ['calibration', 'verification'],
   calResult: { pass: 'Đạt', conditional: 'Đạt có điều kiện', fail: 'Không đạt' },
   calResultTone: { pass: 'success', conditional: 'warning', fail: 'danger' },
-  maintKind: { preventive: 'Bảo trì định kỳ', repair: 'Sửa chữa', incident: 'Sự cố' },
+  maintKind: { preventive: 'Bảo trì định kỳ', repair: 'Sửa chữa', incident: 'Sự cố / báo hư' },
+  provider: { internal: 'Bảo trì nội bộ', external: 'Bảo trì bên ngoài (hợp đồng)' },
+  impact: { none: 'Không ảnh hưởng', affected: 'Có ảnh hưởng' },
+  checkResult: { pass: 'Đạt', fail: 'Không đạt' },
+  checkResultTone: { pass: 'success', fail: 'danger' },
+  // B0: tần suất kiểm tra giữa kỳ / hằng ngày.
+  icInterval: { daily: 'Hằng ngày', weekly: 'Hằng tuần', '2w': '2 tuần', '1m': '1 tháng', '3m': '3 tháng', '6m': '6 tháng', '12m': '12 tháng', samples: 'Theo số mẫu' },
+  catalogKind: { category: 'Loại thiết bị', location: 'Vị trí', department: 'Bộ phận' },
+  attCategory: { manual: 'Hướng dẫn sử dụng', certificate: 'Giấy chứng nhận HC', maintenance: 'Biên bản bảo trì', repair: 'Biên bản sửa chữa', photo: 'Ảnh thiết bị', other: 'Khác' },
+  planKind: { calibration: 'Kế hoạch hiệu chuẩn', check: 'Kế hoạch kiểm tra giữa 2 kỳ HC (QF 16-05)', maintenance: 'Kế hoạch bảo trì (QF 16-02)', rarely_used: 'Kế hoạch vận hành thiết bị ít sử dụng (QF 16-21)' },
   maintKindTone: { preventive: 'info', repair: 'warning', incident: 'danger' },
   maintStatus: { open: 'Chờ xử lý', in_progress: 'Đang xử lý', done: 'Hoàn thành' },
   maintStatusTone: { open: 'danger', in_progress: 'warning', done: 'success' },
-  role: { admin: 'Quản trị viên', manager: 'Quản lý thiết bị', analyst: 'Kiểm nghiệm viên' },
-  condition: { ok: 'Bình thường', issue: 'Có vấn đề' },
-  action: { create: 'Tạo mới', update: 'Cập nhật', delete: 'Xoá', login: 'Đăng nhập', upload: 'Tải tệp lên', finish: 'Kết thúc sử dụng', password: 'Đổi mật khẩu', backup: 'Sao lưu', download: 'Tải về', restore: 'Khôi phục', export: 'Xuất dữ liệu' },
-  entity: { equipment: 'Thiết bị', calibration: 'Hiệu chuẩn', maintenance: 'Bảo trì/Sự cố', usage: 'Nhật ký sử dụng', attachment: 'Tệp đính kèm', user: 'Người dùng', backup: 'Sao lưu', settings: 'Cấu hình', audit: 'Nhật ký hệ thống' },
+  role: { admin: 'Quản trị viên', manager: 'Quản lý thiết bị', approver: 'Trưởng phòng / Người phê duyệt', analyst: 'Kiểm nghiệm viên' },
+  condition: { ok: 'Bình thường', issue: 'Bất thường' },
+  action: { create: 'Tạo mới', update: 'Cập nhật', delete: 'Xoá', login: 'Đăng nhập', upload: 'Tải tệp lên', finish: 'Kết thúc sử dụng', password: 'Đổi mật khẩu', backup: 'Sao lưu', download: 'Tải về', restore: 'Khôi phục', export: 'Xuất dữ liệu', approve: 'Phê duyệt', release: 'Đưa trở lại sử dụng', merge: 'Gộp danh mục', migrate: 'Chuyển đổi dữ liệu' },
+  entity: { equipment: 'Thiết bị', calibration: 'Hiệu chuẩn', maintenance: 'Bảo trì/Sự cố', usage: 'Nhật ký sử dụng', attachment: 'Tệp đính kèm', user: 'Người dùng', backup: 'Sao lưu', settings: 'Cấu hình', audit: 'Nhật ký hệ thống', check: 'Kiểm tra thiết bị', check_template: 'Mẫu phiếu kiểm tra', catalog: 'Danh mục', plan: 'Kế hoạch năm' },
 };
 
 // Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD.
@@ -121,6 +132,36 @@ function dueText(dateStr, today = todayVN()) {
   return `Còn ${n} ngày`;
 }
 
+// Hạn kiểm tra giữa kỳ kế tiếp từ ngày thực hiện và mã tần suất (null nếu "theo số mẫu" hoặc chưa đặt).
+function nextByInterval(dateStr, code) {
+  if (!dateStr || !code) return null;
+  if (code === 'daily') return addDays(dateStr, 1);
+  if (code === 'weekly') return addDays(dateStr, 7);
+  if (code === '2w') return addDays(dateStr, 14);
+  const m = /^(\d+)m$/.exec(code);
+  return m ? addMonths(dateStr, Number(m[1])) : null;
+}
+
+// Đọc số từ chuỗi kiểu "± 0,5 g", "-0.12" → number hoặc null.
+function num(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const s = String(v).replace(/±/g, '').replace(/\s+/g, '').replace(',', '.');
+  const m = /^[+-]?\d*\.?\d+(e[+-]?\d+)?/i.exec(s);
+  return m ? Number(m[0]) : null;
+}
+
+// Số gọn để hiển thị (bỏ số 0 thừa).
+function fmtNum(v) {
+  if (v === null || v === undefined || v === '') return '';
+  const n = Number(v);
+  if (!Number.isFinite(n)) return String(v);
+  return String(Math.round(n * 1e6) / 1e6);
+}
+
+// Mảng từ trường form lặp lại (urlencoded/multer trả chuỗi khi chỉ có 1 giá trị).
+const arr = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
+
 const dueTone = { overdue: 'danger', soon: 'warning', ok: 'success', none: 'muted' };
 
 // Sắp xếp tự nhiên theo mã thiết bị: phần số đầu mã (06, 08, 19 … 109, 178) rồi đến mã chữ (B1, L 1…).
@@ -167,6 +208,12 @@ const ICONS = {
   sortAsc: '<path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="M11 12h4"/><path d="M11 16h7"/><path d="M11 20h10"/>',
   sortDesc: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/>',
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
+  checklist: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  stamp: '<path d="M5 22h14"/><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"/><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-3-3c-1.66 0-3 1-3 3s1 2 1 3.5V13"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
   ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
 };
 
@@ -223,6 +270,11 @@ const intOrNull = (v) => {
 };
 const oneOf = (v, allowed, fallback) => (allowed.includes(v) ? v : fallback);
 
+// Thoát HTML cho chuỗi dựng tay trong view.
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function csvCell(v) {
   if (v === null || v === undefined) return '';
   const s = String(v);
@@ -232,5 +284,5 @@ function csvCell(v) {
 module.exports = {
   TZ, ALERT_DAYS, labels, todayVN, nowLocalInput, localInputToTs, tsToLocalInput,
   fmtDate, fmtDateTime, fmtMoney, fmtSize, addMonths, addDays, daysBetween, dueState, dueText, dueTone,
-  icon, eqOrder, str, dateOrNull, flexDateOrNull, fmtFlexDate, intOrNull, oneOf, csvCell,
+  icon, eqOrder, nextByInterval, num, fmtNum, arr, str, dateOrNull, flexDateOrNull, fmtFlexDate, intOrNull, oneOf, csvCell, esc,
 };

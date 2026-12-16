@@ -1,31 +1,44 @@
-// Cấu hình chung lưu trong bảng settings (JSONB).
+// Cấu hình chung lưu trong bảng settings (JSONB). Có bộ nhớ đệm trong tiến trình (1 máy chủ).
 const db = require('./db');
 
 const DEFAULTS = {
   // A4: trang tra cứu nhanh khi quét QR (không cần đăng nhập).
   public_page: {
     enabled: true,
-    fields: ['model', 'serial_no', 'location', 'status', 'calibration', 'maintenance', 'intermediate', 'responsible'],
+    fields: ['model', 'serial_no', 'location', 'status', 'calibration', 'maintenance', 'intermediate', 'responsible', 'cal_points'],
+  },
+  // Tiêu đề in theo biểu mẫu giấy TT 16.
+  print: {
+    org_line1: 'CÔNG TY TNHH MỘT THÀNH VIÊN TỔNG CÔNG TY CAO SU ĐỒNG NAI',
+    org_line2: 'PHÒNG QUẢN LÝ CHẤT LƯỢNG',
+    place: 'Đồng Nai',
   },
 };
 
 const PUBLIC_FIELDS = {
+  photo: 'Ảnh thiết bị',
   model: 'Model',
   serial_no: 'Số serial',
-  manufacturer: 'Hãng sản xuất / Xuất xứ',
+  manufacturer: 'Hãng sản xuất / Nước sản xuất',
   location: 'Vị trí',
   status: 'Trạng thái',
   calibration: 'Hạn hiệu chuẩn',
   maintenance: 'Hạn bảo trì',
   intermediate: 'Hạn kiểm tra giữa kỳ',
-  responsible: 'Người phụ trách',
+  responsible: 'Người kiểm soát',
   measuring: 'Phạm vi đo / Độ chính xác',
+  cal_points: 'Bảng số hiệu chính (lần hiệu chuẩn mới nhất)',
 };
 
+const cache = new Map();
+
 async function getSetting(key) {
+  if (cache.has(key)) return cache.get(key);
   const r = await db.one('SELECT value FROM settings WHERE key = $1', [key]);
   const v = r ? (typeof r.value === 'string' ? JSON.parse(r.value) : r.value) : null;
-  return { ...(DEFAULTS[key] || {}), ...(v || {}) };
+  const out = { ...(DEFAULTS[key] || {}), ...(v || {}) };
+  cache.set(key, out);
+  return out;
 }
 
 async function setSetting(key, value) {
@@ -34,6 +47,11 @@ async function setSetting(key, value) {
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [key, JSON.stringify(value)],
   );
+  cache.delete(key);
 }
 
-module.exports = { getSetting, setSetting, PUBLIC_FIELDS };
+function clearSettingsCache() {
+  cache.clear();
+}
+
+module.exports = { getSetting, setSetting, clearSettingsCache, PUBLIC_FIELDS };

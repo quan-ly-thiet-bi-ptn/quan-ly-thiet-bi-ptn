@@ -30,6 +30,7 @@ async function ensureAdmin() {
 async function main() {
   await db.init();
   await ensureAdmin();
+  await require('./migrations').runMigrations();
 
   const app = express();
   app.set('view engine', 'ejs');
@@ -74,6 +75,8 @@ async function main() {
 
   app.use(mw.loadUser);
   app.use(mw.locals);
+  const { getSetting } = require('./settings');
+  app.use((req, res, next) => { getSetting('print').then((pr) => { res.locals.pr = pr; next(); }, next); });
   app.use(mw.csrfGuard);
 
   app.use(require('./routes/public'));
@@ -84,6 +87,9 @@ async function main() {
   app.use(require('./routes/calibrations'));
   app.use(require('./routes/maintenance'));
   app.use(require('./routes/usage'));
+  app.use(require('./routes/checks'));
+  app.use(require('./routes/catalogs'));
+  app.use(require('./routes/plans'));
   app.use(require('./routes/users'));
   app.use(require('./routes/admin'));
 

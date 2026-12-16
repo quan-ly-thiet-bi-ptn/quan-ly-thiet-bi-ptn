@@ -4,7 +4,9 @@
   const v = (k) => (c[k] === null || c[k] === undefined ? '' : c[k]);
   const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${errors[k]}</span>` : '';
   const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
-  const files = typeof locals.files !== 'undefined' ? locals.files : [];
+  const files = locals.files || [];
+  const pts = (locals.points || []).concat(Array.from({ length: Math.max(0, 3 - (locals.points || []).length) }, () => ({})));
+  const pv = (p, k) => (p[k] === null || p[k] === undefined ? '' : p[k]);
   const eq = equipment.find((x) => String(x.id) === String(c.equipment_id));
 %>
 <div class="page-head">
@@ -14,7 +16,7 @@
   </div>
 </div>
 <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
-<form class="card" method="post" action="<%= isEdit ? '/calibrations/' + c.id : '/calibrations' %>" enctype="multipart/form-data" novalidate data-autodue="performed_date:due_date:equipment_id" data-interval="<%= eq && eq.calibration_interval_months || '' %>">
+<form class="card" id="cal-form" method="post" action="<%= isEdit ? '/calibrations/' + c.id : '/calibrations' %>" enctype="multipart/form-data" novalidate data-autodue="performed_date:due_date:equipment_id" data-interval="<%= eq && eq.calibration_interval_months || '' %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="form-grid">
     <div class="field span-2"><label for="equipment_id">Thiết bị <span class="req">*</span></label>
@@ -24,23 +26,69 @@
       <% } else { %>
         <select id="equipment_id" name="equipment_id" required<%- inv('equipment_id') %>>
           <option value="">— Chọn thiết bị —</option>
-          <% equipment.forEach((x) => { %><option value="<%= x.id %>" data-interval="<%= x.calibration_interval_months || '' %>"<%= String(v('equipment_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %><%= x.calibration_interval_months ? ' (chu kỳ ' + x.calibration_interval_months + ' th)' : '' %></option><% }) %>
+          <% equipment.forEach((x) => { %><option value="<%= x.id %>" data-interval="<%= x.calibration_interval_months || '' %>" data-accuracy="<%= x.acceptance_criteria || '' %>"<%= String(v('equipment_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %><%= x.calibration_interval_months ? ' (chu kỳ ' + x.calibration_interval_months + ' th)' : '' %></option><% }) %>
         </select><%- err('equipment_id') %>
       <% } %>
     </div>
     <div class="field"><label for="type">Loại</label>
-      <select id="type" name="type"><% Object.entries(L.calType).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('type') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+      <select id="type" name="type"><% Object.entries(L.calType).filter(([k]) => L.calTypeSelectable.includes(k) || v('type') === k).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('type') === k ? ' selected' : '' %>><%= l %></option><% }) %></select><small class="help">Kiểm tra giữa kỳ ghi ở mục “Kiểm tra thiết bị”.</small></div>
     <div class="field"><label for="result">Kết quả</label>
-      <select id="result" name="result"><% Object.entries(L.calResult).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('result') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+      <select id="result" name="result"<%- inv('result') %>><% Object.entries(L.calResult).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('result') === k ? ' selected' : '' %>><%= l %></option><% }) %></select><%- err('result') %></div>
     <div class="field"><label for="performed_date">Ngày thực hiện <span class="req">*</span></label><input id="performed_date" type="date" name="performed_date" value="<%= v('performed_date') %>" required<%- inv('performed_date') %>><%- err('performed_date') %></div>
     <div class="field"><label for="due_date">Hạn hiệu chuẩn kế tiếp</label><input id="due_date" type="date" name="due_date" value="<%= v('due_date') %>"<%- errors.due_date ? inv('due_date') : ' aria-describedby="due-help"' %>><small class="help" id="due-help">Tự điền = ngày thực hiện + chu kỳ hiệu chuẩn của thiết bị; có thể sửa.</small><%- err('due_date') %></div>
     <div class="field"><label for="provider">Đơn vị thực hiện</label><input id="provider" name="provider" value="<%= v('provider') %>" maxlength="200" placeholder="VD: Trung tâm Kỹ thuật TC-ĐL-CL 3 / Nội bộ"></div>
     <div class="field"><label for="certificate_no">Số giấy chứng nhận</label><input id="certificate_no" class="mono" name="certificate_no" value="<%= v('certificate_no') %>" maxlength="120"></div>
-    <div class="field span-2"><label for="notes">Ghi chú / Độ không đảm bảo đo / Hệ số hiệu chính</label><textarea id="notes" name="notes" rows="3"><%= v('notes') %></textarea></div>
+    <div class="field"><label for="issue_date">Ngày cấp giấy chứng nhận</label><input id="issue_date" type="date" name="issue_date" value="<%= v('issue_date') %>"<%- inv('issue_date') %>><%- err('issue_date') %></div>
+    <div class="field"><label for="label_no">Số tem hiệu chuẩn</label><input id="label_no" class="mono" name="label_no" value="<%= v('label_no') %>" maxlength="80"></div>
+    <div class="field"><label for="method">Phương pháp / văn bản kỹ thuật</label><input id="method" name="method" value="<%= v('method') %>" maxlength="200" placeholder="VD: ĐLVN 160:2005"></div>
+  </div>
+  <fieldset class="form-section mt-4">
+    <legend>Bảng số hiệu chính (ISO/IEC 17025 mục 6.4.11)</legend>
+    <p class="help">Tổng sai số để trống sẽ tự tính = |Số hiệu chính| + |Độ KĐBĐ|. Đánh giá để “Tự đánh giá”: |Tổng sai số| ≤ Độ chính xác yêu cầu → Đạt.<% if (eq && eq.acceptance_criteria) { %> Yêu cầu của thiết bị: <strong><%= eq.acceptance_criteria %></strong>.<% } %></p>
+    <div class="table-wrap">
+      <table class="table table-compact table-input" id="pt-table">
+        <thead><tr><th>Đại lượng / kênh</th><th>Điểm HC</th><th>Số hiệu chính</th><th>Độ KĐBĐ</th><th>Tổng sai số</th><th>Độ chính xác yêu cầu</th><th>Đánh giá</th><th>Sử dụng cho (chỉ tiêu)</th><th>Bắt buộc áp dụng</th><th></th></tr></thead>
+        <tbody>
+          <% pts.forEach((p, i) => { %>
+          <tr>
+            <td><input name="pt_quantity" value="<%= pv(p, 'quantity') %>" aria-label="Đại lượng dòng <%= i + 1 %>" maxlength="200"></td>
+            <td><input name="pt_point" value="<%= pv(p, 'point') %>" aria-label="Điểm hiệu chuẩn dòng <%= i + 1 %>" maxlength="80" class="mono"></td>
+            <td><input name="pt_correction" value="<%= pv(p, 'correction') %>" aria-label="Số hiệu chính dòng <%= i + 1 %>" maxlength="80" class="mono"></td>
+            <td><input name="pt_uncertainty" value="<%= pv(p, 'uncertainty') %>" aria-label="Độ không đảm bảo đo dòng <%= i + 1 %>" maxlength="80" class="mono"></td>
+            <td><input name="pt_total_error" value="<%= pv(p, 'total_error') %>" aria-label="Tổng sai số dòng <%= i + 1 %>" maxlength="80" class="mono"></td>
+            <td><input name="pt_required_accuracy" value="<%= pv(p, 'required_accuracy') %>" aria-label="Độ chính xác yêu cầu dòng <%= i + 1 %>" maxlength="80" class="mono"></td>
+            <td><select name="pt_evaluation" aria-label="Đánh giá dòng <%= i + 1 %>"><option value="">Tự đánh giá</option><option value="pass"<%= p.evaluation === 'pass' ? ' selected' : '' %>>Đạt</option><option value="fail"<%= p.evaluation === 'fail' ? ' selected' : '' %>>Không đạt</option></select></td>
+            <td><input name="pt_used_for" value="<%= pv(p, 'used_for') %>" aria-label="Sử dụng cho dòng <%= i + 1 %>" maxlength="200"></td>
+            <td><select name="pt_mandatory" aria-label="Bắt buộc áp dụng số hiệu chính dòng <%= i + 1 %>"><option value="">Không</option><option value="1"<%= p.mandatory ? ' selected' : '' %>>Có</option></select></td>
+            <td><button type="button" class="btn btn-sm btn-ghost" data-row-remove aria-label="Xoá dòng <%= i + 1 %>"><%- icon('x', 16) %></button></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="actions mt-3">
+      <button type="button" class="btn btn-sm" data-row-add="pt-table"><%- icon('plus', 16) %> Thêm dòng</button>
+    </div>
+    <div class="field mt-3"><label for="pt-paste">Dán từ Excel</label>
+      <textarea id="pt-paste" rows="2" class="mono" aria-describedby="pt-paste-help" placeholder="Copy các ô trong Excel rồi dán vào đây"></textarea>
+      <small class="help" id="pt-paste-help">Thứ tự cột: Đại lượng · Điểm HC · Số hiệu chính · Độ KĐBĐ · Tổng sai số · Độ chính xác yêu cầu · Đánh giá · Sử dụng cho · Bắt buộc. Thiếu cột phía sau cũng được.</small>
+      <div><button type="button" class="btn btn-sm mt-3" data-paste-rows="pt-table" data-paste-src="pt-paste"><%- icon('download', 16) %> Đưa vào bảng</button></div>
+    </div>
+  </fieldset>
+  <fieldset class="form-section">
+    <legend>Đánh giá kết quả (QF 16-06)</legend>
+    <div class="form-grid">
+    <div class="field"><label for="evaluated_by">Người đánh giá</label>
+      <select id="evaluated_by" name="evaluated_by"><option value="">— Chọn —</option><% users.forEach((u) => { %><option value="<%= u.id %>"<%= String(v('evaluated_by')) === String(u.id) ? ' selected' : '' %>><%= u.full_name %></option><% }) %></select></div>
+    <div class="field"><label for="evaluated_date">Ngày đánh giá</label><input id="evaluated_date" type="date" name="evaluated_date" value="<%= v('evaluated_date') %>"></div>
+    <label class="check span-2"><input type="checkbox" name="fail_action" value="1" checked> <span>Nếu kết quả <strong>Không đạt</strong>: chuyển thiết bị sang “Hỏng / chờ sửa” và mở phiếu sự cố</span></label>
+    <% if (isEdit) { %><p class="help span-2"><%= c.approved_at ? 'Bản ghi đã được phê duyệt ngày ' + h.fmtDate(c.approved_at) + '. Lưu thay đổi sẽ huỷ phê duyệt và cần duyệt lại.' : 'Bản ghi đang chờ Trưởng phòng phê duyệt.' %></p><% } %>
+    <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="2"><%= v('notes') %></textarea></div>
     <div class="field span-2"><label for="files">Giấy chứng nhận (PDF/ảnh)</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" aria-describedby="files-help"><small class="help" id="files-help">Tối đa 10 MB/tệp.</small>
       <% if (files.length) { %><ul class="small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> (<%= h.fmtSize(f.size) %>)</li><% }) %></ul><% } %>
     </div>
-  </div>
+    </div>
+  </fieldset>
   <% if (!isEdit) { %><p class="help mt-3">Nếu thiết bị đang ở trạng thái “Đang hiệu chuẩn”, hệ thống sẽ tự chuyển về “Đang sử dụng” (kết quả Đạt) hoặc “Hỏng / chờ sửa” (Không đạt).</p><% } %>
   <div class="form-actions">
     <a class="btn" href="<%= eq ? '/equipment/' + eq.id + '?tab=calibration' : '/calibrations' %>">Huỷ</a>

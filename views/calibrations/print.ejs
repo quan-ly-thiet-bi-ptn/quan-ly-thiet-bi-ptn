@@ -1,0 +1,33 @@
+<%- include('../print/_head', { docTitle: 'BẢNG ĐÁNH GIÁ KẾT QUẢ HIỆU CHUẨN THIẾT BỊ', dateText: h.fmtDate(c.evaluated_date || c.performed_date), landscape: true, backHref: '/equipment/' + eq.id + '?tab=calibration' }) %>
+<p class="print-meta">Thiết bị: <strong><%= eq.name %></strong> · Mã số PKN: <strong><%= eq.code %></strong><%= eq.model ? ' · Model: ' + eq.model : '' %><%= eq.serial_no ? ' · S/N: ' + eq.serial_no : '' %><br>
+Ngày hiệu chuẩn: <%= h.fmtDate(c.performed_date) %> · Đơn vị: <%= c.provider || '—' %> · Số GCN: <%= c.certificate_no || '—' %><%= c.issue_date ? ' (cấp ' + h.fmtDate(c.issue_date) + ')' : '' %><%= c.method ? ' · Phương pháp: ' + c.method : '' %></p>
+<table class="print-table">
+  <thead>
+    <tr><th>STT</th><th>THIẾT BỊ</th><th>MÃ SỐ PKN</th><th>ĐẠI LƯỢNG / GIÁ TRỊ CHUẨN<br>(a)</th><th>SỐ HIỆU CHÍNH<br>(b)</th><th>ĐỘ KHÔNG ĐẢM BẢO ĐO<br>(c)</th><th>GIÁ TRỊ ĐÁNH GIÁ<br>(d) = |b| + |c|</th><th>ĐỘ CHÍNH XÁC YÊU CẦU<br>(e)</th><th>ĐÁNH GIÁ</th><th>SỬ DỤNG</th><th>SỐ TEM HC</th></tr>
+  </thead>
+  <tbody>
+    <% if (!points.length) { %>
+      <tr><td>1</td><td><%= eq.name %></td><td><%= eq.code %></td><td colspan="5" class="muted">Chưa nhập bảng số hiệu chính</td><td><%= L.calResult[c.result] %></td><td></td><td><%= c.label_no || '' %></td></tr>
+    <% } %>
+    <% points.forEach((p, i) => { %>
+      <tr>
+        <td><%= i + 1 %></td>
+        <% if (i === 0) { %><td rowspan="<%= points.length %>"><%= eq.name %></td><td rowspan="<%= points.length %>"><%= eq.code %></td><% } %>
+        <td><%= [p.quantity, p.point].filter(Boolean).join(' – ') %></td>
+        <td><%= p.correction || '' %></td>
+        <td><%= p.uncertainty || '' %></td>
+        <td><%= p.total_error || '' %></td>
+        <td><%= p.required_accuracy || '' %></td>
+        <td><%= p.evaluation ? L.checkResult[p.evaluation] : '' %></td>
+        <td><%= p.used_for || '' %><%= p.mandatory ? ' (bắt buộc áp dụng SHC)' : '' %></td>
+        <% if (i === 0) { %><td rowspan="<%= points.length %>"><%= c.label_no || '' %></td><% } %>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+<p class="print-meta">Kết luận: <strong><%= L.calResult[c.result] %></strong><%= c.due_date ? ' · Hạn hiệu chuẩn kế tiếp: ' + h.fmtDate(c.due_date) : '' %><% if (c.notes) { %><br>Ghi chú: <%= c.notes %><% } %></p>
+<%- include('../print/_sign', { signs: [
+  { title: 'NGƯỜI ĐÁNH GIÁ', name: evaluator, date: c.evaluated_date ? h.fmtDate(c.evaluated_date) : '' },
+  { title: 'PHÊ DUYỆT', name: approver, date: c.approved_at ? h.fmtDate(c.approved_at) : 'Chưa phê duyệt' },
+] }) %>
+<%- include('../print/_foot', { formCode: 'QF 16-06' }) %>

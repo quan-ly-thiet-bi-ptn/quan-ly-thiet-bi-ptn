@@ -67,4 +67,14 @@ async function saveFiles(files, { equipmentId, calibrationId = null, maintenance
   }
 }
 
-module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles };
+// Gắn các giá trị đo (check_values) vào danh sách kết quả kiểm tra.
+async function attachCheckValues(checks) {
+  if (!checks.length) return checks;
+  const rows = await db.many('SELECT * FROM check_values WHERE check_id = ANY($1::int[]) ORDER BY check_id, seq, id', [checks.map((k) => k.id)]);
+  const by = new Map();
+  rows.forEach((r) => { if (!by.has(r.check_id)) by.set(r.check_id, []); by.get(r.check_id).push(r); });
+  checks.forEach((k) => { k.values = by.get(k.id) || []; });
+  return checks;
+}
+
+module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles, attachCheckValues };

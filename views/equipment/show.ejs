@@ -6,11 +6,15 @@
   const tabs = [
     { key: 'info', label: 'Thông tin', icon: 'file' },
     { key: 'calibration', label: 'Hiệu chuẩn', icon: 'gauge', n: calibrations.length },
+    { key: 'checks', label: 'Kiểm tra', icon: 'checklist', n: checks.length },
     { key: 'maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', n: maintenance.length },
     { key: 'usage', label: 'Nhật ký sử dụng', icon: 'clipboard', n: usage.length },
     { key: 'files', label: 'Tài liệu', icon: 'upload', n: files.length },
   ];
   const blocked = ['broken', 'retired'].includes(e.status);
+  const canCheck = can('check.create') && (e.requires_intermediate_check || e.check_template_id) && e.status !== 'retired';
+  const icLabel = e.intermediate_check_interval === 'samples' && e.intermediate_check_samples ? e.intermediate_check_samples + ' mẫu/lần' : (L.icInterval[e.intermediate_check_interval] || '');
+  const dd = (label, val, cls) => val ? `<dt>${label}</dt><dd${cls ? ` class="${cls}"` : ''}>${h.esc(val)}</dd>` : '';
 %>
 <div class="page-head">
   <div>
@@ -19,10 +23,11 @@
     <p class="muted"><span class="mono"><%= e.code %></span><%= e.model ? ' · ' + e.model : '' %><%= e.location ? ' · ' + e.location : '' %></p>
   </div>
   <div class="actions">
+    <% if (canCheck) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> Ghi kết quả kiểm tra</a><% } %>
     <% if (can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
-    <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo sự cố</a><% } %>
+    <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo hư</a><% } %>
     <a class="btn" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer') %> In tem QR</a>
-    <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/<%= e.id %>/edit"><%- icon('edit') %> Sửa</a><% } %>
+    <% if (can('equipment.write')) { %><a class="btn" href="/equipment/<%= e.id %>/edit"><%- icon('edit') %> Sửa</a><% } %>
   </div>
 </div>
 
@@ -48,7 +53,7 @@
   <div class="due-box tone-<%= h.dueTone[ics] %>">
     <span class="small">Hạn kiểm tra giữa kỳ</span>
     <strong><%= h.fmtDate(e.next_intermediate_check_date) || 'Chưa có' %></strong>
-    <span class="small"><%= h.dueText(e.next_intermediate_check_date, today) %></span>
+    <span class="small"><%= h.dueText(e.next_intermediate_check_date, today) %><%= icLabel ? ' · ' + icLabel : '' %></span>
   </div>
   <% } %>
   <div class="due-box tone-<%= h.dueTone[ms] %>">
@@ -78,25 +83,54 @@
     <dl class="dl">
       <dt>Mã thiết bị</dt><dd class="mono"><%= e.code %></dd>
       <dt>Tên thiết bị</dt><dd><%= e.name %></dd>
-      <dt>Nhóm</dt><dd><%= e.category || '—' %></dd>
+      <%- dd('Tên tiếng Anh', e.name_en) %>
+      <dt>Loại thiết bị</dt><dd><%= e.category || '—' %></dd>
       <dt>Model</dt><dd><%= e.model || '—' %></dd>
       <dt>Số serial</dt><dd class="mono"><%= e.serial_no || '—' %></dd>
-      <dt>Hãng sản xuất / Xuất xứ</dt><dd><%= e.manufacturer || '—' %></dd>
-      <dt>Nhà cung cấp</dt><dd><%= e.supplier || '—' %></dd>
+      <dt>Hãng sản xuất</dt><dd><%= e.manufacturer || '—' %></dd>
+      <dt>Nước sản xuất</dt><dd><%= e.country_of_origin || '—' %></dd>
+      <%- dd('Nhà cung cấp', e.supplier) %>
+      <%- dd('Phần mềm / firmware', e.software_version) %>
+      <%- dd('Mục đích sử dụng', e.purpose, 'prewrap') %>
       <dt>Vị trí</dt><dd><%= e.location || '—' %></dd>
-      <dt>Bộ phận</dt><dd><%= e.department || '—' %></dd>
-      <dt>Người phụ trách</dt><dd><%= e.responsible_name || '—' %></dd>
-      <dt>Ngày trang bị</dt><dd><%= h.fmtFlexDate(e.purchase_date) || '—' %></dd>
-      <dt>Ngày đưa vào sử dụng</dt><dd><%= h.fmtFlexDate(e.in_service_date) || '—' %></dd>
-      <dt>Phạm vi đo</dt><dd><%= e.measuring_range || '—' %></dd>
-      <dt>Độ chính xác</dt><dd><%= e.accuracy || '—' %></dd>
-      <dt>Yêu cầu</dt><dd><%= [e.requires_calibration && 'Hiệu chuẩn', e.requires_intermediate_check && 'Kiểm tra giữa kỳ', e.requires_maintenance && 'Bảo trì'].filter(Boolean).join(' · ') || 'Không có' %></dd>
+      <%- dd('Bộ phận', e.department) %>
+      <dt>Người kiểm soát</dt><dd><%= [e.responsible_name, e.controller_title].filter(Boolean).join(' – ') || '—' %></dd>
+      <dt>Năm nhận / trang bị</dt><dd><%= h.fmtFlexDate(e.purchase_date) || '—' %></dd>
+      <dt>Đưa vào sử dụng</dt><dd><%= h.fmtFlexDate(e.in_service_date) || '—' %></dd>
+      <%- dd('Phạm vi đo', e.measuring_range) %>
+      <%- dd('Độ chính xác', e.accuracy) %>
+      <%- dd('Yêu cầu độ chính xác', e.acceptance_criteria, 'prewrap') %>
+      <dt>Yêu cầu</dt><dd><%= [e.requires_calibration && 'Hiệu chuẩn', e.requires_intermediate_check && 'Kiểm tra giữa kỳ', e.requires_maintenance && 'Bảo trì', e.rarely_used && 'Thiết bị ít sử dụng'].filter(Boolean).join(' · ') || 'Không có' %></dd>
       <% if (e.specs) { %><dt>Thông số khác</dt><dd class="prewrap"><%= e.specs %></dd><% } %>
       <% if (e.notes) { %><dt>Ghi chú</dt><dd class="prewrap"><%= e.notes %></dd><% } %>
       <dt>Cập nhật lần cuối</dt><dd><%= h.fmtDateTime(e.updated_at) %></dd>
     </dl>
   </section>
   <div class="stack">
+    <section class="card">
+      <h2 class="card-title"><%- icon('image') %> Ảnh thiết bị</h2>
+      <% if (e.photo_attachment_id) { %><img class="eq-photo" src="/attachments/<%= e.photo_attachment_id %>?view=1" alt="Ảnh thiết bị <%= e.code %>"><% } else { %><p class="small muted">Chưa có ảnh.</p><% } %>
+      <% if (can('equipment.write')) { %>
+      <form method="post" action="/equipment/<%= e.id %>/photo" enctype="multipart/form-data" class="stack mt-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label class="small" for="photo"><%= e.photo_attachment_id ? 'Thay ảnh' : 'Tải ảnh lên' %> (PNG, JPG, WebP · tối đa 10 MB)</label>
+        <input id="photo" type="file" name="photo" accept=".png,.jpg,.jpeg,.webp" required>
+        <button class="btn btn-sm" type="submit"><%- icon('upload', 16) %> Lưu ảnh</button>
+      </form>
+      <% } %>
+    </section>
+    <section class="card">
+      <h2 class="card-title"><%- icon('checklist') %> Kiểm tra & bảo trì</h2>
+      <dl class="dl">
+        <dt>Tần suất kiểm tra</dt><dd><%= icLabel || '—' %></dd>
+        <%- dd('Mẫu phiếu', template ? template.form_code + ' – ' + template.title : '') %>
+        <%- dd('Biểu mẫu', e.intermediate_check_form) %>
+        <%- dd('Nội dung kiểm tra', e.intermediate_check_content, 'prewrap') %>
+        <%- dd('Sai số cho phép', e.intermediate_check_tolerance) %>
+        <%- dd('Bảo trì nội bộ', e.internal_maintenance, 'prewrap') %>
+        <%- dd('Bảo trì bên ngoài', e.external_maintenance_plan) %>
+      </dl>
+    </section>
     <section class="card">
       <h2 class="card-title"><%- icon('qr') %> Mã QR</h2>
       <div class="qr-box">
@@ -122,6 +156,16 @@
 </div>
 <% } %>
 
+<% if (tab === 'info' && latestCal) { %>
+<section class="card card-flush mt-4">
+  <div class="card-head">
+    <h2 class="card-title">Số hiệu chính – lần hiệu chuẩn <%= h.fmtDate(latestCal.performed_date) %><%= latestCal.certificate_no ? ' · GCN ' + latestCal.certificate_no : '' %></h2>
+    <a class="btn btn-sm" href="/calibrations/<%= latestCal.id %>/print" target="_blank" rel="noopener"><%- icon('printer', 16) %> In QF 16-06</a>
+  </div>
+  <%- include('../calibrations/_points', { points }) %>
+</section>
+<% } %>
+
 <% if (tab === 'calibration') { %>
 <section class="card card-flush">
   <div class="card-head">
@@ -130,23 +174,45 @@
   </div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Ngày thực hiện</th><th>Loại</th><th>Đơn vị thực hiện</th><th>Số giấy CN</th><th>Kết quả</th><th>Hạn kế tiếp</th><th></th></tr></thead>
+      <thead><tr><th>Ngày thực hiện</th><th>Loại</th><th>Đơn vị thực hiện</th><th>Số giấy CN / tem</th><th>Kết quả</th><th>Hạn kế tiếp</th><th>Phê duyệt</th><th></th></tr></thead>
       <tbody>
-        <% if (!calibrations.length) { %><tr class="empty-row"><td colspan="7">Chưa có bản ghi hiệu chuẩn.</td></tr><% } %>
+        <% if (!calibrations.length) { %><tr class="empty-row"><td colspan="8">Chưa có bản ghi hiệu chuẩn.</td></tr><% } %>
         <% calibrations.forEach((c) => { %>
           <tr>
             <td class="nowrap"><%= h.fmtDate(c.performed_date) %></td>
             <td><%= L.calType[c.type] %></td>
             <td><%= c.provider || '—' %><% if (c.notes) { %><div class="cell-sub"><%= c.notes %></div><% } %></td>
-            <td class="mono"><%= c.certificate_no || '—' %><% if (c.file_count > 0) { %><div class="cell-sub"><%= c.file_count %> tệp đính kèm</div><% } %></td>
+            <td class="mono"><%= c.certificate_no || '—' %><% if (c.label_no) { %><div class="cell-sub">Tem: <%= c.label_no %></div><% } %><% if (c.file_count > 0) { %><div class="cell-sub"><%= c.file_count %> tệp đính kèm</div><% } %></td>
             <td><span class="badge tone-<%= L.calResultTone[c.result] %>"><%= L.calResult[c.result] %></span></td>
             <td class="nowrap"><%= h.fmtDate(c.due_date) || '—' %></td>
-            <td><% if (can('calibration.write')) { %><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/edit" aria-label="Sửa bản ghi"><%- icon('edit', 16) %></a></div><% } %></td>
+            <td><% if (c.approved_at) { %><span class="badge tone-success">Đã duyệt</span><div class="cell-sub"><%= h.fmtDate(c.approved_at) %></div><% } else if (c.type !== 'intermediate_check') { %><span class="badge tone-warning">Chờ duyệt</span><% } %></td>
+            <td><div class="row-actions">
+              <a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/print" target="_blank" rel="noopener" aria-label="In phiếu đánh giá QF 16-06"><%- icon('printer', 16) %></a>
+              <% if (!c.approved_at && c.type !== 'intermediate_check' && can('calibration.approve')) { %>
+              <form method="post" action="/calibrations/<%= c.id %>/approve" class="inline-form" data-confirm="Phê duyệt đánh giá hiệu chuẩn ngày <%= h.fmtDate(c.performed_date) %>?">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm btn-success" type="submit"><%- icon('stamp', 14) %> Duyệt</button>
+              </form><% } %>
+              <% if (can('calibration.write')) { %><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/edit" aria-label="Sửa bản ghi"><%- icon('edit', 16) %></a><% } %>
+            </div></td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
+</section>
+<% } %>
+
+<% if (tab === 'checks') { %>
+<section class="card card-flush">
+  <div class="card-head">
+    <h2 class="card-title">Kết quả kiểm tra giữa kỳ / hằng ngày (200 lần gần nhất)</h2>
+    <div class="actions">
+      <a class="btn btn-sm" href="/checks/print?equipment_id=<%= e.id %>&month=<%= today.slice(0, 7) %>" target="_blank" rel="noopener"><%- icon('printer', 16) %> In bảng tháng</a>
+      <% if (canCheck) { %><a class="btn btn-primary btn-sm" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('plus', 16) %> Ghi kết quả kiểm tra</a><% } %>
+    </div>
+  </div>
+  <%- include('../checks/_table', { checks, showEquipment: false }) %>
 </section>
 <% } %>
 
@@ -168,11 +234,19 @@
           <tr>
             <td class="nowrap"><%= h.fmtDate(m.reported_date) %><% if (m.performed_date) { %><div class="cell-sub">Xong: <%= h.fmtDate(m.performed_date) %></div><% } %></td>
             <td><span class="badge no-dot tone-<%= L.maintKindTone[m.kind] %>"><%= L.maintKind[m.kind] %></span></td>
-            <td><div class="cell-title"><%= m.title %></div><% if (m.description) { %><div class="cell-sub prewrap"><%= m.description %></div><% } %><div class="cell-sub">Ghi nhận: <%= m.created_by_name || '—' %></div></td>
+            <td><div class="cell-title"><%= m.title %></div><% if (m.description) { %><div class="cell-sub prewrap"><%= m.description %></div><% } %><div class="cell-sub">Ghi nhận: <%= m.created_by_name || '—' %><%= m.provider_type ? ' · ' + L.provider[m.provider_type] : '' %></div><% if (m.released_at) { %><div class="cell-sub">Đã đưa trở lại sử dụng <%= h.fmtDate(m.released_at) %></div><% } %></td>
             <td><%= m.performed_by || '—' %></td>
             <td><span class="badge tone-<%= L.maintStatusTone[m.status] %>"><%= L.maintStatus[m.status] %></span></td>
             <td class="num"><%= h.fmtMoney(m.cost) || '—' %></td>
-            <td><% if (can('maintenance.write')) { %><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/edit" aria-label="Sửa bản ghi"><%- icon('edit', 16) %></a></div><% } %></td>
+            <td><div class="row-actions">
+              <% if (m.kind !== 'preventive') { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/print" target="_blank" rel="noopener" aria-label="In phiếu <%= m.kind === 'incident' ? 'báo hư QF 16-07' : 'QF 16-08' %>"><%- icon('printer', 16) %></a><% } %>
+              <% if (can('release.approve') && !m.released_at && m.kind !== 'preventive' && ['broken', 'maintenance'].includes(e.status)) { %>
+              <form method="post" action="/maintenance/<%= m.id %>/release" class="inline-form" data-confirm="Xác nhận đưa <%= e.code %> trở lại sử dụng? Hệ thống kiểm tra phải có kết quả kiểm tra / hiệu chuẩn Đạt sau sửa chữa.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm btn-success" type="submit"><%- icon('stamp', 14) %> Đưa trở lại sử dụng</button>
+              </form><% } %>
+              <% if (can('maintenance.write')) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/edit" aria-label="Sửa bản ghi"><%- icon('edit', 16) %></a><% } %>
+            </div></td>
           </tr>
         <% }) %>
       </tbody>

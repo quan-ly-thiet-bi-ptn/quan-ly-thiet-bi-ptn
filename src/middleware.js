@@ -9,12 +9,21 @@ const PERMS = {
   'equipment.delete': ['admin'],
   'calibration.write': ['admin', 'manager'],
   'maintenance.write': ['admin', 'manager'],
-  'incident.create': ['admin', 'manager', 'analyst'],
-  'usage.create': ['admin', 'manager', 'analyst'],
+  'incident.create': ['admin', 'manager', 'approver', 'analyst'],
+  'usage.create': ['admin', 'manager', 'approver', 'analyst'],
   'usage.manage': ['admin', 'manager'],
   'attachment.write': ['admin', 'manager'],
   'users.manage': ['admin'],
-  'audit.view': ['admin', 'manager'],
+  'audit.view': ['admin', 'manager', 'approver'],
+  // Đợt 2
+  'catalog.manage': ['admin', 'manager'],
+  'check.create': ['admin', 'manager', 'approver', 'analyst'],
+  'check.manage': ['admin', 'manager'],
+  'template.manage': ['admin', 'manager'],
+  // F1: Trưởng phòng / Người phê duyệt (quản trị viên cũng có quyền này).
+  'calibration.approve': ['admin', 'approver'],
+  'release.approve': ['admin', 'approver'],
+  'plan.approve': ['admin', 'approver'],
 };
 
 function can(user, perm) {

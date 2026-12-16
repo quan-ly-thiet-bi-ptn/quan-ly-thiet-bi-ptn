@@ -1,0 +1,36 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/checks">Kiểm tra thiết bị</a></div>
+    <h1>Mẫu phiếu kiểm tra</h1>
+    <p class="muted">Mỗi mẫu phiếu gắn với một biểu mẫu QF 16-xx: danh sách chỉ tiêu, giá trị chuẩn / cài đặt, sai số hoặc giới hạn cho phép. Gắn mẫu cho thiết bị ở trang Sửa thiết bị.</p>
+  </div>
+  <div class="actions"><a class="btn btn-primary" href="/check-templates/new"><%- icon('plus') %> Thêm mẫu phiếu</a></div>
+</div>
+<section class="card card-flush">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Biểu mẫu</th><th>Tên mẫu phiếu</th><th class="right">Chỉ tiêu</th><th>Thiết bị đang gắn</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody>
+        <% if (!templates.length) { %><tr class="empty-row"><td colspan="6">Chưa có mẫu phiếu.</td></tr><% } %>
+        <% templates.forEach((t) => { %>
+        <tr>
+          <td class="mono nowrap"><%= t.form_code %></td>
+          <td><div class="cell-title"><%= t.title %></div><% if (t.description) { %><div class="cell-sub"><%= t.description %></div><% } %></td>
+          <td class="num"><%= t.item_count %></td>
+          <td class="small"><%= t.eq_codes || '—' %></td>
+          <td><span class="badge tone-<%= t.active ? 'success' : 'muted' %>"><%= t.active ? 'Đang dùng' : 'Ngưng dùng' %></span></td>
+          <td><div class="row-actions">
+            <a class="btn btn-sm btn-ghost" href="/check-templates/<%= t.id %>/edit" aria-label="Sửa mẫu <%= t.form_code %>"><%- icon('edit', 16) %></a>
+            <form method="post" action="/check-templates/<%= t.id %>/delete" class="inline-form" data-confirm="Xoá mẫu phiếu <%= t.form_code %>? Nếu đã có dữ liệu, mẫu sẽ chuyển sang Ngưng dùng.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá mẫu <%= t.form_code %>"><%- icon('trash', 16) %></button>
+            </form>
+          </div></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('../partials/bottom') %>

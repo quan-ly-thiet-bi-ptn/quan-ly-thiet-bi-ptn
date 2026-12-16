@@ -204,3 +204,143 @@ END;
 $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_audit_log_readonly ON audit_log;
 CREATE TRIGGER trg_audit_log_readonly BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_readonly();
+
+-- ===== Đợt 2 (16/12/2026) =====
+-- F1: vai trò Trưởng phòng / Người phê duyệt.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'manager', 'approver', 'analyst'));
+
+-- B0: trường mới cho hồ sơ thiết bị (QF 16-01, QF 16-03, ISO 17025 mục 6.4.13).
+ALTER TABLE equipment ALTER COLUMN code TYPE VARCHAR(60);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS name_en VARCHAR(200);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS country_of_origin VARCHAR(120);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS purpose TEXT;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS software_version VARCHAR(160);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS acceptance_criteria TEXT;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS intermediate_check_interval VARCHAR(20);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS intermediate_check_samples INTEGER;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS intermediate_check_content TEXT;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS intermediate_check_form VARCHAR(120);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS intermediate_check_tolerance VARCHAR(300);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS internal_maintenance TEXT;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS external_maintenance_plan VARCHAR(300);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS rarely_used BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS controller_title VARCHAR(160);
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS photo_attachment_id INTEGER;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS check_template_id INTEGER;
+
+-- B1: danh mục chuẩn hoá (Loại thiết bị, Vị trí, Bộ phận).
+CREATE TABLE IF NOT EXISTS catalog_items (
+  id         SERIAL PRIMARY KEY,
+  kind       VARCHAR(20) NOT NULL CHECK (kind IN ('category', 'location', 'department')),
+  name       VARCHAR(160) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_catalog_kind_name ON catalog_items (kind, lower(name));
+
+-- B2 (chuẩn bị): phân loại tệp đính kèm.
+ALTER TABLE attachments ADD COLUMN IF NOT EXISTS category VARCHAR(30);
+
+-- C1: bảng số hiệu chính có cấu trúc (ISO 17025 mục 6.4.11).
+CREATE TABLE IF NOT EXISTS calibration_points (
+  id                SERIAL PRIMARY KEY,
+  calibration_id    INTEGER NOT NULL REFERENCES calibrations(id) ON DELETE CASCADE,
+  seq               INTEGER NOT NULL DEFAULT 0,
+  quantity          VARCHAR(160),
+  point             VARCHAR(80),
+  correction        VARCHAR(80),
+  uncertainty       VARCHAR(80),
+  total_error       VARCHAR(80),
+  required_accuracy VARCHAR(80),
+  evaluation        VARCHAR(10) CHECK (evaluation IN ('pass', 'fail')),
+  used_for          VARCHAR(200),
+  mandatory         BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS idx_cal_points ON calibration_points (calibration_id, seq);
+
+-- C2, C3: đánh giá kết quả hiệu chuẩn, trường bổ sung.
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS label_no VARCHAR(80);
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS issue_date DATE;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS method VARCHAR(200);
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS evaluated_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS evaluated_date DATE;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+
+-- D: kiểm tra giữa kỳ / hằng ngày theo mẫu phiếu.
+CREATE TABLE IF NOT EXISTS check_templates (
+  id          SERIAL PRIMARY KEY,
+  form_code   VARCHAR(40) NOT NULL,
+  title       VARCHAR(200) NOT NULL,
+  description TEXT,
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS check_template_items (
+  id          SERIAL PRIMARY KEY,
+  template_id INTEGER NOT NULL REFERENCES check_templates(id) ON DELETE CASCADE,
+  seq         INTEGER NOT NULL DEFAULT 0,
+  name        VARCHAR(160) NOT NULL,
+  unit        VARCHAR(30),
+  target      NUMERIC,
+  tolerance   NUMERIC,
+  min_value   NUMERIC,
+  max_value   NUMERIC
+);
+CREATE INDEX IF NOT EXISTS idx_check_tpl_items ON check_template_items (template_id, seq);
+CREATE TABLE IF NOT EXISTS checks (
+  id           SERIAL PRIMARY KEY,
+  equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  template_id  INTEGER REFERENCES check_templates(id) ON DELETE SET NULL,
+  form_code    VARCHAR(40),
+  performed_at TIMESTAMPTZ NOT NULL,
+  performed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reference_equipment VARCHAR(200),
+  result       VARCHAR(10) NOT NULL CHECK (result IN ('pass', 'fail')),
+  notes        TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_checks_equipment ON checks (equipment_id, performed_at DESC);
+CREATE TABLE IF NOT EXISTS check_values (
+  id        SERIAL PRIMARY KEY,
+  check_id  INTEGER NOT NULL REFERENCES checks(id) ON DELETE CASCADE,
+  seq       INTEGER NOT NULL DEFAULT 0,
+  name      VARCHAR(160) NOT NULL,
+  unit      VARCHAR(30),
+  target    NUMERIC,
+  tolerance NUMERIC,
+  min_value NUMERIC,
+  max_value NUMERIC,
+  measured  NUMERIC,
+  ok        BOOLEAN
+);
+CREATE INDEX IF NOT EXISTS idx_check_values ON check_values (check_id, seq);
+
+-- E1: phiếu báo hư (QF 16-07). E2: đưa trở lại sử dụng (QF 16-08). E3: bảo trì nội bộ / bên ngoài.
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS reported_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS test_parameter VARCHAR(200);
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS cause TEXT;
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS out_of_service_label BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS impact VARCHAR(10) CHECK (impact IN ('none', 'affected'));
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS impact_desc TEXT;
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS impact_action TEXT;
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS nc_ref VARCHAR(80);
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS provider_type VARCHAR(10) CHECK (provider_type IN ('internal', 'external'));
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS verification TEXT;
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS released_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS released_at TIMESTAMPTZ;
+UPDATE maintenance SET reported_by = created_by WHERE reported_by IS NULL AND kind = 'incident';
+
+-- E4: lý do khi vẫn sử dụng thiết bị đang có cảnh báo.
+ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS override_reason VARCHAR(300);
+
+-- F1: phê duyệt kế hoạch năm (hiệu chuẩn, kiểm tra giữa kỳ, bảo trì).
+CREATE TABLE IF NOT EXISTS plan_approvals (
+  id          SERIAL PRIMARY KEY,
+  kind        VARCHAR(20) NOT NULL CHECK (kind IN ('calibration', 'check', 'maintenance', 'rarely_used')),
+  year        INTEGER NOT NULL,
+  approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  note        VARCHAR(300)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_plan_approvals ON plan_approvals (kind, year);

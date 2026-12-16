@@ -1,0 +1,84 @@
+<%- include('../partials/top') %>
+<%
+  const v = (k) => (k in locals.k && locals.k[k] !== null && locals.k[k] !== undefined ? locals.k[k] : '');
+  const err = (key) => errors[key] ? `<span class="field-error" id="err-${key}">${h.esc(errors[key])}</span>` : '';
+  const inv = (key) => errors[key] ? ` aria-invalid="true" aria-describedby="err-${key}"` : '';
+  const tpl = templates.find((t) => t.id === k.template_id);
+  const n = (x) => (x === null || x === undefined ? '' : h.fmtNum(x));
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/checks">Kiểm tra thiết bị</a><% if (eq) { %> / <a href="/equipment/<%= eq.id %>?tab=checks" class="mono"><%= eq.code %></a><% } %></div>
+    <h1>Ghi kết quả kiểm tra</h1>
+  </div>
+</div>
+<% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.items || errors.result || 'Vui lòng kiểm tra lại các trường được đánh dấu.' %></span></div><% } %>
+
+<form class="card check-pick" method="get" action="/checks/new">
+  <div class="form-grid">
+    <div class="field"><label for="pick-eq">Thiết bị</label>
+      <select id="pick-eq" name="equipment_id" data-autosubmit<%- inv('equipment_id') %>>
+        <option value="">— Chọn thiết bị —</option>
+        <% equipment.forEach((x) => { %><option value="<%= x.id %>"<%= eq && eq.id === x.id ? ' selected' : '' %>><%= x.code %> – <%= x.name %></option><% }) %>
+      </select><%- err('equipment_id') %></div>
+    <% if (eq) { %>
+    <div class="field"><label for="pick-tpl">Mẫu phiếu</label>
+      <select id="pick-tpl" name="template_id" data-autosubmit>
+        <option value="">— Không dùng mẫu —</option>
+        <% templates.forEach((t) => { %><option value="<%= t.id %>"<%= k.template_id === t.id ? ' selected' : '' %>><%= t.form_code %> – <%= t.title %></option><% }) %>
+      </select></div>
+    <% } %>
+  </div>
+  <noscript><button class="btn btn-sm mt-3" type="submit">Chọn</button></noscript>
+</form>
+
+<% if (eq) { %>
+<form class="card mt-4" method="post" action="/checks" novalidate data-check-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input type="hidden" name="equipment_id" value="<%= eq.id %>">
+  <input type="hidden" name="template_id" value="<%= k.template_id || '' %>">
+  <p class="small muted"><span class="mono"><%= eq.code %></span> · <%= eq.name %><%= icLabel(eq) ? ' · Tần suất: ' + icLabel(eq) : '' %><%= eq.next_intermediate_check_date ? ' · Hạn: ' + h.fmtDate(eq.next_intermediate_check_date) : '' %><%= eq.intermediate_check_tolerance ? ' · Cho phép: ' + eq.intermediate_check_tolerance : '' %></p>
+  <% if (tpl && tpl.description) { %><p class="help"><%= tpl.description %></p><% } %>
+  <div class="form-grid">
+    <div class="field"><label for="performed_local">Thời gian</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= v('performed_local') %>" required<%- inv('performed_local') %>><%- err('performed_local') %></div>
+    <div class="field"><label for="reference_equipment">Thiết bị kiểm tra / chuẩn (Ngày HC, Tem HC)</label><input id="reference_equipment" name="reference_equipment" value="<%= v('reference_equipment') %>" maxlength="200" placeholder="VD: Quả cân F1 100 g – HC 03/2026, tem 1234"></div>
+  </div>
+  <% if (k.items.length) { %>
+  <div class="check-items mt-3">
+    <% k.items.forEach((it, i) => { const useRange = it.min_value !== null && it.min_value !== undefined || it.max_value !== null && it.max_value !== undefined; %>
+    <div class="check-item" data-check-item>
+      <input type="hidden" name="it_name" value="<%= it.name %>">
+      <input type="hidden" name="it_unit" value="<%= it.unit || '' %>">
+      <label class="check-item-name" for="it-m-<%= i %>"><%= it.name %><%= it.unit ? ' (' + it.unit + ')' : '' %></label>
+      <div class="check-item-row">
+        <input id="it-m-<%= i %>" class="check-measured mono" name="it_measured" inputmode="decimal" autocomplete="off" value="<%= it.raw !== undefined ? (it.raw || '') : '' %>" placeholder="Giá trị đo"<%= i === 0 ? ' autofocus' : '' %> aria-describedby="it-st-<%= i %>">
+        <span class="check-status" id="it-st-<%= i %>" role="status" aria-live="polite"></span>
+      </div>
+      <details class="check-limits">
+        <summary class="small">Chuẩn: <span data-lim-text><%= useRange ? n(it.min_value) + ' – ' + n(it.max_value) : (it.target !== null && it.target !== undefined ? n(it.target) : '—') + (it.tolerance !== null && it.tolerance !== undefined ? ' ± ' + n(it.tolerance) : '') %></span> · sửa</summary>
+        <div class="form-grid mt-1">
+          <div class="field"><label for="it-t-<%= i %>">Giá trị chuẩn / cài đặt</label><input id="it-t-<%= i %>" name="it_target" inputmode="decimal" value="<%= n(it.target) %>" class="mono" data-lim="target"></div>
+          <div class="field"><label for="it-tol-<%= i %>">Sai số cho phép (±)</label><input id="it-tol-<%= i %>" name="it_tolerance" inputmode="decimal" value="<%= n(it.tolerance) %>" class="mono" data-lim="tol"></div>
+          <div class="field"><label for="it-min-<%= i %>">Giới hạn dưới</label><input id="it-min-<%= i %>" name="it_min" inputmode="decimal" value="<%= n(it.min_value) %>" class="mono" data-lim="min"></div>
+          <div class="field"><label for="it-max-<%= i %>">Giới hạn trên</label><input id="it-max-<%= i %>" name="it_max" inputmode="decimal" value="<%= n(it.max_value) %>" class="mono" data-lim="max"></div>
+        </div>
+      </details>
+    </div>
+    <% }) %>
+  </div>
+  <div class="alert alert-error mt-3" data-check-fail hidden role="alert"><%- icon('alert') %><span>Có giá trị vượt giới hạn cho phép → kết quả <strong>Không đạt</strong>. Sau khi lưu, hệ thống mở phiếu báo hư.</span></div>
+  <% } else { %>
+  <p class="help mt-3">Thiết bị chưa gắn mẫu phiếu – chọn mẫu phiếu ở trên hoặc chỉ ghi kết quả chung.</p>
+  <% } %>
+  <div class="form-grid mt-3">
+    <div class="field"><label for="result">Kết quả</label>
+      <select id="result" name="result"<%- inv('result') %>><option value="">Tự đánh giá theo giới hạn</option><option value="pass"<%= k.result === 'pass' ? ' selected' : '' %>>Đạt</option><option value="fail"<%= k.result === 'fail' ? ' selected' : '' %>>Không đạt</option></select></div>
+    <div class="field"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= v('notes') %>" maxlength="3000"></div>
+  </div>
+  <div class="form-actions">
+    <a class="btn" href="/equipment/<%= eq.id %>?tab=checks">Huỷ</a>
+    <button class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu kết quả</button>
+  </div>
+</form>
+<% } %>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,34 @@
+<%
+  const title = tpl ? 'PHIẾU ' + tpl.title.toUpperCase() : 'PHIẾU KIỂM TRA THIẾT BỊ';
+  const byDay = {};
+  rows.forEach((k) => { const d = Number(h.tsToLocalInput(k.performed_at).slice(8, 10)); (byDay[d] = byDay[d] || []).push(k); });
+  const ref = rows.map((k) => k.reference_equipment).filter(Boolean).pop() || '';
+  const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  const base = `/checks/print?equipment_id=${eq.id}${tpl ? '&template_id=' + tpl.id : ''}`;
+  const extra = `<a class="btn" href="${base}&month=${prev}">‹ Tháng trước</a><a class="btn" href="${base}&month=${next}">Tháng sau ›</a><a class="btn" href="/checks/export.xlsx?equipment_id=${eq.id}${tpl ? '&template_id=' + tpl.id : ''}&month=${month}">Xuất Excel</a>`;
+  const lim = (v) => v ? ((v.min_value !== null && v.min_value !== undefined) || (v.max_value !== null && v.max_value !== undefined) ? `${h.fmtNum(v.min_value)}–${h.fmtNum(v.max_value)}` : (v.tolerance !== null && v.tolerance !== undefined ? `±${h.fmtNum(v.tolerance)}` : '')) : '';
+%>
+<%- include('../print/_head', { docTitle: title, dateText: '', noNation: true, landscape: names.length > 2, backHref: '/equipment/' + eq.id + '?tab=checks', toolbarExtra: extra }) %>
+<p class="print-meta">Tháng <strong><%= String(m).padStart(2, '0') %>/<%= y %></strong> · Mã số TB: <strong><%= eq.code %></strong> · Thiết bị theo dõi: <strong><%= eq.name %></strong><%= eq.intermediate_check_tolerance ? ' · Sai số cho phép: ' + eq.intermediate_check_tolerance : '' %><br>Thiết bị kiểm tra (Ngày HC, Tem HC): <%= ref || '……………………………………' %></p>
+<table class="print-table">
+  <thead>
+    <tr><th rowspan="2">Ngày</th><% names.forEach((n) => { %><th colspan="3"><%= n %></th><% }) %><th rowspan="2">Sai số / giới hạn cho phép</th><th rowspan="2">Đánh giá</th><th rowspan="2">Người kiểm tra</th><th rowspan="2">Ghi chú</th></tr>
+    <tr><% names.forEach(() => { %><th>Chuẩn / cài đặt</th><th>Đo được</th><th>Sai số</th><% }) %></tr>
+  </thead>
+  <tbody>
+    <% for (let d = 1; d <= days; d += 1) { const list = byDay[d] || [null]; list.forEach((k) => { %>
+    <tr<%- k && k.result === 'fail' ? ' class="row-fail"' : '' %>>
+      <td><%= d %><%= k && list.length > 1 ? ' (' + h.tsToLocalInput(k.performed_at).slice(11) + ')' : '' %></td>
+      <% names.forEach((n) => { const v = k ? k.values.find((x) => x.name === n) : null; const e = v && v.measured !== null && v.target !== null ? v.measured - v.target : null; %>
+        <td><%= v ? h.fmtNum(v.target) : '' %></td><td><%= v ? h.fmtNum(v.measured) : '' %></td><td><%= e === null ? '' : h.fmtNum(e) %></td>
+      <% }) %>
+      <td><%= k ? k.values.map(lim).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('; ') : '' %></td>
+      <td><%= k ? L.checkResult[k.result] : '' %></td>
+      <td><%= k ? k.performed_by_name || '' : '' %></td>
+      <td><%= k ? k.notes || '' : '' %></td>
+    </tr>
+    <% }) } %>
+  </tbody>
+</table>
+<%- include('../print/_foot', { formCode: tpl ? tpl.form_code : (eq.intermediate_check_form || 'QF 16-xx') }) %>

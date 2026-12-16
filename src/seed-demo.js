@@ -20,6 +20,7 @@ async function main() {
   const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
   const users = [
     ['quanly', 'Trần Thị Quản Lý', 'manager'],
+    ['truongphong', 'Phạm Văn Duyệt', 'approver'],
     ['kiemnghiem1', 'Nguyễn Văn An', 'analyst'],
     ['kiemnghiem2', 'Lê Thị Bình', 'analyst'],
   ];

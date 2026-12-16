@@ -1,0 +1,74 @@
+<%
+  const titles = {
+    check: ['KẾ HOẠCH KIỂM TRA THIẾT BỊ GIỮA HAI KỲ HIỆU CHUẨN NĂM ' + year, 'QF 16-05', '/checks'],
+    maintenance: ['KẾ HOẠCH KIỂM TRA/BẢO TRÌ THIẾT BỊ NĂM ' + year, 'QF 16-02', '/maintenance?view=schedule'],
+    maintenance_external: ['BẢNG TỔNG HỢP KẾT QUẢ SAU BẢO TRÌ BÊN NGOÀI NĂM ' + year, 'QF 16-02-1', '/maintenance?view=schedule'],
+    rarely_used: ['KẾ HOẠCH VẬN HÀNH THIẾT BỊ ÍT SỬ DỤNG CỦA PHÒNG KIỂM NGHIỆM NĂM ' + year, 'QF 16-21', '/equipment'],
+  };
+  const [docTitle, formCode, backHref] = titles[kind];
+  let extra = `<a class="btn" href="/plans/${urlKind}?year=${year - 1}">‹ ${year - 1}</a><a class="btn" href="/plans/${urlKind}?year=${year + 1}">${year + 1} ›</a>`;
+  if (kind === 'maintenance') extra += `<a class="btn" href="/plans/maintenance-external?year=${year}">QF 16-02-1</a>`;
+  if (kind !== 'maintenance_external' && can('plan.approve')) {
+    extra += approval
+      ? `<form method="post" action="/plans/${urlKind}/${year}/unapprove" class="inline-form" data-confirm="Huỷ phê duyệt kế hoạch năm ${year}?"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn" type="submit">Huỷ phê duyệt</button></form>`
+      : `<form method="post" action="/plans/${urlKind}/${year}/approve" class="inline-form" data-confirm="Phê duyệt kế hoạch năm ${year}?"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-success" type="submit">Phê duyệt kế hoạch</button></form>`;
+  }
+  const mark = (list, m) => list.includes(m);
+%>
+<%- include('../print/_head', { docTitle, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: kind === 'maintenance' || kind === 'check', backHref, toolbarExtra: extra }) %>
+<% if (kind !== 'maintenance_external') { %><p class="print-status no-print"><%= approval ? `Đã phê duyệt bởi ${approval.approved_by_name || '—'} ngày ${h.fmtDate(approval.approved_at)}.` : 'Chưa phê duyệt.' %> Kế hoạch lập tự động từ hồ sơ thiết bị – sửa tần suất / nội dung ở từng thiết bị.</p><% } %>
+
+<% if (kind === 'check') { %>
+<table class="print-table">
+  <thead><tr><th>STT</th><th>TÊN THIẾT BỊ</th><th>MÃ HIỆU</th><th>NỘI DUNG THỰC HIỆN</th><th>GIỚI HẠN CHO PHÉP</th><th>TẦN SUẤT KIỂM TRA (lần/năm)</th><th>THỜI GIAN THỰC HIỆN</th><th>GHI CHÚ</th></tr></thead>
+  <tbody>
+    <% if (!rows.length) { %><tr><td colspan="8" class="muted">Không có thiết bị yêu cầu kiểm tra giữa kỳ.</td></tr><% } %>
+    <% rows.forEach((e, i) => { %>
+    <tr><td><%= i + 1 %></td><td class="left"><%= e.name %></td><td><%= e.code %></td><td class="left"><%= e.intermediate_check_content || '' %></td><td><%= e.intermediate_check_tolerance || '' %></td><td><%= e.per_year %></td><td><%= e.when %></td><td><%= e.intermediate_check_form || '' %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } else if (kind === 'maintenance') { %>
+<table class="print-table plan-grid">
+  <thead>
+    <tr><th rowspan="2">STT</th><th rowspan="2">Thiết bị – Nội dung</th><% for (let m = 1; m <= 12; m += 1) { %><th colspan="2"><%= m %></th><% } %></tr>
+    <tr><% for (let m = 1; m <= 12; m += 1) { %><th>N</th><th>B</th><% } %></tr>
+  </thead>
+  <tbody>
+    <% if (!rows.length) { %><tr><td colspan="26" class="muted">Không có thiết bị yêu cầu bảo trì.</td></tr><% } %>
+    <% rows.forEach((e, i) => { %>
+    <tr>
+      <td><%= i + 1 %></td>
+      <td class="left"><strong><%= e.code %></strong> – <%= e.name %><%= e.n_note ? ' ' + e.n_note : '' %><% if (e.internal_maintenance) { %><div class="small">N: <%= e.internal_maintenance %></div><% } %><% if (e.external_maintenance_plan) { %><div class="small">B: <%= e.external_maintenance_plan %></div><% } %></td>
+      <% for (let m = 1; m <= 12; m += 1) { %>
+        <td class="plan-cell<%= mark(e.doneN, m) ? ' is-done' : '' %>"><%= mark(e.doneN, m) ? '✓' : (mark(e.n, m) ? 'x' : '') %></td>
+        <td class="plan-cell<%= mark(e.doneB, m) ? ' is-done' : '' %>"><%= mark(e.doneB, m) ? '✓' : (mark(e.b, m) ? 'x' : '') %></td>
+      <% } %>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+<p class="small">Ghi chú: (1) thực hiện hằng ngày, trước khi sử dụng · (2) thực hiện hằng tuần · N: Kiểm tra/bảo trì nội bộ · B: Bảo trì bên ngoài · x: kế hoạch · ✓: đã thực hiện (theo bản ghi bảo trì định kỳ hoàn thành).</p>
+<% } else if (kind === 'maintenance_external') { %>
+<table class="print-table">
+  <thead><tr><th>STT</th><th>TÊN THIẾT BỊ</th><th>MÃ HIỆU</th><th>CHỨC NĂNG</th><th>VỊ TRÍ</th><th>THỜI GIAN BẢO TRÌ</th><th>KẾT QUẢ SAU BẢO TRÌ</th><th>GHI CHÚ</th></tr></thead>
+  <tbody>
+    <% if (!rows.length) { %><tr><td colspan="8" class="muted">Chưa có bản ghi bảo trì bên ngoài trong năm (chọn “Bảo trì bên ngoài (hợp đồng)” khi ghi bảo trì).</td></tr><% } %>
+    <% rows.forEach((m, i) => { %>
+    <tr><td><%= i + 1 %></td><td class="left"><%= m.name %></td><td><%= m.code %></td><td class="left"><%= m.purpose || '' %></td><td><%= m.location || '' %></td><td><%= h.fmtDate(m.performed_date || m.reported_date) %></td><td class="left"><%= m.verification || L.maintStatus[m.status] %></td><td class="left"><%= [m.title, m.performed_by].filter(Boolean).join(' – ') %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } else { %>
+<table class="print-table">
+  <thead><tr><th>STT</th><th>PHÉP THỬ</th><th>THIẾT BỊ</th><th>THỜI GIAN THỰC HIỆN</th><th>NGƯỜI THỰC HIỆN</th><th>NGƯỜI KIỂM TRA</th><th>GHI CHÚ</th></tr></thead>
+  <tbody>
+    <% if (!rows.length) { %><tr><td colspan="7" class="muted">Chưa có thiết bị đánh dấu “Thiết bị ít sử dụng”.</td></tr><% } %>
+    <% rows.forEach((e, i) => { %>
+    <tr><td><%= i + 1 %></td><td class="left"><%= e.purpose || '' %></td><td class="left"><%= e.code %> – <%= e.name %></td><td></td><td></td><td></td><td></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } %>
+<%- include('../print/_sign', { signs: [{ title: 'NGƯỜI LẬP', name: user.full_name }, { title: 'PHÊ DUYỆT', name: approval ? approval.approved_by_name : '', date: approval ? h.fmtDate(approval.approved_at) : '' }] }) %>
+<%- include('../print/_foot', { formCode }) %>

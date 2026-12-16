@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= docTitle %></title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body class="print-body<%= locals.landscape ? ' landscape' : '' %>">
+  <div class="print-toolbar">
+    <button type="button" class="btn btn-primary" data-print><%- icon('printer') %> In / Lưu PDF</button>
+    <% if (locals.backHref) { %><a class="btn" href="<%= backHref %>"><%- icon('back') %> Quay lại</a><% } %>
+    <% if (locals.toolbarExtra) { %><%- toolbarExtra %><% } %>
+  </div>
+  <div class="print-page">
+    <table class="print-header">
+      <tr>
+        <td class="ph-org"><%= pr.org_line1 %><br><strong><%= pr.org_line2 %></strong></td>
+        <td class="ph-nation"><% if (!locals.noNation) { %><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><u>Độc lập – Tự do – Hạnh phúc</u><br><em><%= pr.place %>, ngày <%= dateText %></em><% } %></td>
+      </tr>
+    </table>
+    <h1 class="print-title"><%= docTitle %></h1>

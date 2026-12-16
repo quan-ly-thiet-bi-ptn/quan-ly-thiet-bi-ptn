@@ -1,0 +1,66 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Danh mục</h1>
+    <p class="muted">Chuẩn hoá giá trị dùng chung để tránh trùng lặp (VD: “P. Latex” / “P.Latex”). Đổi tên hoặc gộp sẽ cập nhật mọi thiết bị liên quan.</p>
+  </div>
+</div>
+<nav class="tabs" aria-label="Loại danh mục">
+  <% Object.entries(L.catalogKind).forEach(([k, l]) => { %>
+    <a href="?kind=<%= k %>" class="<%= kind === k ? 'is-active' : '' %>"<%- kind === k ? ' aria-current="page"' : '' %>><%= l %></a>
+  <% }) %>
+</nav>
+<% if (orphans.length) { %>
+<div class="alert alert-warning" role="status"><%- icon('alert') %><span>Có <%= orphans.length %> giá trị đang dùng trên thiết bị nhưng chưa có trong danh mục: <%= orphans.map((o) => `“${o.name}” (${o.n})`).join(', ') %>. Thêm vào danh mục hoặc sửa trên thiết bị.</span></div>
+<% } %>
+<div class="grid-2">
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title"><%= L.catalogKind[kind] %> (<%= items.length %>)</h2></div>
+    <ul class="list">
+      <% if (!items.length) { %><li class="list-empty">Chưa có giá trị.</li><% } %>
+      <% items.forEach((it) => { %>
+      <li>
+        <div class="list-main">
+          <div class="cell-title"><%= it.name %></div>
+          <div class="cell-sub"><a href="/equipment?status=all&<%= kind === 'department' ? 'q=' + encodeURIComponent(it.name) : kind + '=' + encodeURIComponent(it.name) %>"><%= it.n %> thiết bị</a></div>
+        </div>
+        <details class="inline-edit">
+          <summary class="btn btn-sm btn-ghost" aria-label="Đổi tên <%= it.name %>"><%- icon('edit', 16) %></summary>
+          <form method="post" action="/catalogs/<%= it.id %>/rename" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <label class="sr-only" for="rn-<%= it.id %>">Tên mới cho <%= it.name %></label>
+            <input id="rn-<%= it.id %>" name="name" value="<%= it.name %>" maxlength="160" required>
+            <button class="btn btn-sm btn-primary" type="submit">Lưu</button>
+          </form>
+        </details>
+        <% if (it.n == 0) { %>
+        <form method="post" action="/catalogs/<%= it.id %>/delete" class="inline-form" data-confirm="Xoá “<%= it.name %>” khỏi danh mục?">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= it.name %>"><%- icon('trash', 16) %></button>
+        </form>
+        <% } %>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+  <div class="stack">
+    <form class="card" method="post" action="/catalogs">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="kind" value="<%= kind %>">
+      <h2 class="card-title"><%- icon('plus') %> Thêm <%= L.catalogKind[kind].toLowerCase() %></h2>
+      <div class="field"><label for="new-name">Tên</label><input id="new-name" name="name" maxlength="160" required list="orphan-list"><datalist id="orphan-list"><% orphans.forEach((o) => { %><option value="<%= o.name %>"><% }) %></datalist></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Thêm</button></div>
+    </form>
+    <form class="card" method="post" action="/catalogs/merge" data-confirm="Gộp hai giá trị? Mọi thiết bị dùng giá trị thứ nhất sẽ chuyển sang giá trị thứ hai. Không thể hoàn tác tự động.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="kind" value="<%= kind %>">
+      <h2 class="card-title">Gộp 2 giá trị thành 1</h2>
+      <div class="field"><label for="source_id">Giá trị bị gộp (sẽ xoá)</label>
+        <select id="source_id" name="source_id" required><option value="">— Chọn —</option><% items.forEach((it) => { %><option value="<%= it.id %>"><%= it.name %> (<%= it.n %>)</option><% }) %></select></div>
+      <div class="field mt-3"><label for="target_id">Gộp vào (giữ lại)</label>
+        <select id="target_id" name="target_id" required><option value="">— Chọn —</option><% items.forEach((it) => { %><option value="<%= it.id %>"><%= it.name %> (<%= it.n %>)</option><% }) %></select></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Gộp</button></div>
+    </form>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

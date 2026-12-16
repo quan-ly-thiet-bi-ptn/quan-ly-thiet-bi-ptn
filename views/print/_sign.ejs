@@ -1,0 +1,3 @@
+<table class="print-sign">
+  <tr><% signs.forEach((s) => { %><td><strong><%= s.title %></strong><div class="sign-space"></div><%= s.name || '' %><% if (s.date) { %><div class="small"><%= s.date %></div><% } %></td><% }) %></tr>
+</table>

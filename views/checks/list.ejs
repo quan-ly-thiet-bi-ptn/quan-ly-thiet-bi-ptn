@@ -1,0 +1,55 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Kiểm tra thiết bị</h1>
+    <p class="muted">Kiểm tra giữa hai kỳ hiệu chuẩn và kiểm tra hằng ngày theo HD 16-02 (ISO/IEC 17025 mục 6.4.10).</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/plans/check"><%- icon('calendar') %> Kế hoạch năm (QF 16-05)</a>
+    <% if (can('template.manage')) { %><a class="btn" href="/check-templates"><%- icon('list') %> Mẫu phiếu</a><% } %>
+    <% if (can('check.create')) { %><a class="btn btn-primary" href="/checks/new"><%- icon('plus') %> Ghi kết quả</a><% } %>
+  </div>
+</div>
+<nav class="tabs" aria-label="Chế độ xem">
+  <a href="?view=due" class="<%= view === 'due' ? 'is-active' : '' %>"<%- view === 'due' ? ' aria-current="page"' : '' %>><%- icon('clock', 16) %> Lịch đến hạn</a>
+  <a href="?view=history" class="<%= view === 'history' ? 'is-active' : '' %>"<%- view === 'history' ? ' aria-current="page"' : '' %>><%- icon('history', 16) %> Lịch sử</a>
+</nav>
+<section class="card card-flush">
+  <form class="filters" method="get" action="/checks">
+    <input type="hidden" name="view" value="<%= view %>">
+    <div class="field field-grow"><label for="q">Tìm kiếm</label><input id="q" type="search" name="q" value="<%= q %>" placeholder="Mã hoặc tên thiết bị…"></div>
+    <% if (view === 'history') { %>
+      <div class="field"><label for="from">Từ ngày</label><input id="from" type="date" name="from" value="<%= f.from %>"></div>
+      <div class="field"><label for="to">Đến ngày</label><input id="to" type="date" name="to" value="<%= f.to %>"></div>
+      <div class="field"><label for="result">Kết quả</label><select id="result" name="result"><option value="">Tất cả</option><option value="pass"<%= f.result === 'pass' ? ' selected' : '' %>>Đạt</option><option value="fail"<%= f.result === 'fail' ? ' selected' : '' %>>Không đạt</option></select></div>
+    <% } %>
+    <button class="btn" type="submit"><%- icon('search') %> Lọc</button>
+  </form>
+  <% if (view === 'due') { %>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Thiết bị</th><th>Tần suất</th><th>Mẫu phiếu</th><th>Lần gần nhất</th><th>Hạn kiểm tra</th><th>Tình trạng hạn</th><th></th></tr></thead>
+      <tbody>
+        <% if (!due.length) { %><tr class="empty-row"><td colspan="7">Không có thiết bị yêu cầu kiểm tra giữa kỳ.</td></tr><% } %>
+        <% due.forEach((e) => { const s = h.dueState(e.next_intermediate_check_date, today); %>
+        <tr>
+          <td><a class="cell-title mono" href="/equipment/<%= e.id %>?tab=checks"><%= e.code %></a><div><%= e.name %></div></td>
+          <td class="nowrap"><%= icLabel(e) || '—' %></td>
+          <td><%= e.tpl_code || e.intermediate_check_form || '—' %><% if (e.tpl_title) { %><div class="cell-sub"><%= e.tpl_title %></div><% } %></td>
+          <td class="nowrap"><%= e.last_at ? h.fmtDateTime(e.last_at) : '—' %></td>
+          <td class="nowrap"><%= h.fmtDate(e.next_intermediate_check_date) || '—' %></td>
+          <td><span class="badge tone-<%= h.dueTone[s] %>"><%= h.dueText(e.next_intermediate_check_date, today) %></span></td>
+          <td><div class="row-actions">
+            <% if (can('check.create')) { %><a class="btn btn-sm" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('plus', 14) %> Ghi kết quả</a><% } %>
+            <a class="btn btn-sm btn-ghost" href="/checks/print?equipment_id=<%= e.id %>&month=<%= today.slice(0, 7) %>" target="_blank" rel="noopener" aria-label="In bảng tháng <%= e.code %>"><%- icon('printer', 16) %></a>
+          </div></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } else { %>
+    <%- include('_table', { checks, showEquipment: true }) %>
+  <% } %>
+</section>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,25 @@
+<%# C1: bảng số hiệu chính của một lần hiệu chuẩn (dùng ở hồ sơ thiết bị và trang tra cứu QR). %>
+<% if (!points.length) { %>
+  <p class="small muted pad">Chưa nhập bảng số hiệu chính cho lần hiệu chuẩn này.</p>
+<% } else { %>
+<div class="table-wrap">
+  <table class="table table-compact">
+    <thead><tr><th>Đại lượng / kênh</th><th>Điểm HC</th><th>Số hiệu chính</th><th>Độ KĐBĐ</th><th>Tổng sai số</th><th>Độ chính xác yêu cầu</th><th>Đánh giá</th><th>Sử dụng cho</th><th>Bắt buộc áp dụng</th></tr></thead>
+    <tbody>
+      <% points.forEach((p) => { %>
+      <tr>
+        <td><%= p.quantity || '—' %></td>
+        <td class="mono"><%= p.point || '' %></td>
+        <td class="mono"><%= p.correction || '' %></td>
+        <td class="mono"><%= p.uncertainty || '' %></td>
+        <td class="mono"><%= p.total_error || '' %></td>
+        <td class="mono"><%= p.required_accuracy || '' %></td>
+        <td><% if (p.evaluation) { %><span class="badge tone-<%= p.evaluation === 'pass' ? 'success' : 'danger' %>"><%= L.checkResult[p.evaluation] %></span><% } %></td>
+        <td><%= p.used_for || '' %></td>
+        <td><%= p.mandatory ? 'Có' : '' %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<% } %>

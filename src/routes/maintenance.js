@@ -3,6 +3,7 @@ const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
 const { upload, saveFiles, recomputeNextMaintenance } = require('../services');
+const { releaseEvidence } = require('./equipment');
 
 const router = express.Router();
 const KINDS = Object.keys(h.labels.maintKind);
@@ -10,6 +11,7 @@ const STATUSES = Object.keys(h.labels.maintStatus);
 const EQ_STATUSES = Object.keys(h.labels.status);
 
 const equipmentOptions = () => db.many(`SELECT id, code, name, status, maintenance_interval_months FROM equipment WHERE status <> 'retired' ORDER BY ${h.eqOrder('')}`);
+const userOptions = () => db.many('SELECT id, full_name FROM users WHERE active = TRUE ORDER BY full_name');
 
 router.get('/maintenance', async (req, res) => {
   const today = h.todayVN();
@@ -19,7 +21,7 @@ router.get('/maintenance', async (req, res) => {
   let rows = [];
   if (view === 'schedule') {
     rows = await db.many(
-      `SELECT id, code, name, location, status, next_maintenance_date, maintenance_interval_months FROM equipment
+      `SELECT id, code, name, location, status, next_maintenance_date, maintenance_interval_months, external_maintenance_plan FROM equipment
        WHERE status <> 'retired' AND requires_maintenance AND ($1 = '' OR code ILIKE $2 OR name ILIKE $2)
        ORDER BY next_maintenance_date ASC NULLS LAST, ${h.eqOrder('')}`, [q, like]);
   } else {
@@ -35,9 +37,10 @@ router.get('/maintenance', async (req, res) => {
 
 function readMaint(body, user) {
   const full = can(user, 'maintenance.write');
+  const kind = full ? h.oneOf(body.kind, KINDS, 'preventive') : 'incident';
   const m = {
     equipment_id: h.intOrNull(body.equipment_id),
-    kind: full ? h.oneOf(body.kind, KINDS, 'preventive') : 'incident',
+    kind,
     title: h.str(body.title, 200),
     description: h.str(body.description, 5000),
     reported_date: h.dateOrNull(body.reported_date) || h.todayVN(),
@@ -46,46 +49,79 @@ function readMaint(body, user) {
     performed_by: full ? h.str(body.performed_by, 160) : null,
     cost: full ? h.intOrNull(body.cost) : null,
     next_due_date: full ? h.dateOrNull(body.next_due_date) : null,
+    // E1: phiếu báo hư (QF 16-07)
+    reported_by: full ? h.intOrNull(body.reported_by) : user.id,
+    test_parameter: h.str(body.test_parameter, 200),
+    cause: h.str(body.cause, 3000),
+    out_of_service_label: body.out_of_service_label === '1',
+    impact: full ? h.oneOf(body.impact, ['none', 'affected'], null) : null,
+    impact_desc: full ? h.str(body.impact_desc, 3000) : null,
+    impact_action: full ? h.str(body.impact_action, 3000) : null,
+    nc_ref: full ? h.str(body.nc_ref, 80) : null,
+    // E3: bảo trì nội bộ / bên ngoài
+    provider_type: full && kind !== 'incident' ? h.oneOf(body.provider_type, ['internal', 'external'], null) : null,
+    verification: full ? h.str(body.verification, 3000) : null,
   };
   const eqStatus = full ? body.equipment_status : (body.mark_broken ? 'broken' : '');
   return { m, eqStatus: EQ_STATUSES.includes(eqStatus) ? eqStatus : null };
 }
 
-function validate(m, eq) {
+const COLS = ['kind', 'title', 'description', 'reported_date', 'performed_date', 'status', 'performed_by', 'cost', 'next_due_date',
+  'reported_by', 'test_parameter', 'cause', 'out_of_service_label', 'impact', 'impact_desc', 'impact_action', 'nc_ref', 'provider_type', 'verification'];
+
+async function validate(m, eq, eqStatus, user) {
   const errors = {};
   if (!eq) errors.equipment_id = 'Vui lòng chọn thiết bị.';
   if (!m.title) errors.title = 'Vui lòng nhập nội dung.';
   if (m.status === 'done' && !m.performed_date) errors.performed_date = 'Vui lòng nhập ngày hoàn thành.';
   if (m.cost !== null && m.cost < 0) errors.cost = 'Chi phí không hợp lệ.';
+  if (m.impact === 'affected' && !m.impact_desc) errors.impact_desc = 'Mô tả phạm vi mẫu / thời gian bị ảnh hưởng.';
+  if (m.kind === 'incident' && m.status === 'done' && !m.impact) errors.impact = 'Đánh giá ảnh hưởng đến kết quả thử nghiệm trước khi đóng sự cố (ISO/IEC 17025 mục 6.4.9).';
+  // E2: đưa trở lại sử dụng phải qua phê duyệt và có kết quả Đạt.
+  if (eq && eqStatus && ['broken', 'maintenance'].includes(eq.status) && ['in_use', 'standby'].includes(eqStatus)) {
+    errors.equipment_status = can(user, 'release.approve')
+      ? 'Dùng nút “Xác nhận đưa trở lại sử dụng” bên dưới (sau khi lưu) để đưa thiết bị trở lại sử dụng.'
+      : 'Chỉ Trưởng phòng / Người phê duyệt mới được đưa thiết bị trở lại sử dụng.';
+  }
   return errors;
+}
+
+async function renderForm(res, status, title, m, errors, extra = {}) {
+  const [equipment, users] = await Promise.all([equipmentOptions(), userOptions()]);
+  res.status(status).render('maintenance/form', { title, m, errors, eqStatus: '', files: [], equipment, users, release: null, ...extra });
 }
 
 router.get('/maintenance/new', requirePerm('incident.create'), async (req, res) => {
   const kind = can(req.user, 'maintenance.write') ? h.oneOf(req.query.kind, KINDS, 'preventive') : 'incident';
-  const m = { equipment_id: h.intOrNull(req.query.equipment_id), kind, status: 'open', reported_date: h.todayVN() };
-  res.render('maintenance/form', { title: kind === 'incident' ? 'Báo cáo sự cố' : 'Thêm bản ghi bảo trì', m, errors: {}, eqStatus: '', equipment: await equipmentOptions() });
+  const m = { equipment_id: h.intOrNull(req.query.equipment_id), kind, status: 'open', reported_date: h.todayVN(), reported_by: req.user.id, out_of_service_label: kind === 'incident' };
+  if (req.query.from_check) {
+    const hint = h.str(req.query.hint, 150);
+    m.title = `Kết quả kiểm tra không đạt${hint ? ': ' + hint : ''}`;
+    m.description = `Từ kết quả kiểm tra #${h.intOrNull(req.query.from_check)}.`;
+  }
+  await renderForm(res, 200, kind === 'incident' ? 'Phiếu báo hư thiết bị' : 'Thêm bản ghi bảo trì', m, {}, { eqStatus: kind === 'incident' ? 'broken' : '' });
 });
 
 router.post('/maintenance', requirePerm('incident.create'), upload.array('files', 5), csrfAfterUpload, async (req, res) => {
   const { m, eqStatus } = readMaint(req.body, req.user);
   const eq = m.equipment_id ? await db.one('SELECT * FROM equipment WHERE id = $1', [m.equipment_id]) : null;
-  const errors = validate(m, eq);
+  const errors = await validate(m, eq, eqStatus, req.user);
   if (Object.keys(errors).length) {
-    return res.status(400).render('maintenance/form', { title: 'Thêm bản ghi', m, errors, eqStatus: req.body.equipment_status || '', equipment: await equipmentOptions() });
+    return renderForm(res, 400, 'Thêm bản ghi', m, errors, { eqStatus: req.body.equipment_status || '' });
   }
   if (m.kind === 'preventive' && m.status === 'done' && !m.next_due_date && eq.maintenance_interval_months) {
     m.next_due_date = h.addMonths(m.performed_date, eq.maintenance_interval_months);
   }
   const r = await db.one(
-    `INSERT INTO maintenance (equipment_id, kind, title, description, reported_date, performed_date, status, performed_by, cost, next_due_date, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-    [eq.id, m.kind, m.title, m.description, m.reported_date, m.performed_date, m.status, m.performed_by, m.cost, m.next_due_date, req.user.id],
+    `INSERT INTO maintenance (equipment_id, ${COLS.join(', ')}, created_by)
+     VALUES ($1, ${COLS.map((_, i) => '$' + (i + 2)).join(', ')}, $${COLS.length + 2}) RETURNING id`,
+    [eq.id, ...COLS.map((c) => m[c]), req.user.id],
   );
   await saveFiles(req.files, { equipmentId: eq.id, maintenanceId: r.id, userId: req.user.id });
   if (eqStatus && eqStatus !== eq.status) await db.query('UPDATE equipment SET status = $2, updated_at = now() WHERE id = $1', [eq.id, eqStatus]);
   await recomputeNextMaintenance(eq.id);
   await audit(req, 'create', 'maintenance', r.id, `${eq.code}: [${h.labels.maintKind[m.kind]}] ${m.title}`);
-  flash(req, 'success', m.kind === 'incident' ? `Đã gửi báo cáo sự cố cho ${eq.code}. Người quản lý thiết bị sẽ xử lý.` : `Đã lưu bản ghi cho ${eq.code}.`);
+  flash(req, 'success', m.kind === 'incident' ? `Đã gửi phiếu báo hư ${eq.code}. Người quản lý thiết bị sẽ xử lý.` : `Đã lưu bản ghi cho ${eq.code}.`);
   res.redirect(`/equipment/${eq.id}?tab=maintenance`);
 });
 
@@ -93,12 +129,21 @@ async function loadMaint(id) {
   if (!/^\d+$/.test(String(id))) return null;
   return db.one('SELECT * FROM maintenance WHERE id = $1', [id]);
 }
+const loadFiles = (id) => db.many('SELECT id, filename, size FROM attachments WHERE maintenance_id = $1 ORDER BY id', [id]);
+
+// Thông tin cho khối "Đưa trở lại sử dụng" (E2).
+async function releaseInfo(m) {
+  if (m.kind === 'preventive') return null;
+  const eq = await db.one('SELECT id, status FROM equipment WHERE id = $1', [m.equipment_id]);
+  const ev = await releaseEvidence(m.equipment_id);
+  const releasedBy = m.released_by ? await db.one('SELECT full_name FROM users WHERE id = $1', [m.released_by]) : null;
+  return { eqStatus: eq.status, needed: ['broken', 'maintenance'].includes(eq.status), ev, releasedBy: releasedBy && releasedBy.full_name };
+}
 
 router.get('/maintenance/:id/edit', requirePerm('maintenance.write'), async (req, res, next) => {
   const m = await loadMaint(req.params.id);
   if (!m) return next();
-  const files = await db.many('SELECT id, filename, size FROM attachments WHERE maintenance_id = $1 ORDER BY id', [m.id]);
-  res.render('maintenance/form', { title: 'Sửa bản ghi bảo trì', m, files, errors: {}, eqStatus: '', equipment: await equipmentOptions() });
+  await renderForm(res, 200, 'Sửa bản ghi bảo trì', m, {}, { files: await loadFiles(m.id), release: await releaseInfo(m) });
 });
 
 router.post('/maintenance/:id', requirePerm('maintenance.write'), upload.array('files', 5), csrfAfterUpload, async (req, res, next) => {
@@ -107,26 +152,64 @@ router.post('/maintenance/:id', requirePerm('maintenance.write'), upload.array('
   const { m, eqStatus } = readMaint(req.body, req.user);
   m.equipment_id = current.equipment_id;
   const eq = await db.one('SELECT * FROM equipment WHERE id = $1', [m.equipment_id]);
-  const errors = validate(m, eq);
+  const errors = await validate(m, eq, eqStatus, req.user);
   if (Object.keys(errors).length) {
     m.id = current.id;
-    const files = await db.many('SELECT id, filename, size FROM attachments WHERE maintenance_id = $1 ORDER BY id', [current.id]);
-    return res.status(400).render('maintenance/form', { title: 'Sửa bản ghi bảo trì', m, files, errors, eqStatus: req.body.equipment_status || '', equipment: await equipmentOptions() });
+    m.released_at = current.released_at;
+    m.released_by = current.released_by;
+    return renderForm(res, 400, 'Sửa bản ghi bảo trì', m, errors, { eqStatus: req.body.equipment_status || '', files: await loadFiles(current.id), release: await releaseInfo(current) });
   }
   if (m.kind === 'preventive' && m.status === 'done' && !m.next_due_date && eq.maintenance_interval_months) {
     m.next_due_date = h.addMonths(m.performed_date, eq.maintenance_interval_months);
   }
   await db.query(
-    `UPDATE maintenance SET kind = $2, title = $3, description = $4, reported_date = $5, performed_date = $6, status = $7,
-       performed_by = $8, cost = $9, next_due_date = $10 WHERE id = $1`,
-    [current.id, m.kind, m.title, m.description, m.reported_date, m.performed_date, m.status, m.performed_by, m.cost, m.next_due_date],
+    `UPDATE maintenance SET ${COLS.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
+    [current.id, ...COLS.map((c) => m[c])],
   );
   await saveFiles(req.files, { equipmentId: eq.id, maintenanceId: current.id, userId: req.user.id });
   if (eqStatus && eqStatus !== eq.status) await db.query('UPDATE equipment SET status = $2, updated_at = now() WHERE id = $1', [eq.id, eqStatus]);
   await recomputeNextMaintenance(eq.id);
-  await audit(req, 'update', 'maintenance', current.id, `${eq.code}: ${m.title} → ${h.labels.maintStatus[m.status]}`);
+  await audit(req, 'update', 'maintenance', current.id, `${eq.code}: ${m.title} → ${h.labels.maintStatus[m.status]}${m.impact ? ', ' + h.labels.impact[m.impact] : ''}`);
   flash(req, 'success', 'Đã cập nhật bản ghi.');
+  res.redirect(`/maintenance/${current.id}/edit`);
+});
+
+// E2 (QF 16-08): Trưởng phòng xác nhận đưa thiết bị trở lại sử dụng sau khi có kết quả kiểm tra / hiệu chuẩn Đạt.
+router.post('/maintenance/:id/release', requirePerm('release.approve'), async (req, res, next) => {
+  const m = await loadMaint(req.params.id);
+  if (!m) return next();
+  const eq = await db.one('SELECT * FROM equipment WHERE id = $1', [m.equipment_id]);
+  const ev = await releaseEvidence(eq.id);
+  if (!ev.ok) {
+    flash(req, 'error', `Chưa có kết quả kiểm tra hoặc hiệu chuẩn Đạt sau ngày ${h.fmtDate(ev.since)} – chưa thể đưa ${eq.code} trở lại sử dụng.`);
+    return res.redirect(can(req.user, 'maintenance.write') ? `/maintenance/${m.id}/edit` : `/equipment/${eq.id}?tab=maintenance`);
+  }
+  const proof = ev.cal ? `hiệu chuẩn Đạt ngày ${h.fmtDate(ev.cal.performed_date)}` : `kiểm tra Đạt lúc ${h.fmtDateTime(ev.chk.performed_at)}`;
+  const verification = h.str(req.body.verification, 3000) || m.verification || `Căn cứ ${proof}.`;
+  await db.tx(async (t) => {
+    await t.query(
+      `UPDATE maintenance SET released_by = $2, released_at = now(), verification = $3, status = 'done', performed_date = COALESCE(performed_date, $4) WHERE id = $1`,
+      [m.id, req.user.id, verification, h.todayVN()],
+    );
+    await t.query("UPDATE equipment SET status = 'in_use', updated_at = now() WHERE id = $1", [eq.id]);
+  });
+  await audit(req, 'release', 'equipment', eq.id, `${eq.code}: đưa trở lại sử dụng (phiếu #${m.id}), căn cứ ${proof}`);
+  flash(req, 'success', `Đã đưa ${eq.code} trở lại sử dụng.`);
   res.redirect(`/equipment/${eq.id}?tab=maintenance`);
+});
+
+// In phiếu: sự cố → QF 16-07 (Phiếu báo hư); sửa chữa → QF 16-08 (Phiếu kiểm tra, sửa chữa, hiệu chuẩn).
+router.get('/maintenance/:id/print', async (req, res, next) => {
+  const m = await loadMaint(req.params.id);
+  if (!m) return next();
+  const form = req.query.form === '16-08' || m.kind === 'repair' ? '16-08' : '16-07';
+  const [eq, reporter, releaser, ev] = await Promise.all([
+    db.one('SELECT * FROM equipment WHERE id = $1', [m.equipment_id]),
+    m.reported_by ? db.one('SELECT full_name FROM users WHERE id = $1', [m.reported_by]) : null,
+    m.released_by ? db.one('SELECT full_name FROM users WHERE id = $1', [m.released_by]) : null,
+    releaseEvidence(m.equipment_id),
+  ]);
+  res.render('maintenance/print', { m, eq, form, reporter: reporter && reporter.full_name, releaser: releaser && releaser.full_name, ev });
 });
 
 router.post('/maintenance/:id/delete', requirePerm('maintenance.write'), async (req, res, next) => {

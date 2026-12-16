@@ -18,9 +18,11 @@
     { href: '/', label: 'Tổng quan', icon: 'dashboard', match: (p) => p === '/' },
     { href: '/equipment', label: 'Thiết bị', icon: 'microscope', match: (p) => p.startsWith('/equipment') },
     { href: '/calibrations', label: 'Hiệu chuẩn', icon: 'gauge', match: (p) => p.startsWith('/calibrations') },
-    { href: '/maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', match: (p) => p.startsWith('/maintenance') },
+    { href: '/checks', label: 'Kiểm tra thiết bị', icon: 'checklist', match: (p) => p.startsWith('/checks') || p.startsWith('/check-templates') },
+    { href: '/maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', match: (p) => p.startsWith('/maintenance') || p.startsWith('/plans/maintenance') },
     { href: '/usage', label: 'Nhật ký sử dụng', icon: 'clipboard', match: (p) => p.startsWith('/usage') },
   ];
+  if (can('catalog.manage')) nav.push({ href: '/catalogs', label: 'Danh mục', icon: 'list', match: (p) => p.startsWith('/catalogs') });
   if (can('users.manage')) nav.push({ href: '/users', label: 'Người dùng', icon: 'users', match: (p) => p.startsWith('/users') });
   if (can('audit.view')) nav.push({ href: '/audit', label: 'Nhật ký hệ thống', icon: 'shield', match: (p) => p.startsWith('/audit') });
   if (can('users.manage')) nav.push({ href: '/backups', label: 'Sao lưu dữ liệu', icon: 'database', match: (p) => p.startsWith('/backups') });

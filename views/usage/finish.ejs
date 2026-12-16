@@ -21,12 +21,13 @@
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="stack">
       <div class="field"><label for="end_local">Thời gian kết thúc</label><input id="end_local" type="datetime-local" name="end_local" value="<%= endLocal %>" required<%- errors.end_local ? ' aria-invalid="true" aria-describedby="err-end"' : '' %>><% if (errors.end_local) { %><span class="field-error" id="err-end"><%= errors.end_local %></span><% } %></div>
-      <fieldset class="form-section">
-        <legend>Tình trạng thiết bị sau khi dùng</legend>
+      <fieldset class="form-section"<%- errors.condition_after ? ' aria-describedby="err-cond"' : '' %>>
+        <legend>Tình trạng thiết bị sau khi dùng <span class="req">*</span></legend>
         <div class="stack">
-          <label class="check"><input type="radio" name="condition_after" value="ok" checked> <span>Bình thường</span></label>
-          <label class="check"><input type="radio" name="condition_after" value="issue"> <span>Có vấn đề — chuyển sang báo cáo sự cố</span></label>
+          <label class="check"><input type="radio" name="condition_after" value="ok" required> <span>Bình thường</span></label>
+          <label class="check"><input type="radio" name="condition_after" value="issue"> <span>Bất thường — mở phiếu báo hư (QF 16-07)</span></label>
         </div>
+        <% if (errors.condition_after) { %><span class="field-error" id="err-cond"><%= errors.condition_after %></span><% } %>
       </fieldset>
       <div class="field"><label for="notes">Ghi chú thêm</label><textarea id="notes" name="notes" rows="2"></textarea></div>
     </div>

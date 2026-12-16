@@ -44,11 +44,32 @@ router.get('/usage/export.csv', async (req, res) => {
   res.send('﻿' + lines.join('\r\n'));
 });
 
-const equipmentOptions = () => db.many(`SELECT id, code, name, status, next_calibration_date FROM equipment WHERE status NOT IN ('retired', 'broken') ORDER BY ${h.eqOrder('')}`);
+const equipmentOptions = () => db.many(`SELECT id, code, name, status, next_calibration_date, requires_calibration, requires_intermediate_check, next_intermediate_check_date
+  FROM equipment WHERE status NOT IN ('retired', 'broken') ORDER BY ${h.eqOrder('')}`);
+
+// E4: cảnh báo khi bắt đầu sử dụng thiết bị quá hạn hiệu chuẩn / kiểm tra giữa kỳ hoặc đang hiệu chuẩn / bảo trì.
+function usageWarnings(eq, today = h.todayVN()) {
+  if (!eq) return [];
+  const w = [];
+  if (eq.requires_calibration && eq.next_calibration_date && eq.next_calibration_date < today) w.push(`Quá hạn hiệu chuẩn (${h.fmtDate(eq.next_calibration_date)})`);
+  if (eq.requires_intermediate_check && eq.next_intermediate_check_date && eq.next_intermediate_check_date < today) w.push(`Quá hạn kiểm tra giữa kỳ (${h.fmtDate(eq.next_intermediate_check_date)})`);
+  if (['calibrating', 'maintenance'].includes(eq.status)) w.push(`Đang ở trạng thái “${h.labels.status[eq.status]}”`);
+  return w;
+}
 
 router.get('/usage/new', requirePerm('usage.create'), async (req, res) => {
   const l = { equipment_id: h.intOrNull(req.query.equipment_id), start_local: h.nowLocalInput(), condition_before: 'ok' };
-  res.render('usage/form', { title: 'Bắt đầu sử dụng thiết bị', l, errors: {}, equipment: await equipmentOptions() });
+  const equipment = await equipmentOptions();
+  const eq = equipment.find((x) => x.id === l.equipment_id);
+  if (l.equipment_id && !eq) {
+    // E4: thiết bị hỏng / ngưng sử dụng → chặn, không cho ghi nhật ký sử dụng.
+    const blocked = await db.one('SELECT id, code, status FROM equipment WHERE id = $1', [l.equipment_id]);
+    if (blocked) {
+      flash(req, 'error', `${blocked.code} đang ở trạng thái “${h.labels.status[blocked.status]}” – KHÔNG ĐƯỢC SỬ DỤNG.`);
+      return res.redirect(`/equipment/${blocked.id}`);
+    }
+  }
+  res.render('usage/form', { title: 'Bắt đầu sử dụng thiết bị', l, errors: {}, equipment, warnings: usageWarnings(eq) });
 });
 
 router.post('/usage', requirePerm('usage.create'), async (req, res) => {
@@ -59,6 +80,7 @@ router.post('/usage', requirePerm('usage.create'), async (req, res) => {
     sample_ref: h.str(req.body.sample_ref, 200),
     condition_before: h.oneOf(req.body.condition_before, CONDS, 'ok'),
     notes: h.str(req.body.notes, 3000),
+    override_reason: h.str(req.body.override_reason, 300),
   };
   const eq = l.equipment_id ? await db.one('SELECT * FROM equipment WHERE id = $1', [l.equipment_id]) : null;
   const errors = {};
@@ -67,15 +89,17 @@ router.post('/usage', requirePerm('usage.create'), async (req, res) => {
   const startTs = h.localInputToTs(l.start_local);
   if (!startTs) errors.start_local = 'Thời gian bắt đầu không hợp lệ.';
   if (!l.purpose) errors.purpose = 'Vui lòng nhập mục đích / phép thử.';
+  const warnings = usageWarnings(eq);
+  if (warnings.length && !l.override_reason) errors.override_reason = 'Thiết bị đang có cảnh báo – nhập lý do vẫn sử dụng (hoặc chọn thiết bị khác).';
   if (Object.keys(errors).length) {
-    return res.status(400).render('usage/form', { title: 'Bắt đầu sử dụng thiết bị', l, errors, equipment: await equipmentOptions() });
+    return res.status(400).render('usage/form', { title: 'Bắt đầu sử dụng thiết bị', l, errors, equipment: await equipmentOptions(), warnings });
   }
   const r = await db.one(
-    `INSERT INTO usage_logs (equipment_id, user_id, start_at, purpose, sample_ref, condition_before, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [eq.id, req.user.id, startTs, l.purpose, l.sample_ref, l.condition_before, l.notes],
+    `INSERT INTO usage_logs (equipment_id, user_id, start_at, purpose, sample_ref, condition_before, notes, override_reason)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [eq.id, req.user.id, startTs, l.purpose, l.sample_ref, l.condition_before, l.notes, warnings.length ? l.override_reason : null],
   );
-  await audit(req, 'create', 'usage', r.id, `${eq.code}: ${l.purpose}`);
+  await audit(req, 'create', 'usage', r.id, `${eq.code}: ${l.purpose}${warnings.length ? ` – vẫn sử dụng dù cảnh báo (${warnings.join('; ')}): ${l.override_reason}` : ''}`);
   flash(req, 'success', `Đã ghi nhận bắt đầu sử dụng ${eq.code}. Nhớ bấm “Kết thúc” khi dùng xong.`);
   res.redirect(`/equipment/${eq.id}?tab=usage`);
 });
@@ -105,10 +129,11 @@ router.post('/usage/:id/finish', async (req, res, next) => {
   if (!mayManage(req, l)) return res.status(403).render('error', { title: 'Không có quyền', message: 'Bạn không có quyền với lượt sử dụng này.' });
   const endLocal = h.str(req.body.end_local, 20);
   const endTs = h.localInputToTs(endLocal);
-  const cond = h.oneOf(req.body.condition_after, CONDS, 'ok');
+  const cond = h.oneOf(req.body.condition_after, CONDS, null);
   const extra = h.str(req.body.notes, 3000);
   const errors = {};
   if (!endTs) errors.end_local = 'Thời gian kết thúc không hợp lệ.';
+  if (!cond) errors.condition_after = 'Vui lòng chọn tình trạng thiết bị sau khi sử dụng.';
   else if (new Date(endTs) < new Date(l.start_at)) errors.end_local = 'Thời gian kết thúc phải sau thời gian bắt đầu.';
   if (Object.keys(errors).length) return res.status(400).render('usage/finish', { title: 'Kết thúc sử dụng', l, errors, endLocal });
   const notes = [l.notes, extra].filter(Boolean).join('\n');
