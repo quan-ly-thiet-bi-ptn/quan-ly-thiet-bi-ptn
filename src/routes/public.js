@@ -19,6 +19,9 @@ function blockReasons(e, today) {
   return r;
 }
 
+// Trang chính sách quyền riêng tư (Google yêu cầu khi đăng ký OAuth để lưu tệp trên Drive).
+router.get(['/chinh-sach-rieng-tu', '/privacy'], (req, res) => res.render('public/privacy'));
+
 router.get('/q/:token', limiter, async (req, res, next) => {
   if (!/^[a-f0-9]{8,32}$/i.test(req.params.token)) return next();
   const e = await db.one(

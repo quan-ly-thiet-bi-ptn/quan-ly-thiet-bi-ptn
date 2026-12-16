@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chính sách quyền riêng tư · <%= appName %></title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+</head>
+<body class="public-page">
+<main class="public-wrap">
+  <section class="card">
+    <h1>Chính sách quyền riêng tư</h1>
+    <p class="muted"><%= appName %> – phần mềm nội bộ quản lý thiết bị phòng thử nghiệm.</p>
+    <h2 class="card-title mt-4">Phạm vi sử dụng</h2>
+    <p>Phần mềm chỉ dành cho nhân viên của phòng thử nghiệm, được quản trị viên cấp tài khoản. Dữ liệu gồm thông tin thiết bị, hiệu chuẩn, kiểm tra, bảo trì, sửa chữa và tệp đính kèm liên quan (giấy chứng nhận, biên bản, ảnh thiết bị), cùng họ tên và tên đăng nhập của người dùng.</p>
+    <h2 class="card-title mt-4">Quyền truy cập Google Drive</h2>
+    <p>Khi quản trị viên kết nối Google Drive, phần mềm chỉ xin quyền <code>drive.file</code>: chỉ tạo, đọc và xoá các tệp do chính phần mềm tải lên trong thư mục “QLTB-PTN – Tệp đính kèm” của tài khoản Google dành riêng cho phần mềm. Phần mềm không đọc, không sửa các tệp khác trên Drive và không dùng dữ liệu Google cho bất kỳ mục đích nào khác ngoài việc lưu tệp đính kèm của hồ sơ thiết bị.</p>
+    <h2 class="card-title mt-4">Chia sẻ dữ liệu</h2>
+    <p>Dữ liệu không được bán, không chia sẻ cho bên thứ ba và không dùng cho quảng cáo. Dữ liệu được lưu tại cơ sở dữ liệu của phần mềm và Google Drive của đơn vị.</p>
+    <h2 class="card-title mt-4">Thu hồi quyền</h2>
+    <p>Quản trị viên có thể ngắt kết nối Google Drive trong trang Cấu hình của phần mềm, hoặc thu hồi quyền tại myaccount.google.com/permissions.</p>
+    <p class="mt-4"><a href="/">Về trang đăng nhập</a></p>
+  </section>
+</main>
+</body>
+</html>
