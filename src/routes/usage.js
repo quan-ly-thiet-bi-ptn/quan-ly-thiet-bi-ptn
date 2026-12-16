@@ -44,7 +44,7 @@ router.get('/usage/export.csv', async (req, res) => {
   res.send('﻿' + lines.join('\r\n'));
 });
 
-const equipmentOptions = () => db.many("SELECT id, code, name, status, next_calibration_date FROM equipment WHERE status NOT IN ('retired', 'broken') ORDER BY code");
+const equipmentOptions = () => db.many(`SELECT id, code, name, status, next_calibration_date FROM equipment WHERE status NOT IN ('retired', 'broken') ORDER BY ${h.eqOrder('')}`);
 
 router.get('/usage/new', requirePerm('usage.create'), async (req, res) => {
   const l = { equipment_id: h.intOrNull(req.query.equipment_id), start_local: h.nowLocalInput(), condition_before: 'ok' };

@@ -98,6 +98,20 @@ Mỗi lần `git push` lên nhánh `main`, Render tự deploy lại.
 | `ALERT_DAYS` | Không | Số ngày cảnh báo trước hạn (mặc định 30) |
 | `BASE_URL` | Không | URL công khai, dùng để tạo mã QR (mặc định lấy theo tên miền đang truy cập) |
 | `APP_TIMEZONE` | Không | Mặc định `Asia/Ho_Chi_Minh` |
+| `BACKUP_EVERY_DAYS`, `BACKUP_KEEP` | Không | Chu kỳ sao lưu tự động (mặc định 7 ngày) và số bản giữ lại (mặc định 4) |
+| `BACKUP_AUTO_MAX_FILES_MB` | Không | Bản tự động kèm tệp đính kèm nếu tổng tệp ≤ giá trị này (mặc định 25 MB) |
+| `RESTORE_MAX_MB` | Không | Dung lượng tối đa tệp sao lưu khi khôi phục (mặc định 150 MB) |
+
+### Lưu trữ và sao lưu
+
+- Toàn bộ dữ liệu **và tệp đính kèm** nằm trong PostgreSQL (Neon), không nằm trên ổ đĩa của Render → deploy lại / khởi động lại không mất dữ liệu.
+- **Sao lưu dữ liệu** (menu của Quản trị viên): tải về 1 tệp `.zip` (dữ liệu JSON + tệp đính kèm), khôi phục từ tệp `.zip`. Trước khi khôi phục, hệ thống tự lưu bản "Trước khi khôi phục".
+- Sao lưu tự động hằng tuần, giữ 4 bản gần nhất trên máy chủ. Các bản này nằm trong cùng CSDL nên **vẫn cần tải bản sao lưu về máy định kỳ** (khuyến nghị hằng tháng) để phòng sự cố tài khoản Neon.
+- Gói miễn phí của Render "ngủ" sau 15 phút không truy cập (lần mở đầu chờ ~50 giây). Để giữ thức: tạo giám sát miễn phí trên [UptimeRobot](https://uptimerobot.com) gọi `https://<tên-ứng-dụng>.onrender.com/healthz` mỗi 5 phút, hoặc nâng gói Starter.
+
+### Tem QR
+
+Tem QR mã hoá đường dẫn cố định `/q/<mã định danh>` – không đổi khi sửa mã thiết bị hay khôi phục CSDL. Quét QR khi chưa đăng nhập sẽ mở trang tra cứu nhanh (chỉ đọc); Quản trị viên bật/tắt và chọn thông tin hiển thị ở menu **Cấu hình**.
 
 ---
 

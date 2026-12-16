@@ -21,8 +21,8 @@ const labels = {
   maintStatusTone: { open: 'danger', in_progress: 'warning', done: 'success' },
   role: { admin: 'Quản trị viên', manager: 'Quản lý thiết bị', analyst: 'Kiểm nghiệm viên' },
   condition: { ok: 'Bình thường', issue: 'Có vấn đề' },
-  action: { create: 'Tạo mới', update: 'Cập nhật', delete: 'Xoá', login: 'Đăng nhập', upload: 'Tải tệp lên', finish: 'Kết thúc sử dụng', password: 'Đổi mật khẩu' },
-  entity: { equipment: 'Thiết bị', calibration: 'Hiệu chuẩn', maintenance: 'Bảo trì/Sự cố', usage: 'Nhật ký sử dụng', attachment: 'Tệp đính kèm', user: 'Người dùng' },
+  action: { create: 'Tạo mới', update: 'Cập nhật', delete: 'Xoá', login: 'Đăng nhập', upload: 'Tải tệp lên', finish: 'Kết thúc sử dụng', password: 'Đổi mật khẩu', backup: 'Sao lưu', download: 'Tải về', restore: 'Khôi phục', export: 'Xuất dữ liệu' },
+  entity: { equipment: 'Thiết bị', calibration: 'Hiệu chuẩn', maintenance: 'Bảo trì/Sự cố', usage: 'Nhật ký sử dụng', attachment: 'Tệp đính kèm', user: 'Người dùng', backup: 'Sao lưu', settings: 'Cấu hình', audit: 'Nhật ký hệ thống' },
 };
 
 // Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD.
@@ -123,6 +123,14 @@ function dueText(dateStr, today = todayVN()) {
 
 const dueTone = { overdue: 'danger', soon: 'warning', ok: 'success', none: 'muted' };
 
+// Sắp xếp tự nhiên theo mã thiết bị: phần số đầu mã (06, 08, 19 … 109, 178) rồi đến mã chữ (B1, L 1…).
+// alias: bí danh bảng equipment trong câu SQL ('' nếu không dùng bí danh).
+function eqOrder(alias = 'e', dir = 'ASC') {
+  const c = alias ? `${alias}.code` : 'code';
+  const d = dir === 'DESC' ? 'DESC' : 'ASC';
+  return `(substring(${c} from '^[0-9]+'))::bigint ${d} NULLS LAST, lower(${c}) ${d}`;
+}
+
 // ---- Icon SVG (Lucide) ----
 const ICONS = {
   dashboard: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
@@ -154,6 +162,12 @@ const ICONS = {
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  sortAsc: '<path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="M11 12h4"/><path d="M11 16h7"/><path d="M11 20h10"/>',
+  sortDesc: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/>',
+  login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
+  ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
 };
 
 function icon(name, size = 18) {
@@ -218,5 +232,5 @@ function csvCell(v) {
 module.exports = {
   TZ, ALERT_DAYS, labels, todayVN, nowLocalInput, localInputToTs, tsToLocalInput,
   fmtDate, fmtDateTime, fmtMoney, fmtSize, addMonths, addDays, daysBetween, dueState, dueText, dueTone,
-  icon, str, dateOrNull, flexDateOrNull, fmtFlexDate, intOrNull, oneOf, csvCell,
+  icon, eqOrder, str, dateOrNull, flexDateOrNull, fmtFlexDate, intOrNull, oneOf, csvCell,
 };

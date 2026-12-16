@@ -12,16 +12,16 @@ router.get('/', async (req, res) => {
         COUNT(*) FILTER (WHERE status <> 'retired') AS total,
         COUNT(*) FILTER (WHERE status = 'in_use') AS in_use,
         COUNT(*) FILTER (WHERE status IN ('broken', 'maintenance')) AS down,
-        COUNT(*) FILTER (WHERE status <> 'retired' AND next_calibration_date < $1) AS cal_overdue,
-        COUNT(*) FILTER (WHERE status <> 'retired' AND next_calibration_date BETWEEN $1 AND $2) AS cal_soon,
-        COUNT(*) FILTER (WHERE status <> 'retired' AND next_maintenance_date <= $2) AS maint_due
+        COUNT(*) FILTER (WHERE status <> 'retired' AND requires_calibration AND next_calibration_date < $1) AS cal_overdue,
+        COUNT(*) FILTER (WHERE status <> 'retired' AND requires_calibration AND next_calibration_date BETWEEN $1 AND $2) AS cal_soon,
+        COUNT(*) FILTER (WHERE status <> 'retired' AND requires_maintenance AND next_maintenance_date <= $2) AS maint_due
       FROM equipment`, [today, soon]),
     db.many(`SELECT id, code, name, location, next_calibration_date FROM equipment
-             WHERE status <> 'retired' AND next_calibration_date < $1 ORDER BY next_calibration_date LIMIT 10`, [today]),
+             WHERE status <> 'retired' AND requires_calibration AND next_calibration_date < $1 ORDER BY next_calibration_date LIMIT 10`, [today]),
     db.many(`SELECT id, code, name, location, next_calibration_date FROM equipment
-             WHERE status <> 'retired' AND next_calibration_date BETWEEN $1 AND $2 ORDER BY next_calibration_date LIMIT 10`, [today, soon]),
+             WHERE status <> 'retired' AND requires_calibration AND next_calibration_date BETWEEN $1 AND $2 ORDER BY next_calibration_date LIMIT 10`, [today, soon]),
     db.many(`SELECT id, code, name, next_maintenance_date FROM equipment
-             WHERE status <> 'retired' AND next_maintenance_date <= $1 ORDER BY next_maintenance_date LIMIT 10`, [soon]),
+             WHERE status <> 'retired' AND requires_maintenance AND next_maintenance_date <= $1 ORDER BY next_maintenance_date LIMIT 10`, [soon]),
     db.many(`SELECT m.id, m.title, m.kind, m.status, m.reported_date, e.id AS equipment_id, e.code FROM maintenance m
              JOIN equipment e ON e.id = m.equipment_id
              WHERE m.status <> 'done' AND m.kind <> 'preventive' ORDER BY m.reported_date LIMIT 10`),

@@ -16,7 +16,8 @@ const loginLimiter = rateLimit({
 
 router.get('/login', (req, res) => {
   if (req.user) return res.redirect('/');
-  res.render('login', { error: null, username: '' });
+  const info = req.query.restored ? 'Đã khôi phục dữ liệu từ bản sao lưu. Vui lòng đăng nhập lại.' : null;
+  res.render('login', { error: null, username: '', info });
 });
 
 router.post('/login', loginLimiter, async (req, res) => {

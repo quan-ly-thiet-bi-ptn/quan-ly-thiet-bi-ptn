@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= e.code %> · <%= appName %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+</head>
+<body class="public-page">
+<%
+  const due = (d, required) => {
+    if (!required) return { text: 'Không yêu cầu', tone: 'muted' };
+    if (!d) return { text: 'Chưa có lịch', tone: 'muted' };
+    const st = h.dueState(d, today);
+    return { text: `${h.fmtDate(d)} · ${h.dueText(d, today)}`, tone: h.dueTone[st] };
+  };
+  const cal = due(e.next_calibration_date, e.requires_calibration);
+  const mt = due(e.next_maintenance_date, e.requires_maintenance);
+  const ic = due(e.next_intermediate_check_date, e.requires_intermediate_check);
+%>
+<main class="public-wrap">
+  <div class="public-org"><span class="brand-mark"><%- icon('flask', 16) %></span><span><%= orgName || appName %></span></div>
+
+  <header class="public-head">
+    <div class="public-code"><%= e.code %></div>
+    <h1><%= e.name %></h1>
+  </header>
+
+  <% if (reasons.length) { %>
+    <div class="stop-banner" role="alert">
+      <strong>KHÔNG SỬ DỤNG</strong>
+      <ul><% reasons.forEach((r) => { %><li><%= r %></li><% }) %></ul>
+    </div>
+  <% } else { %>
+    <div class="ok-banner" role="status"><%- icon('check') %> Thiết bị được phép sử dụng</div>
+  <% } %>
+
+  <section class="card">
+    <dl class="dl">
+      <% if (show.has('status')) { %><dt>Trạng thái</dt><dd><span class="badge tone-<%= L.statusTone[e.status] %>"><%= L.status[e.status] %></span></dd><% } %>
+      <% if (show.has('model')) { %><dt>Model</dt><dd><%= e.model || '—' %></dd><% } %>
+      <% if (show.has('serial_no')) { %><dt>Số serial</dt><dd class="mono"><%= e.serial_no || '—' %></dd><% } %>
+      <% if (show.has('manufacturer')) { %><dt>Hãng SX / Xuất xứ</dt><dd><%= e.manufacturer || '—' %></dd><% } %>
+      <% if (show.has('location')) { %><dt>Vị trí</dt><dd><%= e.location || '—' %></dd><% } %>
+      <% if (show.has('responsible')) { %><dt>Người phụ trách</dt><dd><%= e.responsible_name || '—' %></dd><% } %>
+      <% if (show.has('measuring')) { %><dt>Phạm vi đo</dt><dd><%= e.measuring_range || '—' %></dd><dt>Độ chính xác</dt><dd><%= e.accuracy || '—' %></dd><% } %>
+      <% if (show.has('calibration')) { %><dt>Hạn hiệu chuẩn</dt><dd><span class="badge no-dot tone-<%= cal.tone %>"><%= cal.text %></span></dd><% } %>
+      <% if (show.has('intermediate')) { %><dt>Hạn kiểm tra giữa kỳ</dt><dd><span class="badge no-dot tone-<%= ic.tone %>"><%= ic.text %></span></dd><% } %>
+      <% if (show.has('maintenance')) { %><dt>Hạn bảo trì</dt><dd><span class="badge no-dot tone-<%= mt.tone %>"><%= mt.text %></span></dd><% } %>
+    </dl>
+  </section>
+
+  <a class="btn btn-primary btn-lg btn-block" href="/q/<%= e.public_token %>/login"><%- icon('login') %> Đăng nhập để ghi nhật ký / báo sự cố</a>
+  <p class="small muted">Thông tin cập nhật lúc <%= h.fmtDateTime(new Date()) %>.</p>
+</main>
+</body>
+</html>

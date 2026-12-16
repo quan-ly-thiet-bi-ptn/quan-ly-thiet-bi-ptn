@@ -16,7 +16,8 @@
   </div>
 </div>
 <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
-<form class="card" method="post" action="<%= isEdit ? '/maintenance/' + m.id : '/maintenance' %>" enctype="multipart/form-data" novalidate>
+<% const eqSel = equipment.find((x) => String(x.id) === String(m.equipment_id)); %>
+<form class="card" method="post" action="<%= isEdit ? '/maintenance/' + m.id : '/maintenance' % data-autodue="performed_date:next_due_date:equipment_id" data-interval="<%= eqSel && eqSel.maintenance_interval_months || '' %>">" enctype="multipart/form-data" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="form-grid">
     <div class="field span-2"><label for="equipment_id">Thiết bị <span class="req">*</span></label>
@@ -26,7 +27,7 @@
       <% } else { %>
         <select id="equipment_id" name="equipment_id" required<%- inv('equipment_id') %>>
           <option value="">— Chọn thiết bị —</option>
-          <% equipment.forEach((x) => { %><option value="<%= x.id %>"<%= String(v('equipment_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %></option><% }) %>
+          <% equipment.forEach((x) => { %><option value="<%= x.id %>" data-interval="<%= x.maintenance_interval_months || '' %>"<%= String(v('equipment_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %></option><% }) %>
         </select><%- err('equipment_id') %>
       <% } %>
     </div>
@@ -43,7 +44,7 @@
       <div class="field"><label for="performed_date">Ngày hoàn thành</label><input id="performed_date" type="date" name="performed_date" value="<%= v('performed_date') %>"<%- inv('performed_date') %>><%- err('performed_date') %></div>
       <div class="field"><label for="performed_by">Người / đơn vị thực hiện</label><input id="performed_by" name="performed_by" value="<%= v('performed_by') %>" maxlength="160"></div>
       <div class="field"><label for="cost">Chi phí (VNĐ)</label><input id="cost" type="number" min="0" step="1000" name="cost" value="<%= v('cost') %>"<%- inv('cost') %>><%- err('cost') %></div>
-      <div class="field" data-show-when="kind:preventive"><label for="next_due_date">Hạn bảo trì kế tiếp</label><input id="next_due_date" type="date" name="next_due_date" value="<%= v('next_due_date') %>" aria-describedby="nd-help"><small class="help" id="nd-help">Để trống để tự tính theo chu kỳ khi hoàn thành.</small></div>
+      <div class="field" data-show-when="kind:preventive"><label for="next_due_date">Hạn bảo trì kế tiếp</label><input id="next_due_date" type="date" name="next_due_date" value="<%= v('next_due_date') %>" aria-describedby="nd-help"><small class="help" id="nd-help">Tự điền = ngày hoàn thành + chu kỳ bảo trì của thiết bị; có thể sửa.</small></div>
       <div class="field"><label for="equipment_status">Cập nhật trạng thái thiết bị</label>
         <select id="equipment_status" name="equipment_status">
           <option value="">— Giữ nguyên<%= eq ? ' (' + L.status[eq.status] + ')' : '' %> —</option>

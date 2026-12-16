@@ -76,6 +76,7 @@ async function main() {
   app.use(mw.locals);
   app.use(mw.csrfGuard);
 
+  app.use(require('./routes/public'));
   app.use(require('./routes/auth'));
   app.use(mw.requireLogin);
   app.use(require('./routes/dashboard'));
@@ -84,6 +85,7 @@ async function main() {
   app.use(require('./routes/maintenance'));
   app.use(require('./routes/usage'));
   app.use(require('./routes/users'));
+  app.use(require('./routes/admin'));
 
   app.use((req, res) => res.status(404).render('error', { title: 'Không tìm thấy', message: 'Trang bạn tìm không tồn tại hoặc đã bị xoá.' }));
   // eslint-disable-next-line no-unused-vars
@@ -92,9 +94,15 @@ async function main() {
     if (!res.locals.icon) return res.status(500).type('text').send('Lỗi máy chủ. Vui lòng thử lại.');
     let message = 'Đã xảy ra lỗi. Vui lòng thử lại.';
     if (err.code === 'LIMIT_FILE_SIZE') message = 'Tệp quá lớn (tối đa 10 MB).';
+    if (err.code === 'LIMIT_FILE_SIZE' && req.path.startsWith('/backups')) message = 'Tệp sao lưu quá lớn.';
     if (err.code === 'BAD_FILE_TYPE') message = err.message;
     res.status(err.status || 500).render('error', { title: 'Lỗi', message });
   });
+
+  // A1: sao lưu tự động (kiểm tra khi khởi động và mỗi 6 giờ; tạo bản mới nếu bản gần nhất đã quá 7 ngày).
+  const { maybeAutoBackup } = require('./backup');
+  setTimeout(maybeAutoBackup, 30 * 1000).unref();
+  setInterval(maybeAutoBackup, 6 * 60 * 60 * 1000).unref();
 
   const port = Number(process.env.PORT || 3000);
   app.listen(port, () => console.log(`[app] Đang chạy tại http://localhost:${port}`));

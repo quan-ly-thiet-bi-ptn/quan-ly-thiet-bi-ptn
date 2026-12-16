@@ -45,6 +45,41 @@
     el.addEventListener('change', function () { el.form && el.form.submit(); });
   });
 
+  // A6: tự điền hạn kế tiếp = ngày thực hiện + chu kỳ (tháng) của thiết bị.
+  // data-autodue="idNgàyThựcHiện:idHạnKếTiếp:idÔChọnThiếtBị", data-interval = chu kỳ khi không có ô chọn.
+  function addMonths(iso, months) {
+    var p = iso.split('-').map(Number);
+    var y = p[0], m = p[1] - 1 + months, d = p[2];
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    var dd = Math.min(d, last);
+    return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+  }
+  document.querySelectorAll('[data-autodue]').forEach(function (form) {
+    var ids = form.getAttribute('data-autodue').split(':');
+    var from = document.getElementById(ids[0]);
+    var to = document.getElementById(ids[1]);
+    var sel = document.getElementById(ids[2]);
+    if (!from || !to) return;
+    var touched = !!to.value; // không ghi đè giá trị đã có sẵn / do người dùng nhập
+    to.addEventListener('input', function () { touched = !!to.value; });
+    function interval() {
+      if (sel && sel.tagName === 'SELECT') {
+        var o = sel.options[sel.selectedIndex];
+        return o ? Number(o.getAttribute('data-interval')) : 0;
+      }
+      return Number(form.getAttribute('data-interval'));
+    }
+    function sync() {
+      if (touched) return;
+      var n = interval();
+      if (from.value && /^\d{4}-\d{2}-\d{2}$/.test(from.value) && n > 0) to.value = addMonths(from.value, n);
+    }
+    from.addEventListener('change', function () { touched = false; sync(); });
+    if (sel) sel.addEventListener('change', function () { if (!to.dataset.manual) { touched = false; sync(); } });
+    sync();
+  });
+
   // Hiện/ẩn trường theo lựa chọn (data-show-when="selectId:value1,value2")
   document.querySelectorAll('[data-show-when]').forEach(function (el) {
     var parts = el.getAttribute('data-show-when').split(':');

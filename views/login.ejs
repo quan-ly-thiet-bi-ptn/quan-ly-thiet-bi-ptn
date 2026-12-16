@@ -17,6 +17,9 @@
       <h1><%= appName %></h1>
       <p class="muted"><%= orgName || 'Quản lý hồ sơ, hiệu chuẩn, bảo trì và nhật ký sử dụng thiết bị' %></p>
     </div>
+    <% if (typeof info !== 'undefined' && info) { %>
+      <div class="alert alert-success" role="status"><%- icon('check') %><span><%= info %></span></div>
+    <% } %>
     <% if (error) { %>
       <div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div>
     <% } %>

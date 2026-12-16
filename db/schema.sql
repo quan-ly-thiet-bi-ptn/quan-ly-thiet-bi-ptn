@@ -137,3 +137,70 @@ BEGIN
     ALTER TABLE equipment ALTER COLUMN in_service_date TYPE VARCHAR(10) USING to_char(in_service_date, 'YYYY-MM-DD');
   END IF;
 END $$;
+
+-- ===== Đợt 1 (16/12/2026) =====
+-- A4: mã định danh cố định cho tem QR.
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS public_token VARCHAR(32);
+UPDATE equipment SET public_token = substr(md5(random()::text || id::text || clock_timestamp()::text), 1, 16) WHERE public_token IS NULL;
+ALTER TABLE equipment ALTER COLUMN public_token SET DEFAULT substr(md5(random()::text || clock_timestamp()::text), 1, 16);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_equipment_public_token ON equipment (public_token);
+
+-- A5: yêu cầu hiệu chuẩn / bảo trì / kiểm tra giữa kỳ (mặc định theo việc đã nhập chu kỳ hay chưa).
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS requires_calibration BOOLEAN;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS requires_maintenance BOOLEAN;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS requires_intermediate_check BOOLEAN;
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS next_intermediate_check_date DATE;
+UPDATE equipment SET requires_calibration = (calibration_interval_months IS NOT NULL) WHERE requires_calibration IS NULL;
+UPDATE equipment SET requires_maintenance = (maintenance_interval_months IS NOT NULL) WHERE requires_maintenance IS NULL;
+UPDATE equipment SET requires_intermediate_check = FALSE WHERE requires_intermediate_check IS NULL;
+ALTER TABLE equipment ALTER COLUMN requires_calibration SET DEFAULT FALSE;
+ALTER TABLE equipment ALTER COLUMN requires_maintenance SET DEFAULT FALSE;
+ALTER TABLE equipment ALTER COLUMN requires_intermediate_check SET DEFAULT FALSE;
+ALTER TABLE equipment ALTER COLUMN requires_calibration SET NOT NULL;
+ALTER TABLE equipment ALTER COLUMN requires_maintenance SET NOT NULL;
+ALTER TABLE equipment ALTER COLUMN requires_intermediate_check SET NOT NULL;
+
+-- A3: mã thiết bị duy nhất không phân biệt hoa thường (bỏ qua nếu dữ liệu cũ đang trùng).
+DO $$
+BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_equipment_code_ci ON equipment (lower(code));
+EXCEPTION WHEN unique_violation THEN
+  RAISE NOTICE 'Có mã thiết bị trùng nhau khi không phân biệt hoa thường – chưa tạo chỉ mục.';
+END $$;
+
+-- Cấu hình chung (bật/tắt trang tra cứu QR…).
+CREATE TABLE IF NOT EXISTS settings (
+  key        VARCHAR(60) PRIMARY KEY,
+  value      JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- A1: bản sao lưu tự động / trước khi khôi phục.
+CREATE TABLE IF NOT EXISTS backups (
+  id         SERIAL PRIMARY KEY,
+  kind       VARCHAR(20) NOT NULL DEFAULT 'auto' CHECK (kind IN ('auto', 'manual', 'pre_restore')),
+  filename   VARCHAR(160) NOT NULL,
+  size       INTEGER NOT NULL,
+  data       BYTEA NOT NULL,
+  note       VARCHAR(300),
+  created_by INTEGER, -- không đặt khoá ngoại: bản sao lưu phải còn nguyên khi khôi phục (TRUNCATE users)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE backups DROP CONSTRAINT IF EXISTS backups_created_by_fkey;
+
+-- A8: nhật ký hệ thống chỉ được thêm, không sửa/xoá.
+CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_log (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log (entity, entity_id);
+CREATE OR REPLACE FUNCTION audit_log_readonly() RETURNS trigger AS $$
+BEGIN
+  -- Cho phép duy nhất việc gỡ liên kết người dùng (ON DELETE SET NULL), mọi sửa đổi khác bị chặn.
+  IF TG_OP = 'UPDATE' AND NEW.user_id IS NULL AND OLD.user_id IS NOT NULL
+     AND NEW.action = OLD.action AND NEW.entity = OLD.entity AND NEW.entity_id IS NOT DISTINCT FROM OLD.entity_id
+     AND NEW.details IS NOT DISTINCT FROM OLD.details AND NEW.created_at = OLD.created_at THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Nhật ký hệ thống không được sửa hoặc xoá';
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_audit_log_readonly ON audit_log;
+CREATE TRIGGER trg_audit_log_readonly BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_readonly();

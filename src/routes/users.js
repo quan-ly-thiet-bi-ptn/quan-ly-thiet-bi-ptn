@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, flash, audit } = require('../middleware');
+const { sendCsv, sendXlsx } = require('../xlsx');
 
 const router = express.Router();
 const ROLES = Object.keys(h.labels.role);
@@ -97,14 +98,78 @@ router.post('/users/:id', requirePerm('users.manage'), async (req, res, next) =>
   res.status(400).render('users/form', { title: `Sửa ${current.username}`, u, errors });
 });
 
-router.get('/audit', requirePerm('audit.view'), async (req, res) => {
-  const entity = h.oneOf(req.query.entity, Object.keys(h.labels.entity), '');
+// A8: nhật ký hệ thống – phân trang toàn bộ, lọc, xuất CSV/Excel. Không có chức năng sửa/xoá.
+function readAuditQuery(query) {
+  return {
+    from: h.dateOrNull(query.from) || '',
+    to: h.dateOrNull(query.to) || '',
+    user_id: h.intOrNull(query.user_id) || '',
+    entity: h.oneOf(query.entity, Object.keys(h.labels.entity), ''),
+    action: h.oneOf(query.action, Object.keys(h.labels.action), ''),
+    equipment_id: h.intOrNull(query.equipment_id) || '',
+    q: h.str(query.q, 100) || '',
+  };
+}
+
+async function auditFilter(q) {
+  const where = [];
   const params = [];
-  let where = '';
-  if (entity) { params.push(entity); where = 'WHERE a.entity = $1'; }
-  const rows = await db.many(
-    `SELECT a.*, u.full_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ${where} ORDER BY a.created_at DESC LIMIT 500`, params);
-  res.render('audit', { title: 'Nhật ký hệ thống', rows, entity });
+  if (q.from) { params.push(`${q.from}T00:00:00+07:00`); where.push(`a.created_at >= $${params.length}`); }
+  if (q.to) { params.push(`${h.addDays(q.to, 1)}T00:00:00+07:00`); where.push(`a.created_at < $${params.length}`); }
+  if (q.user_id) { params.push(q.user_id); where.push(`a.user_id = $${params.length}`); }
+  if (q.entity) { params.push(q.entity); where.push(`a.entity = $${params.length}`); }
+  if (q.action) { params.push(q.action); where.push(`a.action = $${params.length}`); }
+  if (q.equipment_id) {
+    const e = await db.one('SELECT id, code FROM equipment WHERE id = $1', [q.equipment_id]);
+    if (e) {
+      // Bản ghi của chính thiết bị, hoặc bản ghi liên quan có nhắc tới mã thiết bị ở phần chi tiết.
+      params.push(e.id, `${e.code}:%`, `${e.code} –%`, `${e.code}`);
+      const n = params.length;
+      where.push(`((a.entity IN ('equipment', 'attachment') AND a.entity_id = $${n - 3}) OR a.details ILIKE $${n - 2} OR a.details ILIKE $${n - 1} OR a.details = $${n})`);
+    }
+  }
+  if (q.q) { params.push(`%${q.q}%`); where.push(`a.details ILIKE $${params.length}`); }
+  return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
+}
+
+const AUDIT_PAGE = 50;
+
+router.get('/audit', requirePerm('audit.view'), async (req, res) => {
+  const q = readAuditQuery(req.query);
+  const f = await auditFilter(q);
+  const page = Math.max(1, h.intOrNull(req.query.page) || 1);
+  const [total, rows, users, equipment] = await Promise.all([
+    db.one(`SELECT COUNT(*)::int AS n FROM audit_log a ${f.sql}`, f.params),
+    db.many(`SELECT a.*, u.full_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ${f.sql}
+             ORDER BY a.created_at DESC, a.id DESC LIMIT ${AUDIT_PAGE} OFFSET ${(page - 1) * AUDIT_PAGE}`, f.params),
+    db.many('SELECT id, full_name, active FROM users ORDER BY active DESC, full_name'),
+    db.many(`SELECT id, code, name FROM equipment ORDER BY ${h.eqOrder('')}`),
+  ]);
+  const pages = Math.max(1, Math.ceil(total.n / AUDIT_PAGE));
+  res.render('audit', { title: 'Nhật ký hệ thống', rows, q, page, pages, total: total.n, users, equipment, pageSize: AUDIT_PAGE });
+});
+
+async function auditExport(req) {
+  const q = readAuditQuery(req.query);
+  const f = await auditFilter(q);
+  const rows = await db.many(`SELECT a.*, u.full_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ${f.sql}
+                              ORDER BY a.created_at DESC, a.id DESC LIMIT 100000`, f.params);
+  const columns = [{ header: 'Thời gian', width: 18 }, { header: 'Người thực hiện', width: 22 }, { header: 'Thao tác', width: 16 },
+    { header: 'Đối tượng', width: 16 }, { header: 'Mã đối tượng', width: 10 }, { header: 'Chi tiết', width: 80 }];
+  const cells = rows.map((r) => [h.fmtDateTime(r.created_at), r.full_name || '', h.labels.action[r.action] || r.action,
+    h.labels.entity[r.entity] || r.entity, r.entity_id, r.details || '']);
+  await audit(req, 'export', 'audit', null, `Xuất ${rows.length} dòng nhật ký`);
+  return { columns, cells };
+}
+
+router.get('/audit/export.csv', requirePerm('audit.view'), async (req, res) => {
+  const { columns, cells } = await auditExport(req);
+  sendCsv(res, `nhat-ky-he-thong-${h.todayVN()}.csv`, columns, cells);
+});
+
+router.get('/audit/export.xlsx', requirePerm('audit.view'), async (req, res) => {
+  const { columns, cells } = await auditExport(req);
+  sendXlsx(res, `nhat-ky-he-thong-${h.todayVN()}.xlsx`, [{ name: 'Nhật ký', columns, rows: cells }]);
 });
 
 module.exports = router;

@@ -8,7 +8,7 @@ const router = express.Router();
 const TYPES = Object.keys(h.labels.calType);
 const RESULTS = Object.keys(h.labels.calResult);
 
-const equipmentOptions = () => db.many("SELECT id, code, name, calibration_interval_months FROM equipment WHERE status <> 'retired' ORDER BY code");
+const equipmentOptions = () => db.many(`SELECT id, code, name, calibration_interval_months FROM equipment WHERE status <> 'retired' ORDER BY ${h.eqOrder('')}`);
 
 router.get('/calibrations', async (req, res) => {
   const today = h.todayVN();
@@ -18,15 +18,15 @@ router.get('/calibrations', async (req, res) => {
   const schedule = view === 'schedule'
     ? await db.many(
       `SELECT id, code, name, location, status, next_calibration_date, calibration_interval_months
-       FROM equipment WHERE status <> 'retired' AND ($1 = '' OR code ILIKE $2 OR name ILIKE $2)
-       ORDER BY next_calibration_date ASC NULLS LAST, code`, [q, like])
+       FROM equipment WHERE status <> 'retired' AND requires_calibration AND ($1 = '' OR code ILIKE $2 OR name ILIKE $2)
+       ORDER BY next_calibration_date ASC NULLS LAST, ${h.eqOrder('')}`, [q, like])
     : [];
   const history = view === 'history'
     ? await db.many(
       `SELECT c.*, e.code, e.name, (SELECT COUNT(*) FROM attachments a WHERE a.calibration_id = c.id) AS file_count
        FROM calibrations c JOIN equipment e ON e.id = c.equipment_id
        WHERE ($1 = '' OR e.code ILIKE $2 OR e.name ILIKE $2 OR c.certificate_no ILIKE $2 OR c.provider ILIKE $2)
-       ORDER BY c.performed_date DESC, c.id DESC LIMIT 500`, [q, like])
+       ORDER BY c.performed_date DESC, ${h.eqOrder('e')}, c.id DESC LIMIT 1000`, [q, like])
     : [];
   res.render('calibrations/list', { title: 'Hiệu chuẩn / kiểm định', view, q, schedule, history, today });
 });
@@ -110,6 +110,9 @@ router.post('/calibrations/:id', requirePerm('calibration.write'), upload.array(
     c.id = current.id;
     const files = await db.many('SELECT id, filename, size FROM attachments WHERE calibration_id = $1 ORDER BY id', [current.id]);
     return res.status(400).render('calibrations/form', { title: 'Sửa bản ghi hiệu chuẩn', c, files, errors, equipment: await equipmentOptions() });
+  }
+  if (!c.due_date && c.type !== 'intermediate_check' && eq.calibration_interval_months) {
+    c.due_date = h.addMonths(c.performed_date, eq.calibration_interval_months);
   }
   await db.query(
     `UPDATE calibrations SET type = $2, performed_date = $3, due_date = $4, provider = $5, certificate_no = $6, result = $7, notes = $8 WHERE id = $1`,

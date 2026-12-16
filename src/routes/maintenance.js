@@ -9,7 +9,7 @@ const KINDS = Object.keys(h.labels.maintKind);
 const STATUSES = Object.keys(h.labels.maintStatus);
 const EQ_STATUSES = Object.keys(h.labels.status);
 
-const equipmentOptions = () => db.many("SELECT id, code, name, status, maintenance_interval_months FROM equipment WHERE status <> 'retired' ORDER BY code");
+const equipmentOptions = () => db.many(`SELECT id, code, name, status, maintenance_interval_months FROM equipment WHERE status <> 'retired' ORDER BY ${h.eqOrder('')}`);
 
 router.get('/maintenance', async (req, res) => {
   const today = h.todayVN();
@@ -20,8 +20,8 @@ router.get('/maintenance', async (req, res) => {
   if (view === 'schedule') {
     rows = await db.many(
       `SELECT id, code, name, location, status, next_maintenance_date, maintenance_interval_months FROM equipment
-       WHERE status <> 'retired' AND ($1 = '' OR code ILIKE $2 OR name ILIKE $2)
-       ORDER BY next_maintenance_date ASC NULLS LAST, code`, [q, like]);
+       WHERE status <> 'retired' AND requires_maintenance AND ($1 = '' OR code ILIKE $2 OR name ILIKE $2)
+       ORDER BY next_maintenance_date ASC NULLS LAST, ${h.eqOrder('')}`, [q, like]);
   } else {
     rows = await db.many(
       `SELECT m.*, e.code, e.name, u.full_name AS created_by_name FROM maintenance m

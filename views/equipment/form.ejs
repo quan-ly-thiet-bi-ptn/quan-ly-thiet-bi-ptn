@@ -20,7 +20,7 @@
   <fieldset class="form-section">
     <legend>Thông tin chung</legend>
     <div class="form-grid">
-      <div class="field"><label for="code">Mã thiết bị <span class="req">*</span></label><input id="code" name="code" class="mono" value="<%= v('code') %>" required maxlength="40"<%- inv('code') %> placeholder="VD: TB-HPLC-01"><%- err('code') %></div>
+      <div class="field"><label for="code">Mã thiết bị <span class="req">*</span></label><input id="code" name="code" class="mono" value="<%= v('code') %>" required maxlength="40" placeholder="VD: 127/TB-D (1,2,3,4)"<%- errors.code ? inv('code') : ' aria-describedby="code-help"' %>><small class="help" id="code-help">Cho phép chữ, số, khoảng trắng và . _ - / , ( ). Không phân biệt hoa thường khi kiểm tra trùng.</small><%- err('code') %></div>
       <div class="field"><label for="name">Tên thiết bị <span class="req">*</span></label><input id="name" name="name" value="<%= v('name') %>" required maxlength="200"<%- inv('name') %> placeholder="VD: Máy sắc ký lỏng hiệu năng cao"><%- err('name') %></div>
       <div class="field"><label for="category">Nhóm thiết bị</label><input id="category" name="category" value="<%= v('category') %>" list="cat-list" maxlength="100" placeholder="VD: Cân, Tủ sấy, Máy đo pH">
         <datalist id="cat-list"><% categories.forEach((c) => { %><option value="<%= c %>"><% }) %></datalist></div>
@@ -54,12 +54,19 @@
     </div>
   </fieldset>
   <fieldset class="form-section">
-    <legend>Hiệu chuẩn & bảo trì</legend>
+    <legend>Hiệu chuẩn, kiểm tra & bảo trì</legend>
     <div class="form-grid">
+      <div class="req-flags">
+        <label class="check"><input type="checkbox" name="requires_calibration" value="1"<%= e.requires_calibration ? ' checked' : '' %>> <span>Yêu cầu hiệu chuẩn / kiểm định</span></label>
+        <label class="check"><input type="checkbox" name="requires_intermediate_check" value="1"<%= e.requires_intermediate_check ? ' checked' : '' %>> <span>Yêu cầu kiểm tra giữa kỳ</span></label>
+        <label class="check"><input type="checkbox" name="requires_maintenance" value="1"<%= e.requires_maintenance ? ' checked' : '' %>> <span>Yêu cầu bảo trì</span></label>
+      </div>
+      <p class="help span-2">Lịch hiệu chuẩn / kiểm tra / bảo trì chỉ hiện các thiết bị được đánh dấu “Yêu cầu”.</p>
       <div class="field"><label for="calibration_interval_months">Chu kỳ hiệu chuẩn (tháng)</label><input id="calibration_interval_months" type="number" min="1" max="120" name="calibration_interval_months" value="<%= v('calibration_interval_months') %>"<%- inv('calibration_interval_months') %> aria-describedby="cal-help"><small class="help" id="cal-help">Dùng để tự tính hạn khi ghi nhận kết quả hiệu chuẩn.</small><%- err('calibration_interval_months') %></div>
       <div class="field"><label for="next_calibration_date">Hạn hiệu chuẩn kế tiếp</label><input id="next_calibration_date" type="date" name="next_calibration_date" value="<%= v('next_calibration_date') %>" aria-describedby="ncal-help"><small class="help" id="ncal-help">Tự cập nhật theo lần hiệu chuẩn mới nhất.</small></div>
       <div class="field"><label for="maintenance_interval_months">Chu kỳ bảo trì (tháng)</label><input id="maintenance_interval_months" type="number" min="1" max="120" name="maintenance_interval_months" value="<%= v('maintenance_interval_months') %>"<%- inv('maintenance_interval_months') %>><%- err('maintenance_interval_months') %></div>
       <div class="field"><label for="next_maintenance_date">Hạn bảo trì kế tiếp</label><input id="next_maintenance_date" type="date" name="next_maintenance_date" value="<%= v('next_maintenance_date') %>"></div>
+      <div class="field"><label for="next_intermediate_check_date">Hạn kiểm tra giữa kỳ kế tiếp</label><input id="next_intermediate_check_date" type="date" name="next_intermediate_check_date" value="<%= v('next_intermediate_check_date') %>"></div>
       <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="3"><%= v('notes') %></textarea></div>
     </div>
   </fieldset>

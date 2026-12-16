@@ -1,0 +1,81 @@
+<%- include('../partials/top') %>
+<% const kindLabel = { auto: 'Tự động', manual: 'Thủ công', pre_restore: 'Trước khi khôi phục' }; %>
+<div class="page-head">
+  <div>
+    <h1>Sao lưu dữ liệu</h1>
+    <p class="muted">Dữ liệu và tệp đính kèm được lưu trong CSDL PostgreSQL (Neon) – không mất khi deploy lại hay khởi động lại ứng dụng.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title"><%- icon('download') %> Tải bản sao lưu về máy</h2>
+    <p class="small muted">Hiện có <strong><%= stats.equipment %></strong> thiết bị, <%= stats.calibrations %> bản ghi hiệu chuẩn, <%= stats.maintenance %> bảo trì/sự cố, <%= stats.usage %> nhật ký sử dụng, <%= stats.files %> tệp đính kèm (<%= h.fmtSize(stats.file_bytes) %>).</p>
+    <p class="small muted">Tệp .zip gồm toàn bộ bảng dữ liệu (JSON) và tệp đính kèm. Nên tải về và cất giữ ngoài máy chủ ít nhất mỗi tháng.</p>
+    <div class="actions mt-3">
+      <form method="post" action="/backups/download" data-no-busy>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-primary" type="submit"><%- icon('download') %> Tải bản sao lưu đầy đủ</button>
+      </form>
+      <form method="post" action="/backups/download" data-no-busy>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="with_files" value="0">
+        <button class="btn" type="submit">Chỉ dữ liệu (không kèm tệp)</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title"><%- icon('upload') %> Khôi phục từ bản sao lưu</h2>
+    <div class="alert alert-warning" role="note"><%- icon('alert') %><span><strong>Toàn bộ dữ liệu hiện tại sẽ được thay thế</strong> bằng dữ liệu trong tệp. Hệ thống tự lưu một bản “Trước khi khôi phục” để có thể quay lại. Mọi người dùng sẽ phải đăng nhập lại.</span></div>
+    <form class="stack mt-3" method="post" action="/backups/restore" enctype="multipart/form-data" data-confirm="Thay thế toàn bộ dữ liệu hiện tại bằng dữ liệu trong tệp sao lưu?">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="file">Tệp sao lưu (.zip)</label><input id="file" type="file" name="file" accept=".zip" required></div>
+      <div class="field"><label for="confirm">Gõ <strong class="mono">KHOI PHUC</strong> để xác nhận</label><input id="confirm" name="confirm" autocomplete="off" required></div>
+      <div><button class="btn btn-danger" type="submit"><%- icon('history') %> Khôi phục</button></div>
+    </form>
+  </section>
+</div>
+
+<section class="card card-flush">
+  <div class="card-head">
+    <div>
+      <h2 class="card-title">Bản sao lưu trên máy chủ</h2>
+      <p class="small muted">Tự động tạo mỗi tuần (giữ 4 bản gần nhất). Bản tự động kèm tệp đính kèm khi tổng dung lượng tệp ≤ 25 MB, nếu lớn hơn thì chỉ gồm dữ liệu.</p>
+    </div>
+    <form method="post" action="/backups/now">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn" type="submit"><%- icon('database') %> Tạo bản sao lưu ngay</button>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Thời gian</th><th>Loại</th><th>Tệp</th><th>Dung lượng</th><th>Ghi chú</th><th></th></tr></thead>
+      <tbody>
+        <% if (!list.length) { %><tr class="empty-row"><td colspan="6">Chưa có bản sao lưu nào trên máy chủ. Bản tự động đầu tiên sẽ được tạo sau khi ứng dụng khởi động.</td></tr><% } %>
+        <% list.forEach((b) => { %>
+          <tr>
+            <td class="nowrap"><%= h.fmtDateTime(b.created_at) %></td>
+            <td><span class="badge tone-<%= { auto: 'info', manual: 'success', pre_restore: 'warning' }[b.kind] %>"><%= kindLabel[b.kind] %></span></td>
+            <td class="mono small"><%= b.filename %></td>
+            <td class="nowrap"><%= h.fmtSize(b.size) %></td>
+            <td class="small"><%= b.note || '' %><%= b.created_by_name ? ' · ' + b.created_by_name : '' %></td>
+            <td><div class="row-actions">
+              <a class="btn btn-sm btn-ghost" href="/backups/<%= b.id %>/download" aria-label="Tải <%= b.filename %>"><%- icon('download', 16) %></a>
+              <form method="post" action="/backups/<%= b.id %>/delete" data-confirm="Xoá bản sao lưu <%= b.filename %>?">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= b.filename %>"><%- icon('trash', 16) %></button>
+              </form>
+            </div></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="card-title"><%- icon('clock') %> Lưu ý về gói miễn phí của Render</h2>
+  <p class="small">Ứng dụng tự “ngủ” sau 15 phút không có truy cập; lần quét QR đầu tiên sau đó phải chờ khoảng 50 giây. Để giữ ứng dụng luôn thức, tạo một giám sát miễn phí (ví dụ UptimeRobot) gọi địa chỉ <span class="mono"><%= baseUrl %>/healthz</span> mỗi 5 phút, hoặc nâng cấp gói Render “Starter”.</p>
+</section>
+<%- include('../partials/bottom') %>

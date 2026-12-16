@@ -1,7 +1,16 @@
 <%- include('../partials/top') %>
 <%
   const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString();
-  const dueLabels = { cal_overdue: 'Quá hạn hiệu chuẩn', cal_soon: 'Sắp đến hạn hiệu chuẩn', maint_due: 'Đến hạn bảo trì' };
+  const dueLabels = { cal_overdue: 'Quá hạn hiệu chuẩn', cal_soon: 'Sắp đến hạn hiệu chuẩn', maint_due: 'Đến hạn bảo trì', ic_due: 'Đến hạn kiểm tra giữa kỳ' };
+  // Tiêu đề cột bấm được để đổi kiểu sắp xếp.
+  const sortLink = (key, label) => {
+    const active = (q.sort || 'code') === key;
+    const dir = active && q.dir !== 'desc' ? 'desc' : '';
+    const p = new URLSearchParams(Object.entries({ ...q, sort: key === 'code' && !dir ? '' : key, dir }).filter(([, v]) => v)).toString();
+    const ic = active ? (q.dir === 'desc' ? 'sortDesc' : 'sortAsc') : 'sortAsc';
+    return `<a class="th-sort${active ? ' is-active' : ''}" href="/equipment${p ? '?' + p : ''}">${label}${icon(ic, 14)}</a>`;
+  };
+  const ariaSort = (key) => ((q.sort || 'code') === key ? (q.dir === 'desc' ? 'descending' : 'ascending') : 'none');
 %>
 <div class="page-head">
   <div>
@@ -9,7 +18,8 @@
     <p class="muted"><%= items.length %> thiết bị<%= q.due ? ' · ' + (dueLabels[q.due] || '') : '' %></p>
   </div>
   <div class="actions">
-    <a class="btn" href="/equipment/export.csv<%= qs ? '?' + qs : '' %>"><%- icon('download') %> Xuất Excel (CSV)</a>
+    <a class="btn" href="/equipment/export.xlsx<%= qs ? '?' + qs : '' %>"><%- icon('download') %> Xuất Excel</a>
+    <a class="btn btn-ghost" href="/equipment/export.csv<%= qs ? '?' + qs : '' %>">CSV</a>
     <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/new"><%- icon('plus') %> Thêm thiết bị</a><% } %>
   </div>
 </div>
@@ -49,6 +59,8 @@
         <% Object.entries(dueLabels).forEach(([k, v]) => { %><option value="<%= k %>"<%= q.due === k ? ' selected' : '' %>><%= v %></option><% }) %>
       </select>
     </div>
+    <% if (q.sort) { %><input type="hidden" name="sort" value="<%= q.sort %>"><% } %>
+    <% if (q.dir) { %><input type="hidden" name="dir" value="<%= q.dir %>"><% } %>
     <div class="actions">
       <button class="btn" type="submit"><%- icon('search') %> Lọc</button>
       <% if (qs) { %><a class="btn btn-ghost" href="/equipment">Xoá lọc</a><% } %>
@@ -58,12 +70,12 @@
     <table class="table">
       <thead>
         <tr>
-          <th scope="col">Mã / Tên thiết bị</th>
+          <th scope="col" aria-sort="<%= ariaSort('code') %>"><%- sortLink('code', 'Mã') %> / <%- sortLink('name', 'Tên thiết bị') %></th>
           <th scope="col">Model · Serial</th>
-          <th scope="col">Vị trí</th>
-          <th scope="col">Trạng thái</th>
-          <th scope="col">Hạn hiệu chuẩn</th>
-          <th scope="col">Hạn bảo trì</th>
+          <th scope="col" aria-sort="<%= ariaSort('location') %>"><%- sortLink('location', 'Vị trí') %></th>
+          <th scope="col" aria-sort="<%= ariaSort('status') %>"><%- sortLink('status', 'Trạng thái') %></th>
+          <th scope="col" aria-sort="<%= ariaSort('cal') %>"><%- sortLink('cal', 'Hạn hiệu chuẩn') %></th>
+          <th scope="col" aria-sort="<%= ariaSort('maint') %>"><%- sortLink('maint', 'Hạn bảo trì') %></th>
         </tr>
       </thead>
       <tbody>
@@ -84,12 +96,16 @@
               <% if (e.in_use_now > 0) { %><div class="cell-sub mt-1">Đang có người dùng</div><% } %>
             </td>
             <td class="nowrap">
+              <% if (!e.requires_calibration) { %><span class="muted small">Không yêu cầu</span><% } else { %>
               <div><%= h.fmtDate(e.next_calibration_date) || '—' %></div>
-              <% if (e.next_calibration_date) { %><span class="badge no-dot tone-<%= h.dueTone[cs] %>"><%= h.dueText(e.next_calibration_date, today) %></span><% } %>
+              <span class="badge no-dot tone-<%= h.dueTone[cs] %>"><%= h.dueText(e.next_calibration_date, today) %></span>
+              <% } %>
             </td>
             <td class="nowrap">
+              <% if (!e.requires_maintenance) { %><span class="muted small">Không yêu cầu</span><% } else { %>
               <div><%= h.fmtDate(e.next_maintenance_date) || '—' %></div>
-              <% if (e.next_maintenance_date) { %><span class="badge no-dot tone-<%= h.dueTone[ms] %>"><%= h.dueText(e.next_maintenance_date, today) %></span><% } %>
+              <span class="badge no-dot tone-<%= h.dueTone[ms] %>"><%= h.dueText(e.next_maintenance_date, today) %></span>
+              <% } %>
             </td>
           </tr>
         <% }) %>

@@ -1,0 +1,127 @@
+// Quản trị: sao lưu / khôi phục dữ liệu, cấu hình trang tra cứu QR.
+const express = require('express');
+const multer = require('multer');
+const db = require('../db');
+const h = require('../helpers');
+const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
+const backup = require('../backup');
+const { getSetting, setSetting, PUBLIC_FIELDS } = require('../settings');
+
+const router = express.Router();
+const admin = requirePerm('users.manage');
+
+const zipUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: Number(process.env.RESTORE_MAX_MB || 150) * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (/\.zip$/i.test(file.originalname)) return cb(null, true);
+    cb(Object.assign(new Error('Chỉ chấp nhận tệp sao lưu .zip.'), { code: 'BAD_FILE_TYPE', status: 400 }));
+  },
+});
+
+const sendZip = (res, filename, buf) => {
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(buf);
+};
+
+// ---------- Sao lưu ----------
+router.get('/backups', admin, async (req, res) => {
+  const [list, stats] = await Promise.all([
+    db.many(`SELECT b.id, b.kind, b.filename, b.size, b.note, b.created_at, u.full_name AS created_by_name
+             FROM backups b LEFT JOIN users u ON u.id = b.created_by ORDER BY b.created_at DESC`),
+    db.one(`SELECT (SELECT COUNT(*) FROM equipment) AS equipment, (SELECT COUNT(*) FROM calibrations) AS calibrations,
+              (SELECT COUNT(*) FROM maintenance) AS maintenance, (SELECT COUNT(*) FROM usage_logs) AS usage,
+              (SELECT COUNT(*) FROM attachments) AS files, (SELECT COALESCE(SUM(size), 0) FROM attachments) AS file_bytes`),
+  ]);
+  res.render('admin/backups', { title: 'Sao lưu dữ liệu', list, stats, baseUrl: (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '') });
+});
+
+router.post('/backups/download', admin, async (req, res) => {
+  const withFiles = req.body.with_files !== '0';
+  const b = await backup.createBackup({ withFiles });
+  await audit(req, 'download', 'backup', null, `${b.filename} – ${b.manifest.counts.equipment || 0} thiết bị, ${b.manifest.attachment_files} tệp`);
+  sendZip(res, b.filename, b.buf);
+});
+
+router.post('/backups/now', admin, async (req, res) => {
+  const b = await backup.createBackup({ withFiles: true });
+  await backup.storeBackup({ ...b, kind: 'manual', note: 'Tạo thủ công', userId: req.user.id });
+  await audit(req, 'backup', 'backup', null, b.filename);
+  flash(req, 'success', `Đã tạo bản sao lưu ${b.filename} trên máy chủ.`);
+  res.redirect('/backups');
+});
+
+router.get('/backups/:id/download', admin, async (req, res, next) => {
+  if (!/^\d+$/.test(req.params.id)) return next();
+  const b = await db.one('SELECT filename, data FROM backups WHERE id = $1', [req.params.id]);
+  if (!b) return next();
+  await audit(req, 'download', 'backup', Number(req.params.id), b.filename);
+  sendZip(res, b.filename, Buffer.from(b.data));
+});
+
+router.post('/backups/:id/delete', admin, async (req, res, next) => {
+  if (!/^\d+$/.test(req.params.id)) return next();
+  const b = await db.one('SELECT id, filename FROM backups WHERE id = $1', [req.params.id]);
+  if (!b) return next();
+  await db.query('DELETE FROM backups WHERE id = $1', [b.id]);
+  await audit(req, 'delete', 'backup', b.id, b.filename);
+  flash(req, 'success', `Đã xoá bản sao lưu ${b.filename}.`);
+  res.redirect('/backups');
+});
+
+router.post('/backups/restore', admin, zipUpload.single('file'), csrfAfterUpload, async (req, res) => {
+  if (!req.file) {
+    flash(req, 'error', 'Chưa chọn tệp sao lưu.');
+    return res.redirect('/backups');
+  }
+  if (String(req.body.confirm || '').trim().toUpperCase() !== 'KHOI PHUC') {
+    flash(req, 'error', 'Vui lòng gõ đúng KHOI PHUC để xác nhận.');
+    return res.redirect('/backups');
+  }
+  let info;
+  try {
+    info = backup.readBackup(req.file.buffer).manifest;
+  } catch (e) {
+    flash(req, 'error', e.message);
+    return res.redirect('/backups');
+  }
+  // Lưu bản hiện tại trước khi ghi đè để có thể quay lại.
+  const pre = await backup.createBackup({ withFiles: true });
+  await backup.storeBackup({ ...pre, kind: 'pre_restore', note: `Trước khi khôi phục từ ${req.file.originalname}`, userId: req.user.id });
+  const who = req.user.full_name;
+  let result;
+  try {
+    result = await backup.restoreBackup(req.file.buffer);
+  } catch (e) {
+    console.error('[restore]', e);
+    flash(req, 'error', `Khôi phục thất bại, dữ liệu hiện tại giữ nguyên. Chi tiết: ${e.message}`);
+    return res.redirect('/backups');
+  }
+  // Phiên đăng nhập đã bị xoá khi khôi phục → ghi nhật ký không gắn người dùng.
+  await db.query('INSERT INTO audit_log (user_id, action, entity, details) VALUES (NULL, $1, $2, $3)', [
+    'restore', 'backup',
+    `${who} khôi phục từ ${req.file.originalname} (tạo lúc ${h.fmtDateTime(info.created_at)}): ${result.restored.equipment} thiết bị, ${result.restored.attachments} tệp. Bản trước khi khôi phục: ${pre.filename}`,
+  ]).catch((e) => console.error('[audit]', e.message));
+  req.session.destroy(() => {
+    res.clearCookie('ptn.sid');
+    res.redirect('/login?restored=1');
+  });
+});
+
+// ---------- Cấu hình trang tra cứu QR ----------
+router.get('/settings', admin, async (req, res) => {
+  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), PUBLIC_FIELDS });
+});
+
+router.post('/settings', admin, async (req, res) => {
+  const raw = req.body.fields;
+  const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter((f) => f in PUBLIC_FIELDS);
+  const value = { enabled: req.body.enabled === '1', fields: list };
+  await setSetting('public_page', value);
+  await audit(req, 'update', 'settings', null, `Trang tra cứu QR: ${value.enabled ? 'bật' : 'tắt'}; hiển thị: ${list.map((f) => PUBLIC_FIELDS[f]).join(', ') || '(không)'}`);
+  flash(req, 'success', 'Đã lưu cấu hình.');
+  res.redirect('/settings');
+});
+
+module.exports = router;

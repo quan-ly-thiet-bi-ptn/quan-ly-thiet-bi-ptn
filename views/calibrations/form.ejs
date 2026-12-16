@@ -14,7 +14,7 @@
   </div>
 </div>
 <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
-<form class="card" method="post" action="<%= isEdit ? '/calibrations/' + c.id : '/calibrations' %>" enctype="multipart/form-data" novalidate>
+<form class="card" method="post" action="<%= isEdit ? '/calibrations/' + c.id : '/calibrations' %>" enctype="multipart/form-data" novalidate data-autodue="performed_date:due_date:equipment_id" data-interval="<%= eq && eq.calibration_interval_months || '' %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="form-grid">
     <div class="field span-2"><label for="equipment_id">Thiết bị <span class="req">*</span></label>
@@ -24,7 +24,7 @@
       <% } else { %>
         <select id="equipment_id" name="equipment_id" required<%- inv('equipment_id') %>>
           <option value="">— Chọn thiết bị —</option>
-          <% equipment.forEach((x) => { %><option value="<%= x.id %>"<%= String(v('equipment_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %><%= x.calibration_interval_months ? ' (chu kỳ ' + x.calibration_interval_months + ' th)' : '' %></option><% }) %>
+          <% equipment.forEach((x) => { %><option value="<%= x.id %>" data-interval="<%= x.calibration_interval_months || '' %>"<%= String(v('equipment_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %><%= x.calibration_interval_months ? ' (chu kỳ ' + x.calibration_interval_months + ' th)' : '' %></option><% }) %>
         </select><%- err('equipment_id') %>
       <% } %>
     </div>
@@ -33,7 +33,7 @@
     <div class="field"><label for="result">Kết quả</label>
       <select id="result" name="result"><% Object.entries(L.calResult).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('result') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
     <div class="field"><label for="performed_date">Ngày thực hiện <span class="req">*</span></label><input id="performed_date" type="date" name="performed_date" value="<%= v('performed_date') %>" required<%- inv('performed_date') %>><%- err('performed_date') %></div>
-    <div class="field"><label for="due_date">Hạn hiệu chuẩn kế tiếp</label><input id="due_date" type="date" name="due_date" value="<%= v('due_date') %>"<%- errors.due_date ? inv('due_date') : ' aria-describedby="due-help"' %>><small class="help" id="due-help">Để trống để tự tính theo chu kỳ của thiết bị.</small><%- err('due_date') %></div>
+    <div class="field"><label for="due_date">Hạn hiệu chuẩn kế tiếp</label><input id="due_date" type="date" name="due_date" value="<%= v('due_date') %>"<%- errors.due_date ? inv('due_date') : ' aria-describedby="due-help"' %>><small class="help" id="due-help">Tự điền = ngày thực hiện + chu kỳ hiệu chuẩn của thiết bị; có thể sửa.</small><%- err('due_date') %></div>
     <div class="field"><label for="provider">Đơn vị thực hiện</label><input id="provider" name="provider" value="<%= v('provider') %>" maxlength="200" placeholder="VD: Trung tâm Kỹ thuật TC-ĐL-CL 3 / Nội bộ"></div>
     <div class="field"><label for="certificate_no">Số giấy chứng nhận</label><input id="certificate_no" class="mono" name="certificate_no" value="<%= v('certificate_no') %>" maxlength="120"></div>
     <div class="field span-2"><label for="notes">Ghi chú / Độ không đảm bảo đo / Hệ số hiệu chính</label><textarea id="notes" name="notes" rows="3"><%= v('notes') %></textarea></div>

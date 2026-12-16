@@ -1,7 +1,8 @@
 <%- include('../partials/top') %>
 <%
-  const cs = h.dueState(e.next_calibration_date, today);
-  const ms = h.dueState(e.next_maintenance_date, today);
+  const cs = e.requires_calibration ? h.dueState(e.next_calibration_date, today) : 'none';
+  const ms = e.requires_maintenance ? h.dueState(e.next_maintenance_date, today) : 'none';
+  const ics = e.requires_intermediate_check ? h.dueState(e.next_intermediate_check_date, today) : 'none';
   const tabs = [
     { key: 'info', label: 'Thông tin', icon: 'file' },
     { key: 'calibration', label: 'Hiệu chuẩn', icon: 'gauge', n: calibrations.length },
@@ -25,6 +26,9 @@
   </div>
 </div>
 
+<% if (ics === 'overdue') { %>
+  <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn kiểm tra giữa kỳ</strong> (<%= h.fmtDate(e.next_intermediate_check_date) %>).</span></div>
+<% } %>
 <% if (cs === 'overdue') { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn hiệu chuẩn</strong> (<%= h.fmtDate(e.next_calibration_date) %>). Không sử dụng cho phép thử cho đến khi được hiệu chuẩn lại.</span></div>
 <% } %>
@@ -35,13 +39,24 @@
 <div class="due-grid">
   <div class="due-box tone-<%= h.dueTone[cs] %>">
     <span class="small">Hạn hiệu chuẩn</span>
+    <% if (e.requires_calibration) { %>
     <strong><%= h.fmtDate(e.next_calibration_date) || 'Chưa có' %></strong>
     <span class="small"><%= h.dueText(e.next_calibration_date, today) %><%= e.calibration_interval_months ? ' · chu kỳ ' + e.calibration_interval_months + ' tháng' : '' %></span>
+    <% } else { %><strong>Không yêu cầu</strong><% } %>
   </div>
+  <% if (e.requires_intermediate_check) { %>
+  <div class="due-box tone-<%= h.dueTone[ics] %>">
+    <span class="small">Hạn kiểm tra giữa kỳ</span>
+    <strong><%= h.fmtDate(e.next_intermediate_check_date) || 'Chưa có' %></strong>
+    <span class="small"><%= h.dueText(e.next_intermediate_check_date, today) %></span>
+  </div>
+  <% } %>
   <div class="due-box tone-<%= h.dueTone[ms] %>">
     <span class="small">Hạn bảo trì</span>
+    <% if (e.requires_maintenance) { %>
     <strong><%= h.fmtDate(e.next_maintenance_date) || 'Chưa có' %></strong>
     <span class="small"><%= h.dueText(e.next_maintenance_date, today) %><%= e.maintenance_interval_months ? ' · chu kỳ ' + e.maintenance_interval_months + ' tháng' : '' %></span>
+    <% } else { %><strong>Không yêu cầu</strong><% } %>
   </div>
   <div class="due-box tone-neutral">
     <span class="small">Sự cố / sửa chữa đang mở</span>
@@ -75,6 +90,7 @@
       <dt>Ngày đưa vào sử dụng</dt><dd><%= h.fmtFlexDate(e.in_service_date) || '—' %></dd>
       <dt>Phạm vi đo</dt><dd><%= e.measuring_range || '—' %></dd>
       <dt>Độ chính xác</dt><dd><%= e.accuracy || '—' %></dd>
+      <dt>Yêu cầu</dt><dd><%= [e.requires_calibration && 'Hiệu chuẩn', e.requires_intermediate_check && 'Kiểm tra giữa kỳ', e.requires_maintenance && 'Bảo trì'].filter(Boolean).join(' · ') || 'Không có' %></dd>
       <% if (e.specs) { %><dt>Thông số khác</dt><dd class="prewrap"><%= e.specs %></dd><% } %>
       <% if (e.notes) { %><dt>Ghi chú</dt><dd class="prewrap"><%= e.notes %></dd><% } %>
       <dt>Cập nhật lần cuối</dt><dd><%= h.fmtDateTime(e.updated_at) %></dd>
@@ -86,7 +102,8 @@
       <div class="qr-box">
         <img src="/equipment/<%= e.id %>/qr.svg" alt="Mã QR mở hồ sơ thiết bị <%= e.code %>" width="120" height="120">
         <div class="stack">
-          <p class="small muted">Dán tem lên thiết bị. Quét mã để mở hồ sơ, ghi nhật ký sử dụng hoặc báo sự cố.</p>
+          <p class="small muted">Dán tem lên thiết bị. Quét mã để xem trang tra cứu nhanh (không cần đăng nhập) hoặc mở hồ sơ, ghi nhật ký, báo sự cố. Mã QR cố định – không đổi khi sửa mã thiết bị.</p>
+          <a class="small" href="/q/<%= e.public_token %>?view=public" target="_blank" rel="noopener">Xem trang tra cứu QR</a>
           <a class="btn btn-sm" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer', 16) %> In tem</a>
         </div>
       </div>

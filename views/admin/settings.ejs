@@ -1,0 +1,24 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Cấu hình</h1>
+    <p class="muted">Thiết lập chung cho toàn hệ thống.</p>
+  </div>
+</div>
+<form class="card" method="post" action="/settings">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <h2 class="card-title"><%- icon('qr') %> Trang tra cứu nhanh khi quét QR</h2>
+  <p class="small muted">Khi bật, người quét tem QR không cần đăng nhập vẫn xem được thông tin cơ bản (chỉ đọc) và cảnh báo “KHÔNG SỬ DỤNG” nếu thiết bị hỏng, ngưng sử dụng hoặc quá hạn hiệu chuẩn / kiểm tra. Khi tắt, quét QR sẽ yêu cầu đăng nhập.</p>
+  <label class="check mt-3"><input type="checkbox" name="enabled" value="1"<%= pub.enabled ? ' checked' : '' %>> <span>Bật trang tra cứu công khai</span></label>
+  <fieldset class="form-section mt-3">
+    <legend>Thông tin hiển thị</legend>
+    <div class="check-grid">
+      <% Object.entries(PUBLIC_FIELDS).forEach(([k, l]) => { %>
+        <label class="check"><input type="checkbox" name="fields" value="<%= k %>"<%= pub.fields.includes(k) ? ' checked' : '' %>> <span><%= l %></span></label>
+      <% }) %>
+    </div>
+    <p class="help mt-1">Mã, tên thiết bị và cảnh báo “KHÔNG SỬ DỤNG” luôn hiển thị.</p>
+  </fieldset>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu cấu hình</button></div>
+</form>
+<%- include('../partials/bottom') %>
