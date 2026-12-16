@@ -25,8 +25,8 @@ CREATE TABLE IF NOT EXISTS equipment (
   supplier                    VARCHAR(160),
   location                    VARCHAR(160),
   department                  VARCHAR(120),
-  purchase_date               DATE,
-  in_service_date             DATE,
+  purchase_date               VARCHAR(10),  -- 'YYYY' | 'YYYY-MM' | 'YYYY-MM-DD'
+  in_service_date             VARCHAR(10),
   status                      VARCHAR(20) NOT NULL DEFAULT 'in_use'
                               CHECK (status IN ('in_use', 'standby', 'calibrating', 'maintenance', 'broken', 'retired')),
   responsible_user_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -126,3 +126,14 @@ CREATE TABLE IF NOT EXISTS sessions (
   expire TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_expire ON sessions (expire);
+
+-- Nâng cấp: ngày trang bị / ngày đưa vào sử dụng cho phép chỉ nhập năm hoặc tháng/năm.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'equipment' AND column_name = 'purchase_date' AND data_type = 'date') THEN
+    ALTER TABLE equipment ALTER COLUMN purchase_date TYPE VARCHAR(10) USING to_char(purchase_date, 'YYYY-MM-DD');
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'equipment' AND column_name = 'in_service_date' AND data_type = 'date') THEN
+    ALTER TABLE equipment ALTER COLUMN in_service_date TYPE VARCHAR(10) USING to_char(in_service_date, 'YYYY-MM-DD');
+  END IF;
+END $$;

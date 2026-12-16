@@ -2,6 +2,7 @@
 <%
   const isEdit = !!e.id;
   const v = (k) => (e[k] === null || e[k] === undefined ? '' : e[k]);
+  const fd = (k) => (errors[k] ? v(k) : h.fmtFlexDate(v(k)));
   const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${errors[k]}</span>` : '';
   const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
 %>
@@ -40,8 +41,8 @@
       <div class="field"><label for="responsible_user_id">Người phụ trách</label>
         <select id="responsible_user_id" name="responsible_user_id"><option value="">— Chưa phân công —</option>
           <% users.forEach((u) => { %><option value="<%= u.id %>"<%= String(v('responsible_user_id')) === String(u.id) ? ' selected' : '' %>><%= u.full_name %></option><% }) %></select></div>
-      <div class="field"><label for="purchase_date">Ngày mua</label><input id="purchase_date" type="date" name="purchase_date" value="<%= v('purchase_date') %>"></div>
-      <div class="field"><label for="in_service_date">Ngày đưa vào sử dụng</label><input id="in_service_date" type="date" name="in_service_date" value="<%= v('in_service_date') %>"></div>
+      <div class="field"><label for="purchase_date">Ngày trang bị</label><input id="purchase_date" name="purchase_date" value="<%= fd('purchase_date') %>" maxlength="20" placeholder="VD: 2019 · 03/2019 · 15/03/2019"<%- errors.purchase_date ? inv('purchase_date') : ' aria-describedby="purchase_date-help"' %>><small class="help" id="purchase_date-help">Chỉ biết năm thì nhập năm, VD: 2019.</small><%- err('purchase_date') %></div>
+      <div class="field"><label for="in_service_date">Ngày đưa vào sử dụng</label><input id="in_service_date" name="in_service_date" value="<%= fd('in_service_date') %>" maxlength="20" placeholder="VD: 2019 · 03/2019 · 15/03/2019"<%- errors.in_service_date ? inv('in_service_date') : ' aria-describedby="in_service_date-help"' %>><small class="help" id="in_service_date-help">Chỉ biết năm thì nhập năm, VD: 2019.</small><%- err('in_service_date') %></div>
     </div>
   </fieldset>
   <fieldset class="form-section">

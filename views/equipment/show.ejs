@@ -71,8 +71,8 @@
       <dt>Vị trí</dt><dd><%= e.location || '—' %></dd>
       <dt>Bộ phận</dt><dd><%= e.department || '—' %></dd>
       <dt>Người phụ trách</dt><dd><%= e.responsible_name || '—' %></dd>
-      <dt>Ngày mua</dt><dd><%= h.fmtDate(e.purchase_date) || '—' %></dd>
-      <dt>Ngày đưa vào sử dụng</dt><dd><%= h.fmtDate(e.in_service_date) || '—' %></dd>
+      <dt>Ngày trang bị</dt><dd><%= h.fmtFlexDate(e.purchase_date) || '—' %></dd>
+      <dt>Ngày đưa vào sử dụng</dt><dd><%= h.fmtFlexDate(e.in_service_date) || '—' %></dd>
       <dt>Phạm vi đo</dt><dd><%= e.measuring_range || '—' %></dd>
       <dt>Độ chính xác</dt><dd><%= e.accuracy || '—' %></dd>
       <% if (e.specs) { %><dt>Thông số khác</dt><dd class="prewrap"><%= e.specs %></dd><% } %>

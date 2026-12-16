@@ -23,8 +23,8 @@ function readEquipment(body) {
     supplier: h.str(body.supplier, 160),
     location: h.str(body.location, 160),
     department: h.str(body.department, 120),
-    purchase_date: h.dateOrNull(body.purchase_date),
-    in_service_date: h.dateOrNull(body.in_service_date),
+    purchase_date: h.flexDateOrNull(body.purchase_date),
+    in_service_date: h.flexDateOrNull(body.in_service_date),
     status: h.oneOf(body.status, STATUSES, 'in_use'),
     responsible_user_id: h.intOrNull(body.responsible_user_id),
     calibration_interval_months: h.intOrNull(body.calibration_interval_months),
@@ -38,8 +38,16 @@ function readEquipment(body) {
   };
 }
 
-function validate(e) {
+const FLEX_DATE_COLS = ['purchase_date', 'in_service_date'];
+
+function validate(e, body = {}) {
   const errors = {};
+  for (const k of FLEX_DATE_COLS) {
+    if (e[k] === null && h.str(body[k])) {
+      errors[k] = 'Nhập năm (2019), tháng/năm (03/2019) hoặc ngày/tháng/năm (15/03/2019).';
+      e[k] = h.str(body[k], 20); // giữ lại giá trị đã nhập để người dùng sửa
+    }
+  }
   if (!e.code) errors.code = 'Vui lòng nhập mã thiết bị.';
   else if (!/^[\p{L}\p{N}._\-/]+$/u.test(e.code)) errors.code = 'Mã chỉ gồm chữ, số và các ký tự . _ - /';
   if (!e.name) errors.name = 'Vui lòng nhập tên thiết bị.';
@@ -104,10 +112,10 @@ router.get('/equipment/export.csv', async (req, res) => {
   const q = { q: h.str(req.query.q, 100), status: req.query.status === 'all' ? 'all' : h.str(req.query.status, 20), category: h.str(req.query.category, 100), location: h.str(req.query.location, 160), due: h.str(req.query.due, 20) };
   const f = buildFilter(q);
   const rows = await db.many(`SELECT e.*, u.full_name AS responsible_name FROM equipment e LEFT JOIN users u ON u.id = e.responsible_user_id ${f.sql} ORDER BY e.code`, f.params);
-  const header = ['Mã', 'Tên thiết bị', 'Nhóm', 'Model', 'Số serial', 'Hãng SX', 'Nhà cung cấp', 'Vị trí', 'Bộ phận', 'Ngày mua', 'Ngày đưa vào sử dụng', 'Trạng thái', 'Người phụ trách', 'Chu kỳ HC (tháng)', 'Hạn hiệu chuẩn', 'Chu kỳ BT (tháng)', 'Hạn bảo trì', 'Phạm vi đo', 'Độ chính xác'];
+  const header = ['Mã', 'Tên thiết bị', 'Nhóm', 'Model', 'Số serial', 'Hãng SX', 'Nhà cung cấp', 'Vị trí', 'Bộ phận', 'Ngày trang bị', 'Ngày đưa vào sử dụng', 'Trạng thái', 'Người phụ trách', 'Chu kỳ HC (tháng)', 'Hạn hiệu chuẩn', 'Chu kỳ BT (tháng)', 'Hạn bảo trì', 'Phạm vi đo', 'Độ chính xác'];
   const lines = [header.join(',')];
   for (const e of rows) {
-    lines.push([e.code, e.name, e.category, e.model, e.serial_no, e.manufacturer, e.supplier, e.location, e.department, h.fmtDate(e.purchase_date), h.fmtDate(e.in_service_date), h.labels.status[e.status], e.responsible_name, e.calibration_interval_months, h.fmtDate(e.next_calibration_date), e.maintenance_interval_months, h.fmtDate(e.next_maintenance_date), e.measuring_range, e.accuracy].map(h.csvCell).join(','));
+    lines.push([e.code, e.name, e.category, e.model, e.serial_no, e.manufacturer, e.supplier, e.location, e.department, h.fmtFlexDate(e.purchase_date), h.fmtFlexDate(e.in_service_date), h.labels.status[e.status], e.responsible_name, e.calibration_interval_months, h.fmtDate(e.next_calibration_date), e.maintenance_interval_months, h.fmtDate(e.next_maintenance_date), e.measuring_range, e.accuracy].map(h.csvCell).join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="danh-sach-thiet-bi-${h.todayVN()}.csv"`);
@@ -121,7 +129,7 @@ router.get('/equipment/new', requirePerm('equipment.write'), async (req, res) =>
 
 router.post('/equipment', requirePerm('equipment.write'), async (req, res) => {
   const e = readEquipment(req.body);
-  const errors = validate(e);
+  const errors = validate(e, req.body);
   if (!Object.keys(errors).length) {
     try {
       const vals = COLS.map((c) => e[c]);
@@ -181,7 +189,7 @@ router.post('/equipment/:id', requirePerm('equipment.write'), async (req, res, n
   const current = await loadEquipment(req.params.id);
   if (!current) return next();
   const e = readEquipment(req.body);
-  const errors = validate(e);
+  const errors = validate(e, req.body);
   if (!Object.keys(errors).length) {
     try {
       const sets = COLS.map((c, i) => `${c} = $${i + 2}`).join(', ');

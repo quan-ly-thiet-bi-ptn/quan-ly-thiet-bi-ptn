@@ -168,6 +168,40 @@ const str = (v, max = 500) => {
   return s === '' ? null : s.slice(0, max);
 };
 const dateOrNull = (v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null);
+// Ngày "linh hoạt": chỉ năm, tháng/năm hoặc ngày/tháng/năm.
+// Lưu dạng 'YYYY', 'YYYY-MM' hoặc 'YYYY-MM-DD'. Trả null nếu rỗng hoặc không hợp lệ.
+function flexDateOrNull(v) {
+  const s = String(v ?? '').trim().replace(/\s+/g, '');
+  if (!s) return null;
+  let y, m, d, m2;
+  if ((m2 = s.match(/^(\d{4})$/))) [, y] = m2;
+  else if ((m2 = s.match(/^(\d{1,2})[/.-](\d{4})$/))) [, m, y] = m2;
+  else if ((m2 = s.match(/^(\d{4})-(\d{1,2})$/))) [, y, m] = m2;
+  else if ((m2 = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/))) [, d, m, y] = m2;
+  else if ((m2 = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, m, d] = m2;
+  else return null;
+  const yy = Number(y);
+  if (yy < 1900 || yy > 2100) return null;
+  if (m === undefined) return y;
+  const mm = Number(m);
+  if (mm < 1 || mm > 12) return null;
+  const ms = String(mm).padStart(2, '0');
+  if (d === undefined) return `${y}-${ms}`;
+  const dd = Number(d);
+  const last = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  if (dd < 1 || dd > last) return null;
+  return `${y}-${ms}-${String(dd).padStart(2, '0')}`;
+}
+
+function fmtFlexDate(v) {
+  if (!v) return '';
+  const s = String(v);
+  if (/^\d{4}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}$/.test(s)) return `${s.slice(5, 7)}/${s.slice(0, 4)}`;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return fmtDate(s);
+  return s;
+}
+
 const intOrNull = (v) => {
   if (v === undefined || v === null || String(v).trim() === '') return null;
   const n = Number.parseInt(String(v).replace(/[^\d-]/g, ''), 10);
@@ -184,5 +218,5 @@ function csvCell(v) {
 module.exports = {
   TZ, ALERT_DAYS, labels, todayVN, nowLocalInput, localInputToTs, tsToLocalInput,
   fmtDate, fmtDateTime, fmtMoney, fmtSize, addMonths, addDays, daysBetween, dueState, dueText, dueTone,
-  icon, str, dateOrNull, intOrNull, oneOf, csvCell,
+  icon, str, dateOrNull, flexDateOrNull, fmtFlexDate, intOrNull, oneOf, csvCell,
 };
