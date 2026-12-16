@@ -3,6 +3,7 @@ const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
 const { upload, saveFiles, recomputeNextCalibration } = require('../services');
+const { storageGuard } = require('../storage');
 
 const router = express.Router();
 const TYPES = Object.keys(h.labels.calType);
@@ -136,7 +137,7 @@ router.get('/calibrations/new', requirePerm('calibration.write'), async (req, re
   await renderForm(res, 200, 'Ghi nhận hiệu chuẩn', c, {});
 });
 
-router.post('/calibrations', requirePerm('calibration.write'), upload.array('files', 5), csrfAfterUpload, async (req, res) => {
+router.post('/calibrations', requirePerm('calibration.write'), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res) => {
   const c = readCal(req.body);
   const points = readPoints(req.body);
   const eq = c.equipment_id ? await db.one('SELECT * FROM equipment WHERE id = $1', [c.equipment_id]) : null;
@@ -181,7 +182,7 @@ router.get('/calibrations/:id/edit', requirePerm('calibration.write'), async (re
   await renderForm(res, 200, 'Sửa bản ghi hiệu chuẩn', c, {}, { files, points });
 });
 
-router.post('/calibrations/:id', requirePerm('calibration.write'), upload.array('files', 5), csrfAfterUpload, async (req, res, next) => {
+router.post('/calibrations/:id', requirePerm('calibration.write'), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res, next) => {
   const current = await loadCal(req.params.id);
   if (!current) return next();
   const c = readCal(req.body);

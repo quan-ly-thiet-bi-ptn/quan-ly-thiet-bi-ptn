@@ -212,4 +212,42 @@
     checkForm.addEventListener('input', evalAll);
     evalAll();
   }
+
+  // Tiết kiệm dung lượng: thu nhỏ ảnh chụp (JPG/PNG/WebP lớn) còn tối đa 1600 px, JPEG ~82 % trước khi tải lên.
+  var MAX_SIDE = 1600, MIN_BYTES = 400 * 1024;
+  function shrinkImage(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < MIN_BYTES || !window.createImageBitmap) return Promise.resolve(file);
+    return createImageBitmap(file).then(function (bmp) {
+      var scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise(function (resolve) {
+        c.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          resolve(new File([blob], file.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }));
+        }, 'image/jpeg', 0.82);
+      });
+    }).catch(function () { return file; });
+  }
+  document.querySelectorAll('input[type=file]').forEach(function (inp) {
+    if (inp.hasAttribute('data-no-shrink') || !window.DataTransfer) return;
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files || []);
+      if (!files.some(function (f) { return /^image\//.test(f.type) && f.size >= MIN_BYTES; })) return;
+      var form = inp.form;
+      if (form) form.setAttribute('data-shrinking', '1');
+      Promise.all(files.map(shrinkImage)).then(function (out) {
+        var dt = new DataTransfer();
+        out.forEach(function (f) { dt.items.add(f); });
+        inp.files = dt.files;
+        if (form) form.removeAttribute('data-shrinking');
+      });
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.target.getAttribute && e.target.getAttribute('data-shrinking')) { e.preventDefault(); setTimeout(function () { e.target.requestSubmit(); }, 300); }
+  }, true);
 })();

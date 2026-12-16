@@ -3,6 +3,7 @@ const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
 const { upload, saveFiles, recomputeNextMaintenance } = require('../services');
+const { storageGuard } = require('../storage');
 const { releaseEvidence } = require('./equipment');
 
 const router = express.Router();
@@ -102,7 +103,7 @@ router.get('/maintenance/new', requirePerm('incident.create'), async (req, res) 
   await renderForm(res, 200, kind === 'incident' ? 'Phiếu báo hư thiết bị' : 'Thêm bản ghi bảo trì', m, {}, { eqStatus: kind === 'incident' ? 'broken' : '' });
 });
 
-router.post('/maintenance', requirePerm('incident.create'), upload.array('files', 5), csrfAfterUpload, async (req, res) => {
+router.post('/maintenance', requirePerm('incident.create'), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res) => {
   const { m, eqStatus } = readMaint(req.body, req.user);
   const eq = m.equipment_id ? await db.one('SELECT * FROM equipment WHERE id = $1', [m.equipment_id]) : null;
   const errors = await validate(m, eq, eqStatus, req.user);
@@ -146,7 +147,7 @@ router.get('/maintenance/:id/edit', requirePerm('maintenance.write'), async (req
   await renderForm(res, 200, 'Sửa bản ghi bảo trì', m, {}, { files: await loadFiles(m.id), release: await releaseInfo(m) });
 });
 
-router.post('/maintenance/:id', requirePerm('maintenance.write'), upload.array('files', 5), csrfAfterUpload, async (req, res, next) => {
+router.post('/maintenance/:id', requirePerm('maintenance.write'), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res, next) => {
   const current = await loadMaint(req.params.id);
   if (!current) return next();
   const { m, eqStatus } = readMaint(req.body, req.user);

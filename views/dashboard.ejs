@@ -22,6 +22,9 @@
   </div>
 </div>
 
+<% if (storage && storage.level !== 'ok') { %>
+<div class="alert alert-<%= storage.level === 'full' ? 'error' : 'warning' %>" role="alert"><%- icon('database') %><span>Dung lượng lưu trữ đã dùng <strong><%= fmtBytes(storage.used) %> / <%= fmtBytes(storage.limit) %></strong><%= storage.level === 'full' ? ' – đang chặn tải tệp mới' : '' %>. <a href="/backups">Xem và giải phóng dung lượng</a></span></div>
+<% } %>
 <section class="kpis" aria-label="Chỉ số chính">
   <% kpis.forEach((k) => { %>
     <a class="kpi" href="<%= k.href %>">

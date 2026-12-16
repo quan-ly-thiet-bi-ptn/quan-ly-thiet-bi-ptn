@@ -34,7 +34,8 @@ router.get('/backups', admin, async (req, res) => {
               (SELECT COUNT(*) FROM maintenance) AS maintenance, (SELECT COUNT(*) FROM usage_logs) AS usage,
               (SELECT COUNT(*) FROM attachments) AS files, (SELECT COALESCE(SUM(size), 0) FROM attachments) AS file_bytes`),
   ]);
-  res.render('admin/backups', { title: 'Sao lưu dữ liệu', list, stats, baseUrl: (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '') });
+  const storage = await require('../storage').storageUsage({ fresh: true });
+  res.render('admin/backups', { title: 'Sao lưu dữ liệu', list, stats, storage, fmtBytes: require('../storage').fmtBytes, baseUrl: (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '') });
 });
 
 router.post('/backups/download', admin, async (req, res) => {

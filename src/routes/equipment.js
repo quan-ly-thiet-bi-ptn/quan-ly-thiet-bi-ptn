@@ -4,6 +4,7 @@ const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
 const { upload, saveFiles, attachCheckValues, logbookEntries } = require('../services');
+const { storageGuard } = require('../storage');
 const { sendCsv, sendXlsx } = require('../xlsx');
 
 const router = express.Router();
@@ -413,7 +414,7 @@ router.get('/equipment/:id/label', async (req, res, next) => {
 });
 
 // ---------- Tệp đính kèm ----------
-router.post('/equipment/:id/attachments', requirePerm('attachment.write'), upload.array('files', 5), csrfAfterUpload, async (req, res, next) => {
+router.post('/equipment/:id/attachments', requirePerm('attachment.write'), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
   if (!req.files || !req.files.length) {
@@ -428,7 +429,7 @@ router.post('/equipment/:id/attachments', requirePerm('attachment.write'), uploa
 
 // B0: ảnh thiết bị (hiện trên hồ sơ và trang tra cứu QR).
 const photoUpload = upload.single('photo');
-router.post('/equipment/:id/photo', requirePerm('equipment.write'), photoUpload, csrfAfterUpload, async (req, res, next) => {
+router.post('/equipment/:id/photo', requirePerm('equipment.write'), photoUpload, csrfAfterUpload, storageGuard, async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
   const f = req.file;

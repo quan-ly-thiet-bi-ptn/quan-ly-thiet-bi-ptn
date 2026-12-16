@@ -106,10 +106,12 @@ Mỗi lần `git push` lên nhánh `main`, Render tự deploy lại.
 | `BACKUP_EVERY_DAYS`, `BACKUP_KEEP` | Không | Chu kỳ sao lưu tự động (mặc định 7 ngày) và số bản giữ lại (mặc định 4) |
 | `BACKUP_AUTO_MAX_FILES_MB` | Không | Bản tự động kèm tệp đính kèm nếu tổng tệp ≤ giá trị này (mặc định 25 MB) |
 | `RESTORE_MAX_MB` | Không | Dung lượng tối đa tệp sao lưu khi khôi phục (mặc định 150 MB) |
+| `STORAGE_LIMIT_MB` | Không | Dung lượng gói CSDL đang dùng (mặc định 512 = Neon miễn phí). Từ 80 % cảnh báo, từ 95 % chặn tải tệp mới |
 
 ### Lưu trữ và sao lưu
 
 - Toàn bộ dữ liệu **và tệp đính kèm** nằm trong PostgreSQL (Neon), không nằm trên ổ đĩa của Render → deploy lại / khởi động lại không mất dữ liệu.
+- Gói Neon miễn phí chỉ khoảng 0,5 GB: trang **Sao lưu dữ liệu** hiện dung lượng đã dùng (CSDL, tệp đính kèm, bản sao lưu trên máy chủ). Ảnh chụp được trình duyệt tự thu nhỏ (≤ 1600 px) trước khi tải lên; bản sao lưu tự động không kèm tệp khi CSDL đã dùng trên 80 %.
 - **Sao lưu dữ liệu** (menu của Quản trị viên): tải về 1 tệp `.zip` (dữ liệu JSON + tệp đính kèm), khôi phục từ tệp `.zip`. Trước khi khôi phục, hệ thống tự lưu bản "Trước khi khôi phục".
 - Sao lưu tự động hằng tuần, giữ 4 bản gần nhất trên máy chủ. Các bản này nằm trong cùng CSDL nên **vẫn cần tải bản sao lưu về máy định kỳ** (khuyến nghị hằng tháng) để phòng sự cố tài khoản Neon.
 - Gói miễn phí của Render "ngủ" sau 15 phút không truy cập (lần mở đầu chờ ~50 giây). Để giữ thức: tạo giám sát miễn phí trên [UptimeRobot](https://uptimerobot.com) gọi `https://<tên-ứng-dụng>.onrender.com/healthz` mỗi 5 phút, hoặc nâng gói Starter.

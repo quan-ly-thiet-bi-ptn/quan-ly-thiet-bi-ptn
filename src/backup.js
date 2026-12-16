@@ -154,7 +154,10 @@ async function maybeAutoBackup() {
     if (!eq || eq.n === 0) return;
     // Bản tự động gồm cả tệp đính kèm nếu tổng dung lượng nhỏ (mặc định ≤ 25 MB) để không làm đầy CSDL.
     const sz = await db.one('SELECT COALESCE(SUM(size), 0)::bigint AS s FROM attachments');
-    const withFiles = Number(sz.s) <= Number(process.env.BACKUP_AUTO_MAX_FILES_MB || 25) * 1024 * 1024;
+    const { storageUsage } = require('./storage');
+    const u = await storageUsage({ fresh: true });
+    // Không nhân đôi tệp đính kèm vào bản lưu trên máy chủ khi CSDL đã gần đầy.
+    const withFiles = u.level === 'ok' && Number(sz.s) <= Number(process.env.BACKUP_AUTO_MAX_FILES_MB || 25) * 1024 * 1024;
     const b = await createBackup({ withFiles });
     await storeBackup({ ...b, kind: 'auto', note: withFiles ? 'Tự động (gồm tệp đính kèm)' : 'Tự động (chỉ dữ liệu)' });
     console.log(`[backup] Đã tạo bản sao lưu tự động ${b.filename} (${b.buf.length} byte).`);

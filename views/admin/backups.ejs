@@ -7,6 +7,16 @@
   </div>
 </div>
 
+<section class="card">
+  <h2 class="card-title"><%- icon('database') %> Dung lượng lưu trữ</h2>
+  <% const pct = Math.round(storage.pct * 1000) / 10; %>
+  <meter class="storage-meter" min="0" max="100" low="80" high="95" optimum="0" value="<%= Math.min(100, pct) %>" aria-label="Đã dùng <%= pct %> %"></meter>
+  <p class="mt-1"><strong><%= fmtBytes(storage.used) %></strong> / <%= fmtBytes(storage.limit) %> (<%= String(pct).replace('.', ',') %> %) – trong đó tệp đính kèm <%= fmtBytes(storage.files) %> (<%= storage.fileCount %> tệp), bản sao lưu trên máy chủ <%= fmtBytes(storage.backups) %> (<%= storage.backupCount %> bản).</p>
+  <% if (storage.level === 'full') { %><div class="alert alert-error mt-3" role="alert"><%- icon('alert') %><span>Đã vượt 95 % – hệ thống <strong>đang chặn tải tệp mới</strong>. Tải bản sao lưu về máy rồi xoá bớt bản sao lưu cũ bên dưới, xoá tệp không cần thiết, hoặc nâng gói lưu trữ.</span></div>
+  <% } else if (storage.level === 'warn') { %><div class="alert alert-warning mt-3" role="status"><%- icon('alert') %><span>Đã dùng trên 80 %. Nên tải bản sao lưu về máy và xoá bớt bản sao lưu cũ trên máy chủ. Bản sao lưu tự động sẽ chỉ gồm dữ liệu (không kèm tệp) để tiết kiệm chỗ.</span></div><% } %>
+  <p class="help mt-1">Giới hạn tính theo biến môi trường STORAGE_LIMIT_MB (mặc định 512 MB = gói Neon miễn phí). Ảnh chụp được tự thu nhỏ trước khi tải lên; tệp PDF tối đa 10 MB/tệp. Từ 95 % hệ thống chặn tải tệp mới.</p>
+</section>
+
 <div class="grid-2">
   <section class="card">
     <h2 class="card-title"><%- icon('download') %> Tải bản sao lưu về máy</h2>

@@ -31,7 +31,9 @@ router.get('/', async (req, res) => {
     db.many(`SELECT status, COUNT(*) AS n FROM equipment GROUP BY status`),
   ]);
   const byStatus = Object.fromEntries(recent.map((r) => [r.status, r.n]));
-  res.render('dashboard', { title: 'Tổng quan', counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today });
+  const st = require('../storage');
+  const storage = req.user && req.user.role === 'admin' ? await st.storageUsage().catch(() => null) : null;
+  res.render('dashboard', { title: 'Tổng quan', counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today, storage, fmtBytes: st.fmtBytes });
 });
 
 module.exports = router;
