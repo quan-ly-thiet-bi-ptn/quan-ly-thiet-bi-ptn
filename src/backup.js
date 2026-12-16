@@ -30,7 +30,7 @@ async function tableExists(name) {
 }
 
 // Tạo bản sao lưu. withFiles=false: bỏ nội dung tệp đính kèm (giữ thông tin tệp) để bản sao nhỏ.
-async function createBackup({ withFiles = true } = {}) {
+async function createBackup({ withFiles = true, driveFiles = false } = {}) {
   const files = {};
   const counts = {};
   for (const t of TABLES) {
@@ -45,17 +45,27 @@ async function createBackup({ withFiles = true } = {}) {
     files[`data/${t}.json`] = strToU8(JSON.stringify(rows));
   }
   let fileCount = 0;
+  const missing = [];
   if (withFiles && counts.attachments) {
     // Đọc từng tệp để tránh giữ quá nhiều dữ liệu cùng lúc trong 1 truy vấn.
-    const ids = await db.many('SELECT id FROM attachments ORDER BY id');
+    const filestore = require('./filestore');
+    const ids = await db.many(`SELECT id FROM attachments ${driveFiles ? '' : "WHERE store = 'db' "}ORDER BY id`);
     for (const { id } of ids) {
-      const a = await db.one('SELECT data FROM attachments WHERE id = $1', [id]);
-      if (a) { files[`attachments/${id}`] = [new Uint8Array(Buffer.from(a.data)), { level: 0 }]; fileCount += 1; }
+      const a = await db.one('SELECT data, store, ext_id FROM attachments WHERE id = $1', [id]);
+      if (!a) continue;
+      try {
+        const buf = await filestore.read(a);
+        files[`attachments/${id}`] = [new Uint8Array(buf), { level: 0 }];
+        fileCount += 1;
+      } catch (e) {
+        missing.push(id); // tệp trên Drive không đọc được → vẫn sao lưu phần còn lại
+        console.error(`[backup] Bỏ qua tệp #${id}: ${e.message}`);
+      }
     }
   }
   const manifest = {
     format: FORMAT, version: VERSION, created_at: new Date().toISOString(), app: 'quan-ly-thiet-bi-ptn',
-    with_files: withFiles, counts, attachment_files: fileCount,
+    with_files: withFiles, counts, attachment_files: fileCount, missing_files: missing,
   };
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2));
   const buf = Buffer.from(zipSync(files, { level: 6 }));
@@ -107,8 +117,14 @@ async function restoreBackup(buf) {
         const rec = { ...row };
         if (table === 'attachments') {
           const f = z[`attachments/${row.id}`];
-          if (!f) continue; // bản sao lưu "chỉ dữ liệu": không có nội dung tệp → bỏ qua tệp này
-          rec.data = Buffer.from(f);
+          if (row.store === 'gdrive' && row.ext_id) {
+            rec.data = null; // tệp vẫn nằm trên Google Drive → giữ liên kết
+          } else {
+            if (!f) continue; // bản sao lưu "chỉ dữ liệu": không có nội dung tệp → bỏ qua tệp này
+            rec.data = Buffer.from(f);
+            rec.store = 'db';
+            rec.ext_id = null;
+          }
         }
         const keys = Object.keys(rec).filter((k) => k in tcols);
         const vals = keys.map((k) => (tcols[k] === 'jsonb' && rec[k] !== null ? JSON.stringify(rec[k]) : rec[k]));
@@ -153,7 +169,7 @@ async function maybeAutoBackup() {
     const eq = await db.one('SELECT COUNT(*)::int AS n FROM equipment');
     if (!eq || eq.n === 0) return;
     // Bản tự động gồm cả tệp đính kèm nếu tổng dung lượng nhỏ (mặc định ≤ 25 MB) để không làm đầy CSDL.
-    const sz = await db.one('SELECT COALESCE(SUM(size), 0)::bigint AS s FROM attachments');
+    const sz = await db.one("SELECT COALESCE(SUM(size), 0)::bigint AS s FROM attachments WHERE store = 'db'");
     const { storageUsage } = require('./storage');
     const u = await storageUsage({ fresh: true });
     // Không nhân đôi tệp đính kèm vào bản lưu trên máy chủ khi CSDL đã gần đầy.

@@ -51,11 +51,13 @@ router.get('/q/:token/photo', limiter, async (req, res, next) => {
   const pub = await getSetting('public_page');
   if (!pub.enabled || !pub.fields.includes('photo')) return next();
   const a = await db.one(
-    `SELECT a.mime, a.data FROM equipment e JOIN attachments a ON a.id = e.photo_attachment_id
+    `SELECT a.mime, a.data, a.store, a.ext_id FROM equipment e JOIN attachments a ON a.id = e.photo_attachment_id
      WHERE e.public_token = $1 AND a.mime LIKE 'image/%'`, [req.params.token.toLowerCase()]);
   if (!a) return next();
   res.set('Content-Type', a.mime).set('Cache-Control', 'public, max-age=3600').set('X-Content-Type-Options', 'nosniff');
-  res.send(Buffer.from(a.data));
+  let buf;
+  try { buf = await require('../filestore').read(a); } catch (e) { return next(e); }
+  res.send(buf);
 });
 
 // Nút "Đăng nhập để ghi nhật ký / báo sự cố": đăng nhập xong quay về hồ sơ thiết bị.

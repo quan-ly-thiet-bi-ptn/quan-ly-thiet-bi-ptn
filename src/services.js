@@ -59,10 +59,12 @@ function fixName(name) {
 async function saveFiles(files, { equipmentId, calibrationId = null, maintenanceId = null, userId }) {
   for (const f of files || []) {
     if (!f || !f.size) continue;
+    const name = fixName(f.originalname).slice(0, 255);
+    const st = await require('./filestore').put({ name, mime: f.mimetype, buffer: f.buffer });
     await db.query(
-      `INSERT INTO attachments (equipment_id, calibration_id, maintenance_id, filename, mime, size, data, uploaded_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [equipmentId, calibrationId, maintenanceId, fixName(f.originalname).slice(0, 255), f.mimetype, f.size, f.buffer, userId],
+      `INSERT INTO attachments (equipment_id, calibration_id, maintenance_id, filename, mime, size, data, uploaded_by, store, ext_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [equipmentId, calibrationId, maintenanceId, name, f.mimetype, f.size, st.data, userId, st.store, st.ext_id],
     );
   }
 }

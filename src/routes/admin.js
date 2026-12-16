@@ -4,7 +4,9 @@ const multer = require('multer');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
+const crypto = require('crypto');
 const backup = require('../backup');
+const filestore = require('../filestore');
 const { getSetting, setSetting, PUBLIC_FIELDS } = require('../settings');
 
 const router = express.Router();
@@ -40,7 +42,7 @@ router.get('/backups', admin, async (req, res) => {
 
 router.post('/backups/download', admin, async (req, res) => {
   const withFiles = req.body.with_files !== '0';
-  const b = await backup.createBackup({ withFiles });
+  const b = await backup.createBackup({ withFiles, driveFiles: true });
   await audit(req, 'download', 'backup', null, `${b.filename} – ${b.manifest.counts.equipment || 0} thiết bị, ${b.manifest.attachment_files} tệp`);
   sendZip(res, b.filename, b.buf);
 });
@@ -112,7 +114,67 @@ router.post('/backups/restore', admin, zipUpload.single('file'), csrfAfterUpload
 
 // ---------- Cấu hình trang tra cứu QR ----------
 router.get('/settings', admin, async (req, res) => {
-  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS });
+  const gd = await filestore.status();
+  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
+});
+
+// ---------- Lưu tệp đính kèm trên Google Drive ----------
+const gdRedirect = (req) => `${(process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '')}/settings/gdrive/callback`;
+
+router.get('/settings/gdrive/connect', admin, (req, res) => {
+  if (!filestore.configured()) {
+    flash(req, 'error', 'Chưa khai báo GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET trong biến môi trường.');
+    return res.redirect('/settings#gdrive');
+  }
+  req.session.gdState = crypto.randomBytes(16).toString('hex');
+  res.redirect(filestore.authUrl(gdRedirect(req), req.session.gdState));
+});
+
+router.get('/settings/gdrive/callback', admin, async (req, res) => {
+  const state = req.session.gdState;
+  delete req.session.gdState;
+  if (req.query.error) {
+    flash(req, 'error', `Google từ chối kết nối: ${String(req.query.error).slice(0, 100)}.`);
+    return res.redirect('/settings#gdrive');
+  }
+  if (!state || req.query.state !== state || !req.query.code) {
+    flash(req, 'error', 'Phiên kết nối Google Drive không hợp lệ hoặc đã hết hạn. Vui lòng bấm Kết nối lại.');
+    return res.redirect('/settings#gdrive');
+  }
+  try {
+    const r = await filestore.finishAuth(String(req.query.code), gdRedirect(req));
+    await audit(req, 'update', 'settings', null, `Kết nối Google Drive ${r.email || ''} để lưu tệp đính kèm`);
+    flash(req, 'success', `Đã kết nối Google Drive ${r.email || ''}. Tệp tải lên từ nay được lưu trên Drive.`);
+  } catch (e) {
+    console.error('[gdrive]', e.message);
+    flash(req, 'error', `Không kết nối được Google Drive: ${e.message}`);
+  }
+  res.redirect('/settings#gdrive');
+});
+
+router.post('/settings/gdrive/migrate', admin, async (req, res) => {
+  try {
+    const r = await filestore.migrateToDrive();
+    require('../storage').invalidate();
+    await audit(req, 'update', 'attachment', null, `Chuyển ${r.moved} tệp từ CSDL sang Google Drive`);
+    flash(req, r.left ? 'info' : 'success', r.left ? `Đã chuyển ${r.moved} tệp, còn ${r.left} tệp – bấm chuyển tiếp.` : `Đã chuyển ${r.moved} tệp. Toàn bộ tệp đính kèm đã nằm trên Google Drive.`);
+  } catch (e) {
+    console.error('[gdrive]', e.message);
+    flash(req, 'error', `Chuyển tệp bị gián đoạn: ${e.message}. Các tệp đã chuyển vẫn dùng bình thường; có thể bấm chuyển tiếp.`);
+  }
+  res.redirect('/settings#gdrive');
+});
+
+router.post('/settings/gdrive/disconnect', admin, async (req, res) => {
+  const st = await filestore.status();
+  if (st.driveFiles && req.body.confirm !== '1') {
+    flash(req, 'error', `Còn ${st.driveFiles} tệp đang nằm trên Google Drive – nếu ngắt kết nối sẽ không mở được các tệp này.`);
+    return res.redirect('/settings#gdrive');
+  }
+  await filestore.disconnect();
+  await audit(req, 'update', 'settings', null, 'Ngắt kết nối Google Drive');
+  flash(req, 'success', 'Đã ngắt kết nối Google Drive. Tệp tải lên từ nay lưu trong CSDL.');
+  res.redirect('/settings#gdrive');
 });
 
 router.post('/settings', admin, async (req, res) => {

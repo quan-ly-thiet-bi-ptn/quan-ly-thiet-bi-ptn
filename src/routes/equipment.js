@@ -5,6 +5,7 @@ const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
 const { upload, saveFiles, attachCheckValues, logbookEntries } = require('../services');
 const { storageGuard } = require('../storage');
+const filestore = require('../filestore');
 const { sendCsv, sendXlsx } = require('../xlsx');
 
 const router = express.Router();
@@ -437,9 +438,11 @@ router.post('/equipment/:id/photo', requirePerm('equipment.write'), photoUpload,
     flash(req, 'error', 'Vui lòng chọn ảnh PNG, JPG hoặc WebP.');
     return res.redirect(`/equipment/${e.id}`);
   }
+  const pname = Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 255);
+  const st = await filestore.put({ name: pname, mime: f.mimetype, buffer: f.buffer });
   const r = await db.one(
-    `INSERT INTO attachments (equipment_id, filename, mime, size, data, uploaded_by, category) VALUES ($1, $2, $3, $4, $5, $6, 'photo') RETURNING id`,
-    [e.id, Buffer.from(f.originalname, 'latin1').toString('utf8').slice(0, 255), f.mimetype, f.size, f.buffer, req.user.id],
+    `INSERT INTO attachments (equipment_id, filename, mime, size, data, uploaded_by, category, store, ext_id) VALUES ($1, $2, $3, $4, $5, $6, 'photo', $7, $8) RETURNING id`,
+    [e.id, pname, f.mimetype, f.size, st.data, req.user.id, st.store, st.ext_id],
   );
   await db.query('UPDATE equipment SET photo_attachment_id = $2, updated_at = now() WHERE id = $1', [e.id, r.id]);
   await audit(req, 'upload', 'equipment', e.id, `${e.code}: ảnh thiết bị`);
@@ -449,20 +452,23 @@ router.post('/equipment/:id/photo', requirePerm('equipment.write'), photoUpload,
 
 router.get('/attachments/:id', async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
-  const a = await db.one('SELECT filename, mime, data FROM attachments WHERE id = $1', [req.params.id]);
+  const a = await db.one('SELECT filename, mime, data, store, ext_id FROM attachments WHERE id = $1', [req.params.id]);
   if (!a) return next();
+  let buf;
+  try { buf = await filestore.read(a); } catch (e) { return next(e); }
   const inline = req.query.view === '1' && (a.mime === 'application/pdf' || a.mime.startsWith('image/'));
   res.setHeader('Content-Type', a.mime);
   res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.filename)}`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.send(Buffer.from(a.data));
+  res.send(buf);
 });
 
 router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
-  const a = await db.one('SELECT id, equipment_id, filename FROM attachments WHERE id = $1', [req.params.id]);
+  const a = await db.one('SELECT id, equipment_id, filename, store, ext_id FROM attachments WHERE id = $1', [req.params.id]);
   if (!a) return next();
   await db.query('DELETE FROM attachments WHERE id = $1', [a.id]);
+  await filestore.remove(a);
   await db.query('UPDATE equipment SET photo_attachment_id = NULL WHERE photo_attachment_id = $1', [a.id]);
   await audit(req, 'delete', 'attachment', a.equipment_id, a.filename);
   flash(req, 'success', `Đã xoá tệp ${a.filename}.`);

@@ -103,7 +103,7 @@ async function main() {
     let message = 'Đã xảy ra lỗi. Vui lòng thử lại.';
     if (err.code === 'LIMIT_FILE_SIZE') message = 'Tệp quá lớn (tối đa 10 MB).';
     if (err.code === 'LIMIT_FILE_SIZE' && req.path.startsWith('/backups')) message = 'Tệp sao lưu quá lớn.';
-    if (err.code === 'BAD_FILE_TYPE' || err.code === 'STORAGE_FULL') message = err.message;
+    if (err.code === 'BAD_FILE_TYPE' || err.code === 'STORAGE_FULL' || err.code === 'FILE_STORE') message = err.message;
     res.status(err.status || 500).render('error', { title: 'Lỗi', message });
   });
 

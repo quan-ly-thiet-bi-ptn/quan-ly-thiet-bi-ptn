@@ -344,3 +344,14 @@ CREATE TABLE IF NOT EXISTS plan_approvals (
   note        VARCHAR(300)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_plan_approvals ON plan_approvals (kind, year);
+
+-- Lưu tệp đính kèm trên Google Drive: store = 'db' (trong cột data) hoặc 'gdrive' (ext_id = mã tệp trên Drive).
+ALTER TABLE attachments ADD COLUMN IF NOT EXISTS store VARCHAR(10) NOT NULL DEFAULT 'db';
+ALTER TABLE attachments ADD COLUMN IF NOT EXISTS ext_id VARCHAR(200);
+ALTER TABLE attachments ALTER COLUMN data DROP NOT NULL;
+-- Thông tin bí mật (khoá kết nối Google Drive) – không đưa vào bản sao lưu.
+CREATE TABLE IF NOT EXISTS secrets (
+  key        VARCHAR(60) PRIMARY KEY,
+  value      JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

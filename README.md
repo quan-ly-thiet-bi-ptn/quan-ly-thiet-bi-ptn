@@ -107,11 +107,13 @@ Mỗi lần `git push` lên nhánh `main`, Render tự deploy lại.
 | `BACKUP_AUTO_MAX_FILES_MB` | Không | Bản tự động kèm tệp đính kèm nếu tổng tệp ≤ giá trị này (mặc định 25 MB) |
 | `RESTORE_MAX_MB` | Không | Dung lượng tối đa tệp sao lưu khi khôi phục (mặc định 150 MB) |
 | `STORAGE_LIMIT_MB` | Không | Dung lượng gói CSDL đang dùng (mặc định 512 = Neon miễn phí). Từ 80 % cảnh báo, từ 95 % chặn tải tệp mới |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Không | Bật lưu tệp đính kèm trên Google Drive (OAuth client loại Web application, redirect URI `<BASE_URL>/settings/gdrive/callback`). Sau đó quản trị viên bấm **Cấu hình → Kết nối Google Drive** |
 
 ### Lưu trữ và sao lưu
 
 - Toàn bộ dữ liệu **và tệp đính kèm** nằm trong PostgreSQL (Neon), không nằm trên ổ đĩa của Render → deploy lại / khởi động lại không mất dữ liệu.
 - Gói Neon miễn phí chỉ khoảng 0,5 GB: trang **Sao lưu dữ liệu** hiện dung lượng đã dùng (CSDL, tệp đính kèm, bản sao lưu trên máy chủ). Ảnh chụp được trình duyệt tự thu nhỏ (≤ 1600 px) trước khi tải lên; bản sao lưu tự động không kèm tệp khi CSDL đã dùng trên 80 %.
+- **Lưu tệp trên Google Drive** (khuyên dùng): khai báo 2 biến GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET rồi kết nối ở trang Cấu hình bằng tài khoản Google riêng của phần mềm. Tệp mới lưu vào thư mục “QLTB-PTN – Tệp đính kèm” (phạm vi `drive.file`: phần mềm chỉ thấy tệp do nó tạo); nút “Chuyển … tệp sang Drive” chuyển dần tệp cũ. Xoá tệp trong phần mềm → tệp vào Thùng rác Drive. Bản sao lưu tải về máy vẫn gồm đủ tệp; bản lưu trên máy chủ chỉ kèm tệp còn nằm trong CSDL.
 - **Sao lưu dữ liệu** (menu của Quản trị viên): tải về 1 tệp `.zip` (dữ liệu JSON + tệp đính kèm), khôi phục từ tệp `.zip`. Trước khi khôi phục, hệ thống tự lưu bản "Trước khi khôi phục".
 - Sao lưu tự động hằng tuần, giữ 4 bản gần nhất trên máy chủ. Các bản này nằm trong cùng CSDL nên **vẫn cần tải bản sao lưu về máy định kỳ** (khuyến nghị hằng tháng) để phòng sự cố tài khoản Neon.
 - Gói miễn phí của Render "ngủ" sau 15 phút không truy cập (lần mở đầu chờ ~50 giây). Để giữ thức: tạo giám sát miễn phí trên [UptimeRobot](https://uptimerobot.com) gọi `https://<tên-ứng-dụng>.onrender.com/healthz` mỗi 5 phút, hoặc nâng gói Starter.

@@ -13,8 +13,8 @@ async function storageUsage({ fresh = false } = {}) {
   if (!fresh && cached && Date.now() - cachedAt < 5 * 60 * 1000) return cached;
   const r = await db.one(
     `SELECT pg_database_size(current_database())::bigint AS db,
-            (SELECT COALESCE(SUM(size), 0) FROM attachments)::bigint AS files,
-            (SELECT COUNT(*) FROM attachments)::int AS file_count,
+            (SELECT COALESCE(SUM(size), 0) FROM attachments WHERE store = 'db')::bigint AS files,
+            (SELECT COUNT(*) FROM attachments WHERE store = 'db')::int AS file_count,
             (SELECT COALESCE(SUM(size), 0) FROM backups)::bigint AS backups,
             (SELECT COUNT(*) FROM backups)::int AS backup_count`);
   const limit = limitBytes();
@@ -38,6 +38,7 @@ async function storageGuard(req, res, next) {
     const files = req.files || (req.file ? [req.file] : []);
     const incoming = files.reduce((s, f) => s + (f.size || 0), 0);
     if (!incoming) return next();
+    if (await require('./filestore').active()) return next(); // tệp sẽ lưu trên Google Drive
     const u = await storageUsage({ fresh: true });
     if (u.used + incoming > u.limit * BLOCK) {
       const err = new Error(`Dung lượng lưu trữ gần đầy (${fmtBytes(u.used)} / ${fmtBytes(u.limit)}). Không thể tải thêm tệp – báo quản trị viên xoá bớt bản sao lưu / tệp cũ hoặc nâng gói lưu trữ.`);

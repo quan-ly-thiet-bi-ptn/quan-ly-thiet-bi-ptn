@@ -30,4 +30,35 @@
   <p class="help mt-1">Đang tạm ẩn – tình trạng thiết bị được thể hiện qua Sổ theo dõi thiết bị (QF 16-03). Bật lại khi áp dụng IoT; dữ liệu nhật ký cũ vẫn được giữ.</p>
   <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu cấu hình</button></div>
 </form>
+
+<section class="card mt-4" id="gdrive">
+  <h2 class="card-title"><%- icon('link') %> Lưu tệp đính kèm trên Google Drive</h2>
+  <p class="small muted">Giấy chứng nhận, biên bản, ảnh thiết bị được lưu trên Google Drive của tài khoản riêng cho phần mềm thay vì trong CSDL (gói miễn phí chỉ khoảng 0,5 GB). Người dùng xem / tải tệp như bình thường, không cần đăng nhập Google. Phần mềm chỉ được quyền với các tệp do chính nó tạo trong thư mục “QLTB-PTN – Tệp đính kèm”.</p>
+  <% if (!gd.configured) { %>
+    <div class="alert alert-info mt-3" role="status"><%- icon('alert') %><span>Chưa bật. Cần khai báo biến môi trường <code>GOOGLE_CLIENT_ID</code> và <code>GOOGLE_CLIENT_SECRET</code> (tạo trong Google Cloud Console, loại “Web application”) với địa chỉ chuyển hướng:<br><code><%= gdRedirect %></code></span></div>
+  <% } else if (!gd.connected) { %>
+    <p class="mt-3">Trạng thái: <strong>chưa kết nối</strong>. Địa chỉ chuyển hướng đã khai báo trong Google Cloud phải là <code><%= gdRedirect %></code>.</p>
+    <div class="actions mt-3"><a class="btn btn-primary" href="/settings/gdrive/connect"><%- icon('link') %> Kết nối Google Drive</a></div>
+    <p class="help mt-1">Đăng nhập đúng tài khoản Google dành riêng cho phần mềm rồi bấm Cho phép.</p>
+  <% } else { %>
+    <p class="mt-3">Trạng thái: <span class="badge tone-success">Đã kết nối</span> <strong><%= gd.email || '' %></strong><% if (gd.connectedAt) { %> <span class="muted small">từ <%= h.fmtDate(gd.connectedAt) %></span><% } %></p>
+    <p>Trên Google Drive: <strong><%= gd.driveFiles %></strong> tệp (<%= fmtBytes(gd.driveBytes) %>) · Còn trong CSDL: <strong><%= gd.dbFiles %></strong> tệp (<%= fmtBytes(gd.dbBytes) %>).</p>
+    <div class="actions mt-3">
+      <a class="btn" href="https://drive.google.com/drive/folders/<%= encodeURIComponent(gd.folderId) %>" target="_blank" rel="noopener"><%- icon('link') %> Mở thư mục trên Drive</a>
+      <% if (gd.dbFiles) { %>
+      <form method="post" action="/settings/gdrive/migrate">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-primary" type="submit"><%- icon('upload') %> Chuyển <%= gd.dbFiles %> tệp trong CSDL sang Drive</button>
+      </form>
+      <% } %>
+      <form method="post" action="/settings/gdrive/disconnect" data-confirm="Ngắt kết nối Google Drive?<%= gd.driveFiles ? ' ' + gd.driveFiles + ' tệp đang nằm trên Drive sẽ không mở được cho tới khi kết nối lại đúng tài khoản này.' : '' %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="confirm" value="1">
+        <button class="btn btn-danger" type="submit"><%- icon('x') %> Ngắt kết nối</button>
+      </form>
+    </div>
+    <p class="help mt-1">Xoá tệp trong phần mềm sẽ chuyển tệp vào Thùng rác của Drive (khôi phục được trong 30 ngày). Không xoá / di chuyển tệp trực tiếp trên Drive. Bản sao lưu tải về máy vẫn gồm đầy đủ tệp.</p>
+  <% } %>
+</section>
+</form>
 <%- include('../partials/bottom') %>
