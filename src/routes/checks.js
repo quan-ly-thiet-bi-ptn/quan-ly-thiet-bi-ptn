@@ -176,38 +176,72 @@ router.post('/checks/:id/delete', requirePerm('check.manage'), async (req, res, 
 });
 
 // ---------- D3: bảng tháng theo bố cục biểu mẫu giấy ----------
-async function monthData(req) {
+// Kỳ in sổ theo dõi: tháng (kiểm tra hằng ngày / tuần) hoặc cả năm (kiểm tra 1–12 tháng/lần).
+const DAILY = ['daily', 'weekly', '2w'];
+function readPeriod(q, eq) {
+  const today = h.todayVN();
+  let period = ['month', 'year'].includes(q.period) ? q.period : null;
+  if (!period) period = /^\d{4}-\d{2}$/.test(q.month || '') || DAILY.includes(eq.intermediate_check_interval) ? 'month' : 'year';
+  if (period === 'month') {
+    const month = /^\d{4}-\d{2}$/.test(q.month || '') ? q.month : today.slice(0, 7);
+    const [y, m] = month.split('-').map(Number);
+    const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+    const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+    return { period, key: month, fmt: 'YYYY-MM', label: `Tháng ${String(m).padStart(2, '0')}/${y}`, prev: `month=${prev}`, next: `month=${next}`, other: `period=year&year=${y}`, otherLabel: `Cả năm ${y}` };
+  }
+  const y = /^\d{4}$/.test(q.year || '') ? Number(q.year) : Number((q.month || today).slice(0, 4));
+  return { period, key: String(y), fmt: 'YYYY', label: `Năm ${y}`, prev: `period=year&year=${y - 1}`, next: `period=year&year=${y + 1}`, other: `period=month&month=${y === Number(today.slice(0, 4)) ? today.slice(0, 7) : y + '-01'}`, otherLabel: 'Theo tháng' };
+}
+
+async function columnsFor(rows, tpl) {
+  // Cột = các chỉ tiêu (theo thứ tự xuất hiện), mỗi chỉ tiêu: giá trị cài đặt/chuẩn + giá trị đo được.
+  const items = [];
+  rows.forEach((k) => k.values.forEach((v) => { if (!items.find((x) => x.name === v.name)) items.push(v); }));
+  if (!items.length && tpl) items.push(...await db.many('SELECT * FROM check_template_items WHERE template_id = $1 ORDER BY seq', [tpl.id]));
+  return items;
+}
+
+async function printData(req) {
   const eqId = h.intOrNull(req.query.equipment_id);
-  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : h.todayVN().slice(0, 7);
   const eq = eqId ? await db.one('SELECT * FROM equipment WHERE id = $1', [eqId]) : null;
   if (!eq) return null;
+  const per = readPeriod(req.query, eq);
   const checks = await db.many(
     `SELECT k.*, u.full_name AS performed_by_name, t.title AS tpl_title FROM checks k
      LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id
-     WHERE k.equipment_id = $1 AND to_char(k.performed_at AT TIME ZONE '${h.TZ}', 'YYYY-MM') = $2
-     ORDER BY k.performed_at`, [eq.id, month]);
+     WHERE k.equipment_id = $1 AND to_char(k.performed_at AT TIME ZONE '${h.TZ}', '${per.fmt}') = $2
+     ORDER BY k.performed_at, k.id`, [eq.id, per.key]);
   await attachCheckValues(checks);
   const tplId = h.intOrNull(req.query.template_id) || eq.check_template_id || (checks[0] && checks[0].template_id);
   const tpl = tplId ? await db.one('SELECT * FROM check_templates WHERE id = $1', [tplId]) : null;
   const rows = tpl ? checks.filter((k) => !k.template_id || k.template_id === tpl.id) : checks;
-  // Cột = các chỉ tiêu (theo thứ tự xuất hiện).
-  const names = [];
-  rows.forEach((k) => k.values.forEach((v) => { if (!names.includes(v.name)) names.push(v.name); }));
-  if (!names.length && tpl) (await db.many('SELECT name FROM check_template_items WHERE template_id = $1 ORDER BY seq', [tpl.id])).forEach((r) => names.push(r.name));
-  const [y, m] = month.split('-').map(Number);
-  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return { eq, month, tpl, rows, names, days, y, m };
+  return { eq, per, tpl, rows, items: await columnsFor(rows, tpl), single: false };
 }
 
 router.get('/checks/print', async (req, res, next) => {
-  const d = await monthData(req);
+  const d = await printData(req);
   if (!d) return next();
   res.render('checks/print', d);
 });
 
+// In phiếu cho một lần kiểm tra.
+router.get('/checks/:id/print', async (req, res, next) => {
+  if (!/^\d+$/.test(req.params.id)) return next();
+  const k = await db.one(
+    `SELECT k.*, u.full_name AS performed_by_name, t.title AS tpl_title FROM checks k
+     LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id WHERE k.id = $1`, [req.params.id]);
+  if (!k) return next();
+  await attachCheckValues([k]);
+  const eq = await db.one('SELECT * FROM equipment WHERE id = $1', [k.equipment_id]);
+  const tpl = k.template_id ? await db.one('SELECT * FROM check_templates WHERE id = $1', [k.template_id]) : null;
+  const per = { label: h.fmtDateTime(k.performed_at) };
+  res.render('checks/print', { eq, per, tpl, rows: [k], items: await columnsFor([k], tpl), single: true });
+});
+
 router.get('/checks/export.xlsx', async (req, res, next) => {
-  const d = await monthData(req);
+  const d = await printData(req);
   if (!d) return next();
+  d.names = d.items.map((x) => x.name);
   const columns = [{ header: 'Ngày', width: 16 }];
   d.names.forEach((n) => { columns.push({ header: `${n} – chuẩn/cài đặt`, width: 14 }, { header: `${n} – đo được`, width: 14 }, { header: `${n} – sai số`, width: 12 }); });
   columns.push({ header: 'Sai số / giới hạn cho phép', width: 22 }, { header: 'Đánh giá', width: 12 }, { header: 'Người kiểm tra', width: 22 }, { header: 'Ghi chú', width: 30 });
@@ -224,7 +258,7 @@ router.get('/checks/export.xlsx', async (req, res, next) => {
     r.push(lim.join('; '), h.labels.checkResult[k.result], k.performed_by_name || '', k.notes || '');
     return r;
   });
-  sendXlsx(res, `kiem-tra-${d.eq.code.replace(/[^\p{L}\p{N}-]+/gu, '_')}-${d.month}.xlsx`, [{ name: d.month, columns, rows }]);
+  sendXlsx(res, `kiem-tra-${d.eq.code.replace(/[^\p{L}\p{N}-]+/gu, '_')}-${d.per.key}.xlsx`, [{ name: d.per.key, columns, rows }]);
 });
 
 // ---------- D2: quản lý mẫu phiếu ----------

@@ -208,7 +208,7 @@
   <div class="card-head">
     <h2 class="card-title">Kết quả kiểm tra giữa kỳ / hằng ngày (200 lần gần nhất)</h2>
     <div class="actions">
-      <a class="btn btn-sm" href="/checks/print?equipment_id=<%= e.id %>&month=<%= today.slice(0, 7) %>" target="_blank" rel="noopener"><%- icon('printer', 16) %> In bảng tháng</a>
+      <a class="btn btn-sm" href="/checks/print?equipment_id=<%= e.id %>" target="_blank" rel="noopener"><%- icon('printer', 16) %> In sổ theo dõi</a>
       <% if (canCheck) { %><a class="btn btn-primary btn-sm" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('plus', 16) %> Ghi kết quả kiểm tra</a><% } %>
     </div>
   </div>

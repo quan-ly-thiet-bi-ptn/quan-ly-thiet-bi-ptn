@@ -342,3 +342,10 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--tone-d
   .print-table th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .check-limits .form-grid input { min-width: 0; width: 100%; }
+/* Sổ theo dõi kiểm tra (QF 16-09 … 16-20) */
+.print-period { text-align: center; margin: -4px 0 8px; font-style: italic; }
+.print-fields p { margin: 4px 0; }
+.print-fields .indent { padding-left: 24px; }
+.print-fields .fill { display: inline-block; min-width: 120px; border-bottom: 1px dotted #000; padding: 0 4px; }
+.log-table td { height: 26px; }
+.log-table .note-row td { text-align: left; font-style: italic; }

@@ -12,7 +12,7 @@
         <td class="small"><%= (k.values || []).map((x) => `${x.name}: ${h.fmtNum(x.measured)}${x.unit ? ' ' + x.unit : ''}${x.ok === false ? ' ✗' : ''}`).join(' · ') %><% if (k.notes) { %><div class="cell-sub prewrap"><%= k.notes %></div><% } %></td>
         <td><span class="badge tone-<%= L.checkResultTone[k.result] %>"><%= L.checkResult[k.result] %></span></td>
         <td><%= k.performed_by_name || '—' %></td>
-        <td><% if (can('check.manage')) { %>
+        <td class="nowrap"><a class="btn btn-sm btn-ghost" href="/checks/<%= k.id %>/print" target="_blank" rel="noopener" aria-label="In phiếu lần kiểm tra này"><%- icon('printer', 16) %></a><% if (can('check.manage')) { %>
           <form method="post" action="/checks/<%= k.id %>/delete" class="inline-form" data-confirm="Xoá kết quả kiểm tra này?">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá kết quả kiểm tra"><%- icon('trash', 16) %></button>
