@@ -51,6 +51,7 @@
             <td class="nowrap"><%= h.fmtDate(c.due_date) || '—' %></td>
             <td><% if (c.approved_at) { %><span class="badge tone-success">Đã duyệt</span><% } else if (c.type !== 'intermediate_check') { %><span class="badge tone-warning">Chờ duyệt</span><% } %></td>
             <td><div class="row-actions">
+              <% if (c.file_count > 0) { %><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/files" aria-label="Tải giấy chứng nhận hiệu chuẩn<%= c.file_count > 1 ? ' (' + c.file_count + ' tệp, .zip)' : '' %>" title="Tải giấy chứng nhận<%= c.file_count > 1 ? ' (' + c.file_count + ' tệp)' : '' %>"><%- icon('download', 16) %></a><% } %>
               <a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/print" target="_blank" rel="noopener" aria-label="In QF 16-06"><%- icon('printer', 16) %></a>
               <% if (!c.approved_at && c.type !== 'intermediate_check' && can('calibration.approve')) { %>
               <form method="post" action="/calibrations/<%= c.id %>/approve" class="inline-form" data-confirm="Phê duyệt đánh giá hiệu chuẩn <%= c.code %> ngày <%= h.fmtDate(c.performed_date) %>?">

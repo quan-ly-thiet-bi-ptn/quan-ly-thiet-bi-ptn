@@ -49,10 +49,13 @@
             <td class="nowrap"><%= h.fmtDate(m.reported_date) %><% if (m.performed_date) { %><div class="cell-sub">Xong: <%= h.fmtDate(m.performed_date) %></div><% } %></td>
             <td><a class="cell-title mono" href="/equipment/<%= m.equipment_id %>?tab=maintenance"><%= m.code %></a><div class="cell-sub"><%= m.name %></div></td>
             <td><span class="badge no-dot tone-<%= L.maintKindTone[m.kind] %>"><%= L.maintKind[m.kind] %></span></td>
-            <td><div class="cell-title"><%= m.title %></div><div class="cell-sub">Người ghi nhận: <%= m.created_by_name || '—' %></div></td>
+            <td><div class="cell-title"><%= m.title %></div><div class="cell-sub">Người ghi nhận: <%= m.created_by_name || '—' %><%= m.file_count > 0 ? ' · ' + m.file_count + ' tệp đính kèm' : '' %></div></td>
             <td><span class="badge tone-<%= L.maintStatusTone[m.status] %>"><%= L.maintStatus[m.status] %></span></td>
             <td class="num"><%= h.fmtMoney(m.cost) || '—' %></td>
-            <td><% if (can('maintenance.write')) { %><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/edit" aria-label="Xử lý / sửa"><%- icon('edit', 16) %></a></div><% } %></td>
+            <td><div class="row-actions">
+              <% if (m.file_count > 0) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/files" aria-label="Tải phiếu bảo trì<%= m.file_count > 1 ? ' (' + m.file_count + ' tệp, .zip)' : '' %>" title="Tải phiếu bảo trì<%= m.file_count > 1 ? ' (' + m.file_count + ' tệp)' : '' %>"><%- icon('download', 16) %></a><% } %>
+              <% if (can('maintenance.write')) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/edit" aria-label="Xử lý / sửa"><%- icon('edit', 16) %></a><% } %>
+            </div></td>
           </tr>
         <% }) %>
       </tbody>

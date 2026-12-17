@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
-const { upload, saveFiles, recomputeNextCalibration } = require('../services');
+const { upload, saveFiles, recomputeNextCalibration, sendRecordFiles } = require('../services');
 const { storageGuard } = require('../storage');
 
 const router = express.Router();
@@ -228,6 +228,18 @@ router.post('/calibrations/:id/approve', requirePerm('calibration.approve'), asy
   await audit(req, 'approve', 'calibration', c.id, `${eq.code}: ${c.performed_date} – ${h.labels.calResult[c.result]}`);
   flash(req, 'success', `Đã phê duyệt đánh giá hiệu chuẩn ${eq.code} ngày ${h.fmtDate(c.performed_date)}.`);
   res.redirect(req.body.back === 'pending' ? '/calibrations?view=pending' : `/equipment/${c.equipment_id}?tab=calibration`);
+});
+
+// Tải giấy chứng nhận hiệu chuẩn (các tệp đính kèm của bản ghi).
+router.get('/calibrations/:id/files', async (req, res, next) => {
+  if (!/^\d+$/.test(req.params.id)) return next();
+  const c = await db.one('SELECT c.id, c.equipment_id, c.performed_date, c.certificate_no, e.code FROM calibrations c JOIN equipment e ON e.id = c.equipment_id WHERE c.id = $1', [req.params.id]);
+  if (!c) return next();
+  try {
+    if (await sendRecordFiles(res, 'calibration_id', c.id, `GCN-${c.code}-${h.fmtDate(c.performed_date).replace(/\//g, '-')}`)) return;
+  } catch (e) { return next(e); }
+  flash(req, 'error', 'Bản ghi hiệu chuẩn này chưa có giấy chứng nhận đính kèm.');
+  res.redirect(`/equipment/${c.equipment_id}?tab=calibration`);
 });
 
 // C2 / G6: in phiếu đánh giá kết quả hiệu chuẩn theo bố cục QF 16-06.

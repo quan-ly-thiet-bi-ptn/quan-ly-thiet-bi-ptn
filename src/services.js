@@ -69,6 +69,28 @@ async function saveFiles(files, { equipmentId, calibrationId = null, maintenance
   }
 }
 
+// Tải hồ sơ đính kèm của 1 bản ghi hiệu chuẩn / bảo trì: 1 tệp thì tải thẳng, nhiều tệp thì gộp .zip.
+async function sendRecordFiles(res, where, id, zipBase) {
+  const rows = await db.many(`SELECT id, filename, mime, data, store, ext_id FROM attachments WHERE ${where} = $1 ORDER BY id`, [id]);
+  if (!rows.length) return false;
+  if (rows.length === 1) { res.redirect(`/attachments/${rows[0].id}`); return true; }
+  const filestore = require('./filestore');
+  const files = {};
+  for (const r of rows) {
+    const buf = await filestore.read(r);
+    const clean = r.filename.replace(/[\\/:*?"<>|]/g, '_');
+    let name = clean;
+    for (let i = 2; files[name]; i++) name = clean.replace(/(\.[^.]*)?$/, (ext) => ` (${i})${ext}`);
+    files[name] = new Uint8Array(buf);
+  }
+  const { zipSync } = require('fflate');
+  const zip = Buffer.from(zipSync(files, { level: 0 }));
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(zipBase.replace(/[\\/:*?"<>|]/g, '_') + '.zip')}`);
+  res.send(zip);
+  return true;
+}
+
 // Gắn các giá trị đo (check_values) vào danh sách kết quả kiểm tra.
 async function attachCheckValues(checks) {
   if (!checks.length) return checks;
@@ -148,4 +170,4 @@ async function logbookEntries(eq, { year = null, routine = false } = {}) {
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : t(a) - t(b)));
 }
 
-module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles, attachCheckValues, logbookEntries };
+module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles, attachCheckValues, logbookEntries, sendRecordFiles };

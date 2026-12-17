@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
-const { upload, saveFiles, recomputeNextMaintenance } = require('../services');
+const { upload, saveFiles, recomputeNextMaintenance, sendRecordFiles } = require('../services');
 const { storageGuard } = require('../storage');
 const { releaseEvidence } = require('./equipment');
 
@@ -27,7 +27,8 @@ router.get('/maintenance', async (req, res) => {
        ORDER BY next_maintenance_date ASC NULLS LAST, ${h.eqOrder('')}`, [q, like]);
   } else {
     rows = await db.many(
-      `SELECT m.*, e.code, e.name, u.full_name AS created_by_name FROM maintenance m
+      `SELECT m.*, e.code, e.name, u.full_name AS created_by_name,
+         (SELECT COUNT(*) FROM attachments a WHERE a.maintenance_id = m.id) AS file_count FROM maintenance m
        JOIN equipment e ON e.id = m.equipment_id LEFT JOIN users u ON u.id = m.created_by
        WHERE ($1 = '' OR e.code ILIKE $2 OR e.name ILIKE $2 OR m.title ILIKE $2)
        ${view === 'open' ? "AND m.status <> 'done'" : ''}
@@ -197,6 +198,18 @@ router.post('/maintenance/:id/release', requirePerm('release.approve'), async (r
   await audit(req, 'release', 'equipment', eq.id, `${eq.code}: đưa trở lại sử dụng (phiếu #${m.id}), căn cứ ${proof}`);
   flash(req, 'success', `Đã đưa ${eq.code} trở lại sử dụng.`);
   res.redirect(`/equipment/${eq.id}?tab=maintenance`);
+});
+
+// Tải phiếu bảo trì / sửa chữa (các tệp đính kèm của bản ghi).
+router.get('/maintenance/:id/files', async (req, res, next) => {
+  if (!/^\d+$/.test(req.params.id)) return next();
+  const m = await db.one('SELECT m.id, m.equipment_id, m.reported_date, e.code FROM maintenance m JOIN equipment e ON e.id = m.equipment_id WHERE m.id = $1', [req.params.id]);
+  if (!m) return next();
+  try {
+    if (await sendRecordFiles(res, 'maintenance_id', m.id, `BaoTri-${m.code}-${h.fmtDate(m.reported_date).replace(/\//g, '-')}`)) return;
+  } catch (e) { return next(e); }
+  flash(req, 'error', 'Bản ghi bảo trì này chưa có phiếu đính kèm.');
+  res.redirect(`/equipment/${m.equipment_id}?tab=maintenance`);
 });
 
 // In phiếu: sự cố → QF 16-07 (Phiếu báo hư); sửa chữa → QF 16-08 (Phiếu kiểm tra, sửa chữa, hiệu chuẩn).

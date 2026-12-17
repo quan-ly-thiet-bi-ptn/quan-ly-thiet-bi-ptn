@@ -316,7 +316,8 @@ router.get('/equipment/:id', async (req, res, next) => {
                (SELECT COUNT(*) FROM attachments a WHERE a.calibration_id = c.id) AS file_count
              FROM calibrations c LEFT JOIN users u ON u.id = c.created_by
              WHERE c.equipment_id = $1 ORDER BY c.performed_date DESC, c.id DESC`, [e.id]),
-    db.many(`SELECT m.*, u.full_name AS created_by_name FROM maintenance m LEFT JOIN users u ON u.id = m.created_by
+    db.many(`SELECT m.*, u.full_name AS created_by_name,
+               (SELECT COUNT(*) FROM attachments a WHERE a.maintenance_id = m.id) AS file_count FROM maintenance m LEFT JOIN users u ON u.id = m.created_by
              WHERE m.equipment_id = $1 ORDER BY m.reported_date DESC, m.id DESC`, [e.id]),
     db.many(`SELECT l.*, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id
              WHERE l.equipment_id = $1 ORDER BY l.start_at DESC LIMIT 100`, [e.id]),
