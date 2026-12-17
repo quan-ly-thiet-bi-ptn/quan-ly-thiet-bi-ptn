@@ -11,7 +11,7 @@ const router = express.Router();
 
 const KINDS = {
   calibrations: {
-    perm: 'calibration.write', col: 'calibration_id', tab: 'calibration',
+    perm: 'calibration.write', col: 'calibration_id', tab: 'calibration', upload: false, // tải lên trong form sửa bản ghi
     heading: 'Giấy chứng nhận hiệu chuẩn', section: 'Hiệu chuẩn', sectionUrl: '/calibrations',
     load: (id) => db.one(`SELECT c.id, c.equipment_id, c.performed_date AS date, c.type, c.provider, c.certificate_no, e.code, e.name
                           FROM calibrations c JOIN equipment e ON e.id = c.equipment_id WHERE c.id = $1`, [id]),
@@ -19,7 +19,7 @@ const KINDS = {
     accept: '.pdf,.png,.jpg,.jpeg,.webp',
   },
   maintenance: {
-    perm: 'maintenance.write', col: 'maintenance_id', tab: 'maintenance',
+    perm: 'maintenance.write', col: 'maintenance_id', tab: 'maintenance', upload: true,
     heading: 'Phiếu bảo trì / sửa chữa', section: 'Bảo trì & sự cố', sectionUrl: '/maintenance',
     load: (id) => db.one(`SELECT m.id, m.equipment_id, m.reported_date AS date, m.kind, m.title, e.code, e.name
                           FROM maintenance m JOIN equipment e ON e.id = m.equipment_id WHERE m.id = $1`, [id]),
@@ -40,11 +40,11 @@ for (const [base, k] of Object.entries(KINDS)) {
        LEFT JOIN users u ON u.id = a.uploaded_by WHERE a.${k.col} = $1 ORDER BY a.id`, [r.id]);
     res.render('records/files', {
       title: `${k.heading} – ${r.code}`, k, r, files, action: url(r.id), canWrite: can(req.user, k.perm),
-      summary: k.describe(r), back: `/equipment/${r.equipment_id}?tab=${k.tab}`,
+      summary: k.describe(r), editUrl: `/${base}/${r.id}/edit`, back: `/equipment/${r.equipment_id}?tab=${k.tab}`,
     });
   });
 
-  router.post(`/${base}/:id/attach`, requirePerm(k.perm), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res, next) => {
+  if (k.upload) router.post(`/${base}/:id/attach`, requirePerm(k.perm), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res, next) => {
     const r = await loadRec(req);
     if (!r) return next();
     const n = (req.files || []).filter((f) => f && f.size).length;

@@ -8,7 +8,10 @@
   <div class="actions"><a class="btn" href="<%= back %>">Quay lại</a></div>
 </div>
 <section class="card card-flush">
-  <% if (canWrite) { %>
+  <% if (canWrite && !k.upload) { %>
+  <p class="filters small muted">Tải giấy chứng nhận lên trong <a href="<%= editUrl %>">form sửa bản ghi</a>.</p>
+  <% } %>
+  <% if (canWrite && k.upload) { %>
   <form class="filters" method="post" action="<%= action %>" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="field field-grow">
