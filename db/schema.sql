@@ -355,3 +355,9 @@ CREATE TABLE IF NOT EXISTS secrets (
   value      JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Thiết bị truyền chuẩn: được chọn làm "Thiết bị kiểm tra" trong phiếu kiểm tra (tự lấy ngày HC, tem HC).
+ALTER TABLE equipment ADD COLUMN IF NOT EXISTS reference_standard BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS reference_ids INTEGER[];
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS reference_note VARCHAR(200);
+ALTER TABLE checks ALTER COLUMN reference_equipment TYPE VARCHAR(1000);

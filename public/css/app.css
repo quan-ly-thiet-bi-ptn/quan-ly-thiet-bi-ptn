@@ -383,3 +383,13 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--tone-d
 .check-danger { color: var(--tone-danger-fg); }
 .check-danger input { accent-color: var(--tone-danger-fg); margin-top: 0; }
 .mt-2 { margin-top: 8px; }
+
+/* Phiếu kiểm tra: chọn thiết bị truyền chuẩn */
+.ref-pick { border: 1px solid var(--color-border); border-radius: 10px; padding: var(--space-3) var(--space-4); margin: 0; }
+.ref-pick legend { padding: 0 6px; font-weight: 600; font-size: .92rem; }
+.ref-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-2) var(--space-4); }
+.ref-item { padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: #fcfcfe; }
+.ref-item:has(input:checked) { border-color: var(--color-primary); background: #f5f3ff; }
+.ref-item.is-over { border-color: var(--tone-danger-bd); }
+.ref-name { display: block; font-weight: 500; }
+.ref-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .85rem; color: var(--color-muted-fg); }

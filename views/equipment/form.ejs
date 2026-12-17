@@ -49,6 +49,7 @@
       <div class="field"><label for="purchase_date">Năm nhận / Ngày trang bị</label><input id="purchase_date" name="purchase_date" value="<%= fd('purchase_date') %>" maxlength="20" placeholder="VD: 2019 · 03/2019 · 15/03/2019"<%- help('purchase_date') %><small class="help" id="purchase_date-help">Chỉ biết năm thì nhập năm, VD: 2019.</small><%- err('purchase_date') %></div>
       <div class="field"><label for="in_service_date">Năm / ngày đưa vào sử dụng</label><input id="in_service_date" name="in_service_date" value="<%= fd('in_service_date') %>" maxlength="20" placeholder="VD: 2019 · 03/2019 · 15/03/2019"<%- help('in_service_date') %><small class="help" id="in_service_date-help">Chỉ biết năm thì nhập năm, VD: 2019.</small><%- err('in_service_date') %></div>
       <label class="check span-2"><input type="checkbox" name="rarely_used" value="1"<%= e.rarely_used ? ' checked' : '' %>> <span>Thiết bị ít sử dụng (đưa vào kế hoạch vận hành QF 16-21)</span></label>
+      <label class="check span-2"><input type="checkbox" name="reference_standard" value="1"<%= e.reference_standard ? ' checked' : '' %>> <span>Thiết bị truyền chuẩn (quả cân chuẩn, nhiệt kế chuẩn…): được chọn làm “Thiết bị kiểm tra” trong phiếu kiểm tra</span></label>
     </div>
   </fieldset>
   <fieldset class="form-section">

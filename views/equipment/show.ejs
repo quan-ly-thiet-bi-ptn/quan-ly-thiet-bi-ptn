@@ -101,7 +101,7 @@
       <%- dd('Phạm vi đo', e.measuring_range) %>
       <%- dd('Độ chính xác', e.accuracy) %>
       <%- dd('Yêu cầu độ chính xác', e.acceptance_criteria, 'prewrap') %>
-      <dt>Yêu cầu</dt><dd><%= [e.requires_calibration && 'Hiệu chuẩn', e.requires_intermediate_check && 'Kiểm tra giữa kỳ', e.requires_maintenance && 'Bảo trì', e.rarely_used && 'Thiết bị ít sử dụng'].filter(Boolean).join(' · ') || 'Không có' %></dd>
+      <dt>Yêu cầu</dt><dd><%= [e.requires_calibration && 'Hiệu chuẩn', e.requires_intermediate_check && 'Kiểm tra giữa kỳ', e.requires_maintenance && 'Bảo trì', e.rarely_used && 'Thiết bị ít sử dụng', e.reference_standard && 'Thiết bị truyền chuẩn'].filter(Boolean).join(' · ') || 'Không có' %></dd>
       <% if (e.specs) { %><dt>Thông số khác</dt><dd class="prewrap"><%= e.specs %></dd><% } %>
       <% if (e.notes) { %><dt>Ghi chú</dt><dd class="prewrap"><%= e.notes %></dd><% } %>
       <dt>Cập nhật lần cuối</dt><dd><%= h.fmtDateTime(e.updated_at) %></dd>

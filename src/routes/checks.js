@@ -57,16 +57,38 @@ function evalItem(it) {
   return null;
 }
 
+// Thiết bị truyền chuẩn để chọn làm "Thiết bị kiểm tra", kèm lần hiệu chuẩn / kiểm định gần nhất (ngày HC, tem HC).
+async function referenceStandards(exceptId) {
+  return db.many(
+    `SELECT e.id, e.code, e.name, e.status, e.next_calibration_date, c.performed_date AS cal_date, c.label_no, c.certificate_no
+     FROM equipment e
+     LEFT JOIN LATERAL (SELECT performed_date, label_no, certificate_no FROM calibrations
+                        WHERE equipment_id = e.id AND type <> 'intermediate_check' ORDER BY performed_date DESC, id DESC LIMIT 1) c ON TRUE
+     WHERE e.reference_standard AND e.status <> 'retired' AND e.id <> $1
+     ORDER BY ${h.eqOrder('e')}`, [exceptId || 0]);
+}
+
+// Dòng ghi vào phiếu: "Tên (mã) – HC dd/mm/yyyy, tem XXX".
+function refText(r) {
+  const cal = [r.cal_date ? `HC ${h.fmtDate(r.cal_date)}` : 'chưa có HC', r.label_no ? `tem ${r.label_no}` : (r.certificate_no ? `GCN ${r.certificate_no}` : '')].filter(Boolean).join(', ');
+  return `${r.name} (${r.code}) – ${cal}`;
+}
+
 async function formItems(eqId, templateId) {
-  if (!templateId) return { items: [], reference: '' };
+  if (!templateId) {
+    const last = await db.one('SELECT reference_ids, reference_note FROM checks WHERE equipment_id = $1 AND reference_ids IS NOT NULL ORDER BY performed_at DESC LIMIT 1', [eqId]);
+    return { items: [], reference_ids: last ? last.reference_ids : [], reference_note: last ? last.reference_note || '' : '' };
+  }
   // Lấy giá trị chuẩn / sai số của lần kiểm tra trước (cùng thiết bị, cùng mẫu phiếu) để nhập nhanh.
-  const last = await db.one('SELECT id, reference_equipment FROM checks WHERE equipment_id = $1 AND template_id = $2 ORDER BY performed_at DESC LIMIT 1', [eqId, templateId]);
+  const last = await db.one('SELECT id, reference_equipment, reference_ids, reference_note FROM checks WHERE equipment_id = $1 AND template_id = $2 ORDER BY performed_at DESC LIMIT 1', [eqId, templateId]);
+  // Phiếu cũ (trước khi có danh sách chọn) chỉ có chữ → đưa vào ô "Khác".
+  const ref = last ? { reference_ids: last.reference_ids || [], reference_note: last.reference_ids ? (last.reference_note || '') : (last.reference_equipment || '') } : { reference_ids: [], reference_note: '' };
   if (last) {
     const items = await db.many('SELECT name, unit, target, tolerance, min_value, max_value FROM check_values WHERE check_id = $1 ORDER BY seq, id', [last.id]);
-    if (items.length) return { items, reference: last.reference_equipment || '' };
+    if (items.length) return { items, ...ref };
   }
   const items = await db.many('SELECT name, unit, target, tolerance, min_value, max_value FROM check_template_items WHERE template_id = $1 ORDER BY seq, id', [templateId]);
-  return { items, reference: last ? last.reference_equipment || '' : '' };
+  return { items, ...ref };
 }
 
 async function renderNew(req, res, status, k, errors) {
@@ -75,15 +97,16 @@ async function renderNew(req, res, status, k, errors) {
     db.many('SELECT id, form_code, title, description FROM check_templates WHERE active ORDER BY form_code, title'),
   ]);
   const eq = equipment.find((x) => x.id === k.equipment_id) || null;
-  res.status(status).render('checks/form', { title: 'Ghi kết quả kiểm tra', k, errors, equipment, templates, eq, icLabel });
+  const refs = eq ? await referenceStandards(eq.id) : [];
+  res.status(status).render('checks/form', { title: 'Ghi kết quả kiểm tra', k, errors, equipment, templates, eq, icLabel, refs, today: h.todayVN() });
 }
 
 router.get('/checks/new', requirePerm('check.create'), async (req, res) => {
   const equipmentId = h.intOrNull(req.query.equipment_id);
   const eq = equipmentId ? await db.one('SELECT id, check_template_id FROM equipment WHERE id = $1', [equipmentId]) : null;
   const templateId = h.intOrNull(req.query.template_id) || (eq && eq.check_template_id) || null;
-  const { items, reference } = eq ? await formItems(eq.id, templateId) : { items: [], reference: '' };
-  const k = { equipment_id: eq ? eq.id : null, template_id: templateId, performed_local: h.nowLocalInput(), reference_equipment: reference, items, result: '' };
+  const f = eq ? await formItems(eq.id, templateId) : { items: [], reference_ids: [], reference_note: '' };
+  const k = { equipment_id: eq ? eq.id : null, template_id: templateId, performed_local: h.nowLocalInput(), reference_ids: f.reference_ids, reference_note: f.reference_note, items: f.items, result: '' };
   await renderNew(req, res, 200, k, {});
 });
 
@@ -114,7 +137,8 @@ router.post('/checks', requirePerm('check.create'), async (req, res) => {
     equipment_id: h.intOrNull(req.body.equipment_id),
     template_id: h.intOrNull(req.body.template_id),
     performed_local: h.str(req.body.performed_local, 20),
-    reference_equipment: h.str(req.body.reference_equipment, 200),
+    reference_ids: [...new Set(h.arr(req.body.reference_ids).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 10),
+    reference_note: h.str(req.body.reference_note, 200),
     result: h.oneOf(req.body.result, ['pass', 'fail'], ''),
     notes: h.str(req.body.notes, 3000),
     items: readItems(req.body),
@@ -129,14 +153,21 @@ router.post('/checks', requirePerm('check.create'), async (req, res) => {
   if (!k.items.some((it) => it.measured !== null) && !k.result) errors.result = 'Nhập ít nhất một giá trị đo hoặc chọn kết quả.';
   if (Object.keys(errors).length) return renderNew(req, res, 400, k, errors);
 
+  // Ngày HC / tem HC lấy từ dữ liệu hiệu chuẩn tại thời điểm lưu (không đánh máy) → ghi lại thành chữ trên phiếu.
+  const refRows = k.reference_ids.length ? (await referenceStandards(eq.id)).filter((r) => k.reference_ids.includes(r.id)) : [];
+  k.reference_ids = refRows.map((r) => r.id);
+  const refLine = [...refRows.map(refText), k.reference_note].filter(Boolean).join('; ') || null;
+  const checkDate = ts ? k.performed_local.slice(0, 10) : null;
+  const expired = refRows.filter((r) => r.next_calibration_date && checkDate && String(r.next_calibration_date).slice(0, 10) < checkDate);
+
   const auto = k.items.some((it) => it.ok === false) ? 'fail' : 'pass';
   const result = k.result || auto;
   const date = k.performed_local.slice(0, 10);
   const id = await db.tx(async (t) => {
     const r = await t.query(
-      `INSERT INTO checks (equipment_id, template_id, form_code, performed_at, performed_by, reference_equipment, result, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [eq.id, tpl ? tpl.id : null, tpl ? tpl.form_code : eq.intermediate_check_form, ts, req.user.id, k.reference_equipment, result, k.notes],
+      `INSERT INTO checks (equipment_id, template_id, form_code, performed_at, performed_by, reference_equipment, reference_ids, reference_note, result, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [eq.id, tpl ? tpl.id : null, tpl ? tpl.form_code : eq.intermediate_check_form, ts, req.user.id, refLine, k.reference_ids, k.reference_note, result, k.notes],
     );
     let seq = 0;
     for (const it of k.items) {
@@ -156,12 +187,13 @@ router.post('/checks', requirePerm('check.create'), async (req, res) => {
   });
   const summary = k.items.filter((it) => it.measured !== null).map((it) => `${it.name}=${h.fmtNum(it.measured)}`).join('; ');
   await audit(req, 'create', 'check', id, `${eq.code}: ${tpl ? tpl.form_code + ' ' : ''}${h.labels.checkResult[result]}${summary ? ' – ' + summary : ''}`.slice(0, 1000));
+  const refWarn = expired.length ? ` Lưu ý: thiết bị chuẩn ${expired.map((r) => r.code).join(', ')} đã quá hạn hiệu chuẩn tại ngày kiểm tra.` : '';
   if (result === 'fail') {
-    flash(req, 'error', `${eq.code}: kết quả kiểm tra KHÔNG ĐẠT. Ngừng sử dụng thiết bị và lập phiếu báo hư.`);
+    flash(req, 'error', `${eq.code}: kết quả kiểm tra KHÔNG ĐẠT. Ngừng sử dụng thiết bị và lập phiếu báo hư.${refWarn}`);
     const bad = k.items.filter((it) => it.ok === false).map((it) => it.name).join(', ');
     return res.redirect(`/maintenance/new?equipment_id=${eq.id}&kind=incident&from_check=${id}${bad ? '&hint=' + encodeURIComponent(bad) : ''}`);
   }
-  flash(req, 'success', `Đã ghi kết quả kiểm tra ${eq.code}: Đạt.`);
+  flash(req, refWarn ? 'warning' : 'success', `Đã ghi kết quả kiểm tra ${eq.code}: Đạt.${refWarn}`);
   res.redirect(req.body.back === 'checks' ? '/checks' : `/equipment/${eq.id}?tab=checks`);
 });
 

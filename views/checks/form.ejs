@@ -41,8 +41,22 @@
   <% if (tpl && tpl.description) { %><p class="help"><%= tpl.description %></p><% } %>
   <div class="form-grid">
     <div class="field"><label for="performed_local">Thời gian</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= v('performed_local') %>" required<%- inv('performed_local') %>><%- err('performed_local') %></div>
-    <div class="field"><label for="reference_equipment">Thiết bị kiểm tra / chuẩn (Ngày HC, Tem HC)</label><input id="reference_equipment" name="reference_equipment" value="<%= v('reference_equipment') %>" maxlength="200" placeholder="VD: Quả cân F1 100 g – HC 03/2026, tem 1234"></div>
   </div>
+  <fieldset class="ref-pick mt-3">
+    <legend>Thiết bị kiểm tra / chuẩn <span class="muted small">(ngày HC, tem HC lấy tự động từ hồ sơ hiệu chuẩn)</span></legend>
+    <% const picked = (k.reference_ids || []).map(Number); %>
+    <% if (!refs.length) { %><p class="help">Chưa có thiết bị nào được đánh dấu “Thiết bị truyền chuẩn”. Đánh dấu trong form sửa thiết bị (mục Thông tin chung).</p><% } %>
+    <div class="ref-list">
+      <% refs.forEach((r) => { const over = r.next_calibration_date && String(r.next_calibration_date).slice(0, 10) < today; %>
+      <label class="check ref-item<%= over ? ' is-over' : '' %>"><input type="checkbox" name="reference_ids" value="<%= r.id %>"<%= picked.includes(r.id) ? ' checked' : '' %>>
+        <span><span class="ref-name"><span class="mono"><%= r.code %></span> – <%= r.name %></span>
+          <span class="ref-meta">HC: <strong><%= h.fmtDate(r.cal_date) || 'chưa có' %></strong> · Tem: <strong class="mono"><%= r.label_no || '—' %></strong><% if (r.next_calibration_date) { %> · Hạn: <%= h.fmtDate(r.next_calibration_date) %><% } %>
+          <% if (over) { %><span class="badge tone-danger">Quá hạn HC</span><% } %></span></span>
+      </label>
+      <% }) %>
+    </div>
+    <div class="field mt-2"><label for="reference_note">Khác (chuẩn không có trong danh sách)</label><input id="reference_note" name="reference_note" value="<%= v('reference_note') %>" maxlength="200" placeholder="VD: Dung dịch chuẩn pH 7,00 – lô 1234, HSD 06/2027"></div>
+  </fieldset>
   <% if (k.items.length) { %>
   <div class="check-items mt-3">
     <% k.items.forEach((it, i) => { const useRange = it.min_value !== null && it.min_value !== undefined || it.max_value !== null && it.max_value !== undefined; %>

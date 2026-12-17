@@ -229,11 +229,25 @@ async function publicPageFields() {
   });
 }
 
+// Đánh dấu sẵn thiết bị truyền chuẩn theo tên / loại (có chữ "chuẩn" hoặc "quả cân"); sửa lại được trong form thiết bị.
+async function markReferenceStandards() {
+  if (await done('reference_standard')) return;
+  await db.tx(async (t) => {
+    const r = await t.query(
+      `UPDATE equipment SET reference_standard = TRUE
+       WHERE NOT reference_standard AND (name ILIKE '%chuẩn%' OR category ILIKE '%chuẩn%' OR name ILIKE '%quả cân%' OR category ILIKE '%quả cân%')
+       RETURNING code`);
+    if (r.rows.length) await auditSys(t, `Đánh dấu thiết bị truyền chuẩn (theo tên/loại): ${r.rows.map((x) => x.code).join(', ')}`.slice(0, 1000));
+    await mark(t, 'reference_standard', { count: r.rows.length });
+  });
+}
+
 async function runMigrations() {
   await publicPageFields();
   await seedTemplates();
   await splitNotes();
   await seedCatalogs();
+  await markReferenceStandards();
 }
 
 module.exports = { runMigrations, parseInterval, splitMaker };
