@@ -83,7 +83,7 @@
   </fieldset>
   <% } %>
   <div class="field mt-3"><label for="files">Ảnh / biên bản đính kèm</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" aria-describedby="mf-help"><small class="help" id="mf-help">Tối đa 10 MB/tệp.</small>
-    <% if (files.length) { %><ul class="small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> (<%= h.fmtSize(f.size) %>)</li><% }) %></ul><% } %>
+    <% if (files.length) { %><ul class="file-edit-list small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> <span class="muted">(<%= h.fmtSize(f.size) %>)</span> <label class="check check-danger"><input type="checkbox" name="remove_files" value="<%= f.id %>"> <span>Xoá</span></label></li><% }) %></ul><p class="help">Đánh dấu “Xoá” rồi bấm Lưu để xoá tệp.</p><% } %>
   </div>
   <div class="form-actions">
     <a class="btn" href="<%= eq ? '/equipment/' + eq.id + '?tab=maintenance' : '/maintenance' %>">Huỷ</a>

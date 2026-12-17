@@ -375,3 +375,11 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--tone-d
 }
 .lb-c1 { width: 10%; } .lb-c2 { width: 12%; } .lb-c3 { width: 13%; } .lb-c4 { width: 32.5%; } .lb-c5 { width: 13%; } .lb-c6 { width: 9.3%; } .lb-c7 { width: 10.2%; }
 .storage-meter { width: 100%; height: 14px; }
+
+/* Danh sách tệp trong form sửa bản ghi: kèm ô "Xoá" */
+.file-edit-list { list-style: none; padding: 0; margin: var(--space-2) 0 0; display: flex; flex-direction: column; gap: 6px; }
+.file-edit-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.file-edit-list .check { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; margin-left: auto; }
+.check-danger { color: var(--tone-danger-fg); }
+.check-danger input { accent-color: var(--tone-danger-fg); margin-top: 0; }
+.mt-2 { margin-top: 8px; }

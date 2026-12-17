@@ -464,6 +464,20 @@ router.get('/attachments/:id', async (req, res, next) => {
   res.send(buf);
 });
 
+router.post('/equipment/:id/photo/delete', requirePerm('equipment.write'), async (req, res, next) => {
+  const e = await loadEquipment(req.params.id);
+  if (!e) return next();
+  const a = e.photo_attachment_id && await db.one('SELECT id, filename, store, ext_id FROM attachments WHERE id = $1', [e.photo_attachment_id]);
+  await db.query('UPDATE equipment SET photo_attachment_id = NULL, updated_at = now() WHERE id = $1', [e.id]);
+  if (a) {
+    await db.query('DELETE FROM attachments WHERE id = $1', [a.id]);
+    await filestore.remove(a);
+    await audit(req, 'delete', 'attachment', e.id, `Ảnh thiết bị: ${a.filename}`);
+  }
+  flash(req, 'success', 'Đã xoá ảnh thiết bị.');
+  res.redirect(`/equipment/${e.id}`);
+});
+
 router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
   const a = await db.one('SELECT id, equipment_id, filename, store, ext_id FROM attachments WHERE id = $1', [req.params.id]);

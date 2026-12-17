@@ -85,7 +85,7 @@
     <% if (isEdit) { %><p class="help span-2"><%= c.approved_at ? 'Bản ghi đã được phê duyệt ngày ' + h.fmtDate(c.approved_at) + '. Lưu thay đổi sẽ huỷ phê duyệt và cần duyệt lại.' : 'Bản ghi đang chờ Trưởng phòng phê duyệt.' %></p><% } %>
     <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="2"><%= v('notes') %></textarea></div>
     <div class="field span-2"><label for="files">Giấy chứng nhận (PDF/ảnh)</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" aria-describedby="files-help"><small class="help" id="files-help">Tối đa 10 MB/tệp.</small>
-      <% if (files.length) { %><ul class="small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> (<%= h.fmtSize(f.size) %>)</li><% }) %></ul><% } %>
+      <% if (files.length) { %><ul class="file-edit-list small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> <span class="muted">(<%= h.fmtSize(f.size) %>)</span> <label class="check check-danger"><input type="checkbox" name="remove_files" value="<%= f.id %>"> <span>Xoá</span></label></li><% }) %></ul><p class="help">Đánh dấu “Xoá” rồi bấm Lưu để xoá tệp.</p><% } %>
     </div>
     </div>
   </fieldset>

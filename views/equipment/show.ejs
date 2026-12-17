@@ -118,6 +118,12 @@
         <input id="photo" type="file" name="photo" accept=".png,.jpg,.jpeg,.webp" required>
         <button class="btn btn-sm" type="submit"><%- icon('upload', 16) %> Lưu ảnh</button>
       </form>
+      <% if (e.photo_attachment_id) { %>
+      <form method="post" action="/equipment/<%= e.id %>/photo/delete" class="mt-2" data-confirm="Xoá ảnh thiết bị <%= e.code %>?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-sm btn-danger" type="submit"><%- icon('trash', 16) %> Xoá ảnh</button>
+      </form>
+      <% } %>
       <% } %>
     </section>
     <section class="card">

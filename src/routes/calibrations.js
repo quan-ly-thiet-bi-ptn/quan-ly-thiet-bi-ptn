@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
-const { upload, saveFiles, recomputeNextCalibration, sendRecordFiles } = require('../services');
+const { upload, saveFiles, recomputeNextCalibration, sendRecordFiles, removeFiles } = require('../services');
 const { storageGuard } = require('../storage');
 
 const router = express.Router();
@@ -207,6 +207,8 @@ router.post('/calibrations/:id', requirePerm('calibration.write'), upload.array(
     );
     await savePoints(t, current.id, points);
   });
+  const removed = await removeFiles(req.body.remove_files, 'calibration_id', current.id);
+  if (removed.length) await audit(req, 'delete', 'attachment', eq.id, removed.join(', '));
   await saveFiles(req.files, { equipmentId: eq.id, calibrationId: current.id, userId: req.user.id });
   await recomputeNextCalibration(eq.id);
   await audit(req, 'update', 'calibration', current.id, `${eq.code}: ${c.performed_date} – ${h.labels.calResult[c.result]}${current.approved_at ? ' (huỷ phê duyệt cũ)' : ''}`);

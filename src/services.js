@@ -69,6 +69,19 @@ async function saveFiles(files, { equipmentId, calibrationId = null, maintenance
   }
 }
 
+// Xoá các tệp đã đánh dấu (ô "Xoá") trong form sửa bản ghi hiệu chuẩn / bảo trì; chỉ xoá tệp thuộc đúng bản ghi đó.
+async function removeFiles(raw, col, recordId) {
+  const ids = [].concat(raw || []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) return [];
+  const rows = await db.many(`SELECT id, filename, store, ext_id FROM attachments WHERE ${col} = $1 AND id = ANY($2::int[])`, [recordId, ids]);
+  const filestore = require('./filestore');
+  for (const a of rows) {
+    await db.query('DELETE FROM attachments WHERE id = $1', [a.id]);
+    await filestore.remove(a);
+  }
+  return rows.map((a) => a.filename);
+}
+
 // Tải hồ sơ đính kèm của 1 bản ghi hiệu chuẩn / bảo trì: 1 tệp thì tải thẳng, nhiều tệp thì gộp .zip.
 async function sendRecordFiles(res, where, id, zipBase) {
   const rows = await db.many(`SELECT id, filename, mime, data, store, ext_id FROM attachments WHERE ${where} = $1 ORDER BY id`, [id]);
@@ -170,4 +183,4 @@ async function logbookEntries(eq, { year = null, routine = false } = {}) {
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : t(a) - t(b)));
 }
 
-module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles, attachCheckValues, logbookEntries, sendRecordFiles };
+module.exports = { recomputeNextCalibration, recomputeNextMaintenance, upload, saveFiles, attachCheckValues, logbookEntries, sendRecordFiles, removeFiles };

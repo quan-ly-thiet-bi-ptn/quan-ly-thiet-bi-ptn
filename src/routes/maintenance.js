@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
-const { upload, saveFiles, recomputeNextMaintenance, sendRecordFiles } = require('../services');
+const { upload, saveFiles, recomputeNextMaintenance, sendRecordFiles, removeFiles } = require('../services');
 const { storageGuard } = require('../storage');
 const { releaseEvidence } = require('./equipment');
 
@@ -168,6 +168,8 @@ router.post('/maintenance/:id', requirePerm('maintenance.write'), upload.array('
     `UPDATE maintenance SET ${COLS.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
     [current.id, ...COLS.map((c) => m[c])],
   );
+  const removed = await removeFiles(req.body.remove_files, 'maintenance_id', current.id);
+  if (removed.length) await audit(req, 'delete', 'attachment', eq.id, removed.join(', '));
   await saveFiles(req.files, { equipmentId: eq.id, maintenanceId: current.id, userId: req.user.id });
   if (eqStatus && eqStatus !== eq.status) await db.query('UPDATE equipment SET status = $2, updated_at = now() WHERE id = $1', [eq.id, eqStatus]);
   await recomputeNextMaintenance(eq.id);
