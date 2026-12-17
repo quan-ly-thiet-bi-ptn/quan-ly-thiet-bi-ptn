@@ -53,6 +53,7 @@
             <td><span class="badge tone-<%= L.maintStatusTone[m.status] %>"><%= L.maintStatus[m.status] %></span></td>
             <td class="num"><%= h.fmtMoney(m.cost) || '—' %></td>
             <td><div class="row-actions">
+              <% if (can('maintenance.write')) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/attach" aria-label="Tải lên phiếu bảo trì" title="Tải lên phiếu bảo trì"><%- icon('upload', 16) %></a><% } %>
               <% if (m.file_count > 0) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/files" aria-label="Tải phiếu bảo trì<%= m.file_count > 1 ? ' (' + m.file_count + ' tệp, .zip)' : '' %>" title="Tải phiếu bảo trì<%= m.file_count > 1 ? ' (' + m.file_count + ' tệp)' : '' %>"><%- icon('download', 16) %></a><% } %>
               <% if (can('maintenance.write')) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/edit" aria-label="Xử lý / sửa"><%- icon('edit', 16) %></a><% } %>
             </div></td>

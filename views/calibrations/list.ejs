@@ -46,11 +46,12 @@
             <td><a class="cell-title mono" href="/equipment/<%= c.equipment_id %>?tab=calibration"><%= c.code %></a><div class="cell-sub"><%= c.name %></div></td>
             <td><%= L.calType[c.type] %></td>
             <td><%= c.provider || '—' %></td>
-            <td class="mono"><%= c.certificate_no || '—' %><% if (c.file_count > 0) { %><div class="cell-sub"><%= c.file_count %> tệp</div><% } %></td>
+            <td class="mono"><%= c.certificate_no || '—' %><% if (c.file_count > 0) { %><div class="cell-sub"><a href="/calibrations/<%= c.id %>/attach"><%= c.file_count %> tệp</a></div><% } %></td>
             <td><span class="badge tone-<%= L.calResultTone[c.result] %>"><%= L.calResult[c.result] %></span></td>
             <td class="nowrap"><%= h.fmtDate(c.due_date) || '—' %></td>
             <td><% if (c.approved_at) { %><span class="badge tone-success">Đã duyệt</span><% } else if (c.type !== 'intermediate_check') { %><span class="badge tone-warning">Chờ duyệt</span><% } %></td>
             <td><div class="row-actions">
+              <% if (can('calibration.write')) { %><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/attach" aria-label="Tải lên giấy chứng nhận" title="Tải lên giấy chứng nhận"><%- icon('upload', 16) %></a><% } %>
               <% if (c.file_count > 0) { %><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/files" aria-label="Tải giấy chứng nhận hiệu chuẩn<%= c.file_count > 1 ? ' (' + c.file_count + ' tệp, .zip)' : '' %>" title="Tải giấy chứng nhận<%= c.file_count > 1 ? ' (' + c.file_count + ' tệp)' : '' %>"><%- icon('download', 16) %></a><% } %>
               <a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/print" target="_blank" rel="noopener" aria-label="In QF 16-06"><%- icon('printer', 16) %></a>
               <% if (!c.approved_at && c.type !== 'intermediate_check' && can('calibration.approve')) { %>

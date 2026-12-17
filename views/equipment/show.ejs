@@ -189,11 +189,12 @@
             <td class="nowrap"><%= h.fmtDate(c.performed_date) %></td>
             <td><%= L.calType[c.type] %></td>
             <td><%= c.provider || '—' %><% if (c.notes) { %><div class="cell-sub"><%= c.notes %></div><% } %></td>
-            <td class="mono"><%= c.certificate_no || '—' %><% if (c.label_no) { %><div class="cell-sub">Tem: <%= c.label_no %></div><% } %><% if (c.file_count > 0) { %><div class="cell-sub"><%= c.file_count %> tệp đính kèm</div><% } %></td>
+            <td class="mono"><%= c.certificate_no || '—' %><% if (c.label_no) { %><div class="cell-sub">Tem: <%= c.label_no %></div><% } %><% if (c.file_count > 0) { %><div class="cell-sub"><a href="/calibrations/<%= c.id %>/attach"><%= c.file_count %> tệp đính kèm</a></div><% } %></td>
             <td><span class="badge tone-<%= L.calResultTone[c.result] %>"><%= L.calResult[c.result] %></span></td>
             <td class="nowrap"><%= h.fmtDate(c.due_date) || '—' %></td>
             <td><% if (c.approved_at) { %><span class="badge tone-success">Đã duyệt</span><div class="cell-sub"><%= h.fmtDate(c.approved_at) %></div><% } else if (c.type !== 'intermediate_check') { %><span class="badge tone-warning">Chờ duyệt</span><% } %></td>
             <td><div class="row-actions">
+              <% if (can('calibration.write')) { %><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/attach" aria-label="Tải lên giấy chứng nhận" title="Tải lên giấy chứng nhận"><%- icon('upload', 16) %></a><% } %>
               <% if (c.file_count > 0) { %><a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/files" aria-label="Tải giấy chứng nhận hiệu chuẩn<%= c.file_count > 1 ? ' (' + c.file_count + ' tệp, .zip)' : '' %>" title="Tải giấy chứng nhận<%= c.file_count > 1 ? ' (' + c.file_count + ' tệp)' : '' %>"><%- icon('download', 16) %></a><% } %>
               <a class="btn btn-sm btn-ghost" href="/calibrations/<%= c.id %>/print" target="_blank" rel="noopener" aria-label="In phiếu đánh giá QF 16-06"><%- icon('printer', 16) %></a>
               <% if (!c.approved_at && c.type !== 'intermediate_check' && can('calibration.approve')) { %>
@@ -243,10 +244,11 @@
             <td class="nowrap"><%= h.fmtDate(m.reported_date) %><% if (m.performed_date) { %><div class="cell-sub">Xong: <%= h.fmtDate(m.performed_date) %></div><% } %></td>
             <td><span class="badge no-dot tone-<%= L.maintKindTone[m.kind] %>"><%= L.maintKind[m.kind] %></span></td>
             <td><div class="cell-title"><%= m.title %></div><% if (m.description) { %><div class="cell-sub prewrap"><%= m.description %></div><% } %><div class="cell-sub">Ghi nhận: <%= m.created_by_name || '—' %><%= m.provider_type ? ' · ' + L.provider[m.provider_type] : '' %></div><% if (m.released_at) { %><div class="cell-sub">Đã đưa trở lại sử dụng <%= h.fmtDate(m.released_at) %></div><% } %></td>
-            <td><%= m.performed_by || '—' %><% if (m.file_count > 0) { %><div class="cell-sub"><%= m.file_count %> tệp đính kèm</div><% } %></td>
+            <td><%= m.performed_by || '—' %><% if (m.file_count > 0) { %><div class="cell-sub"><a href="/maintenance/<%= m.id %>/attach"><%= m.file_count %> tệp đính kèm</a></div><% } %></td>
             <td><span class="badge tone-<%= L.maintStatusTone[m.status] %>"><%= L.maintStatus[m.status] %></span></td>
             <td class="num"><%= h.fmtMoney(m.cost) || '—' %></td>
             <td><div class="row-actions">
+              <% if (can('maintenance.write')) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/attach" aria-label="Tải lên phiếu bảo trì" title="Tải lên phiếu bảo trì"><%- icon('upload', 16) %></a><% } %>
               <% if (m.file_count > 0) { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/files" aria-label="Tải phiếu bảo trì<%= m.file_count > 1 ? ' (' + m.file_count + ' tệp, .zip)' : '' %>" title="Tải phiếu bảo trì<%= m.file_count > 1 ? ' (' + m.file_count + ' tệp)' : '' %>"><%- icon('download', 16) %></a><% } %>
               <% if (m.kind !== 'preventive') { %><a class="btn btn-sm btn-ghost" href="/maintenance/<%= m.id %>/print" target="_blank" rel="noopener" aria-label="In phiếu <%= m.kind === 'incident' ? 'báo hư QF 16-07' : 'QF 16-08' %>"><%- icon('printer', 16) %></a><% } %>
               <% if (can('release.approve') && !m.released_at && m.kind !== 'preventive' && ['broken', 'maintenance'].includes(e.status)) { %>

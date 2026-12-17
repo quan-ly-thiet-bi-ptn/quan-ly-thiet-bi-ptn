@@ -1,0 +1,43 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="<%= k.sectionUrl %>"><%= k.section %></a> / <a href="<%= back %>" class="mono"><%= r.code %></a></div>
+    <h1><%= k.heading %></h1>
+    <p class="muted"><span class="mono"><%= r.code %></span> – <%= r.name %> · <%= h.fmtDate(r.date) %><%= summary ? ' · ' + summary : '' %></p>
+  </div>
+  <div class="actions"><a class="btn" href="<%= back %>">Quay lại</a></div>
+</div>
+<section class="card card-flush">
+  <% if (canWrite) { %>
+  <form class="filters" method="post" action="<%= action %>" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field field-grow">
+      <label for="files">Chọn tệp để tải lên</label>
+      <input id="files" type="file" name="files" multiple required accept="<%= k.accept %>" aria-describedby="files-help">
+      <small class="help" id="files-help">Tối đa 10 MB/tệp, 5 tệp/lần. Thêm hoặc xoá tệp ở đây không làm mất phê duyệt của bản ghi.</small>
+    </div>
+    <button class="btn btn-primary" type="submit"><%- icon('upload') %> Tải lên</button>
+  </form>
+  <% } %>
+  <ul class="list">
+    <% if (!files.length) { %><li class="list-empty">Chưa có tệp đính kèm.</li><% } %>
+    <% files.forEach((f) => { %>
+      <li>
+        <div class="list-main">
+          <a class="cell-title" href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%- icon('file', 16) %> <%= f.filename %></a>
+          <div class="cell-sub"><%= h.fmtSize(f.size) %> · <%= h.fmtDateTime(f.created_at) %> · <%= f.uploaded_by_name || '—' %></div>
+        </div>
+        <div class="row-actions">
+          <a class="btn btn-sm btn-ghost" href="/attachments/<%= f.id %>" aria-label="Tải xuống <%= f.filename %>"><%- icon('download', 16) %></a>
+          <% if (canWrite) { %>
+          <form method="post" action="<%= action %>/<%= f.id %>/delete" class="inline-form" data-confirm="Xoá tệp <%= f.filename %>?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= f.filename %>"><%- icon('trash', 16) %></button>
+          </form>
+          <% } %>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+<%- include('../partials/bottom') %>

@@ -88,6 +88,7 @@ async function main() {
   app.use(require('./routes/equipment'));
   app.use(require('./routes/calibrations'));
   app.use(require('./routes/maintenance'));
+  app.use(require('./routes/record-files'));
   app.use(require('./routes/usage'));
   app.use(require('./routes/checks'));
   app.use(require('./routes/catalogs'));
