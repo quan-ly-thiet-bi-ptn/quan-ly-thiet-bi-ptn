@@ -35,15 +35,21 @@ router.get('/calibrations', async (req, res) => {
   res.render('calibrations/list', { title: 'Hiệu chuẩn / kiểm định', view, q, schedule, history, today, pendingCount: pending.n });
 });
 
+// C3: quy ước PTN – GCN không ghi số tem riêng thì số tem = số giấy chứng nhận.
+function labelOrCertificate(labelNo, certificateNo) {
+  return labelNo || certificateNo ? (labelNo || certificateNo).slice(0, 80) : null;
+}
+
 function readCal(body) {
+  const cert = h.str(body.certificate_no, 120);
   return {
     equipment_id: h.intOrNull(body.equipment_id),
     type: h.oneOf(body.type, TYPES, 'calibration'),
     performed_date: h.dateOrNull(body.performed_date),
     due_date: h.dateOrNull(body.due_date),
     provider: h.str(body.provider, 200),
-    certificate_no: h.str(body.certificate_no, 120),
-    label_no: h.str(body.label_no, 80),
+    certificate_no: cert,
+    label_no: labelOrCertificate(h.str(body.label_no, 80), cert),
     issue_date: h.dateOrNull(body.issue_date),
     method: h.str(body.method, 200),
     result: h.oneOf(body.result, RESULTS, 'pass'),
@@ -269,3 +275,4 @@ router.post('/calibrations/:id/delete', requirePerm('calibration.write'), async 
 
 module.exports = router;
 module.exports.evaluatePoint = evaluatePoint;
+module.exports.labelOrCertificate = labelOrCertificate;

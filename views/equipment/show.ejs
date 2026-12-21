@@ -32,6 +32,7 @@
   </div>
 </div>
 
+<% if (use.warn.length) { %><div class="eq-use-status"><%- include('../partials/use-status', { use: { level: 'warn', stop: [], warn: use.warn }, compact: true }) %></div><% } %>
 <% if (ics === 'overdue') { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn kiểm tra giữa kỳ</strong> (<%= h.fmtDate(e.next_intermediate_check_date) %>).</span></div>
 <% } %>

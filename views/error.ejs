@@ -1,4 +1,4 @@
-<% if (user) { %><%- include('partials/top') %><% } else { %><!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><%= title %></title><link rel="stylesheet" href="/static/css/app.css"></head><body class="login-page"><main class="login-card"><% } %>
+<% if (user) { %><%- include('partials/top') %><% } else { %><!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><%= title %></title><link rel="stylesheet" href="<%= asset('css/app.css') %>"></head><body class="login-page"><main class="login-card"><% } %>
 <div class="empty-state">
   <span class="empty-icon"><%- icon('alert', 32) %></span>
   <h1><%= title %></h1>

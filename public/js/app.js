@@ -92,6 +92,8 @@
   });
 
   // ===== Đợt 2 =====
+  // H3: hiển thị số với dấu phẩy thập phân.
+  function fmtNum(v) { return String(Math.round(v * 1e6) / 1e6).replace('.', ','); }
   function parseNum(v) {
     var s = String(v == null ? '' : v).replace(/±/g, '').replace(/\s+/g, '').replace(',', '.');
     var m = /^[+-]?\d*\.?\d+(e[+-]?\d+)?/i.exec(s);
@@ -171,7 +173,7 @@
       var b = parseNum(g('correction').value), c = parseNum(g('uncertainty').value);
       var tot = g('total_error');
       if (e.target !== tot && (tot.dataset.auto === '1' || !tot.value) && b !== null && c !== null) {
-        tot.value = String(Math.round((Math.abs(b) + Math.abs(c)) * 1e6) / 1e6);
+        tot.value = fmtNum(Math.abs(b) + Math.abs(c));
         tot.dataset.auto = '1';
       }
       if (e.target === tot) tot.dataset.auto = '';
@@ -197,14 +199,14 @@
         var ok = null, info = '';
         if (m !== null) {
           if (mn !== null || mx !== null) ok = (mn === null || m >= mn) && (mx === null || m <= mx);
-          else if (t !== null && tol !== null) { ok = Math.abs(m - t) <= Math.abs(tol) + 1e-12; info = ' (' + (m - t >= 0 ? '+' : '') + (Math.round((m - t) * 1e6) / 1e6) + ')'; }
+          else if (t !== null && tol !== null) { ok = Math.abs(m - t) <= Math.abs(tol) + 1e-12; info = ' (' + (m - t >= 0 ? '+' : '') + fmtNum(m - t) + ')'; }
         }
         box.classList.toggle('is-bad', ok === false);
         box.classList.toggle('is-ok', ok === true);
         st.className = 'check-status' + (ok === true ? ' ok' : ok === false ? ' bad' : '');
         st.textContent = ok === true ? '✓ Đạt' + info : ok === false ? '✗ Vượt' + info : (m !== null ? 'Chưa có giới hạn' : '');
         var lt = box.querySelector('[data-lim-text]');
-        if (lt) lt.textContent = (mn !== null || mx !== null) ? ((mn !== null ? mn : '…') + ' – ' + (mx !== null ? mx : '…')) : ((t !== null ? t : '—') + (tol !== null ? ' ± ' + tol : ''));
+        if (lt) lt.textContent = (mn !== null || mx !== null) ? ((mn !== null ? fmtNum(mn) : '…') + ' – ' + (mx !== null ? fmtNum(mx) : '…')) : ((t !== null ? fmtNum(t) : '—') + (tol !== null ? ' ± ' + fmtNum(tol) : ''));
         if (ok === false) anyBad = true;
       });
       if (failBox) failBox.hidden = !anyBad;

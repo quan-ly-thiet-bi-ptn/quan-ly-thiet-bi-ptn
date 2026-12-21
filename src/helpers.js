@@ -93,7 +93,7 @@ function fmtMoney(n) {
 function fmtSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 }
 
 function addMonths(dateStr, months) {
@@ -151,12 +151,12 @@ function num(v) {
   return m ? Number(m[0]) : null;
 }
 
-// Số gọn để hiển thị (bỏ số 0 thừa).
+// Số gọn để hiển thị (bỏ số 0 thừa), dấu phẩy thập phân theo quy ước Việt Nam (H3): 0.059 → "0,059".
 function fmtNum(v) {
   if (v === null || v === undefined || v === '') return '';
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
-  return String(Math.round(n * 1e6) / 1e6);
+  return String(Math.round(n * 1e6) / 1e6).replace('.', ',');
 }
 
 // Mảng từ trường form lặp lại (urlencoded/multer trả chuỗi khi chỉ có 1 giá trị).

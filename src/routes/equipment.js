@@ -338,7 +338,8 @@ router.get('/equipment/:id', async (req, res, next) => {
   ]);
   await attachCheckValues(checks);
   const logbook = await logbookEntries(e);
-  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, points, checks, template, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: points });
+  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, points, checks, template, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------

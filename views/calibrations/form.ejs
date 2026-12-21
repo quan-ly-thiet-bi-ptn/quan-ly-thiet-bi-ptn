@@ -39,7 +39,7 @@
     <div class="field"><label for="provider">Đơn vị thực hiện</label><input id="provider" name="provider" value="<%= v('provider') %>" maxlength="200" placeholder="VD: Trung tâm Kỹ thuật TC-ĐL-CL 3 / Nội bộ"></div>
     <div class="field"><label for="certificate_no">Số giấy chứng nhận</label><input id="certificate_no" class="mono" name="certificate_no" value="<%= v('certificate_no') %>" maxlength="120"></div>
     <div class="field"><label for="issue_date">Ngày cấp giấy chứng nhận</label><input id="issue_date" type="date" name="issue_date" value="<%= v('issue_date') %>"<%- inv('issue_date') %>><%- err('issue_date') %></div>
-    <div class="field"><label for="label_no">Số tem hiệu chuẩn</label><input id="label_no" class="mono" name="label_no" value="<%= v('label_no') %>" maxlength="80"></div>
+    <div class="field"><label for="label_no">Số tem hiệu chuẩn</label><input id="label_no" class="mono" name="label_no" value="<%= v('label_no') %>" maxlength="80" aria-describedby="label_no-help"><small class="help" id="label_no-help">Để trống → lấy theo số giấy chứng nhận.</small></div>
     <div class="field"><label for="method">Phương pháp / văn bản kỹ thuật</label><input id="method" name="method" value="<%= v('method') %>" maxlength="200" placeholder="VD: ĐLVN 160:2005"></div>
   </div>
   <fieldset class="form-section mt-4">

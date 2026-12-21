@@ -1,0 +1,16 @@
+<%# 0.2 #2: băng trạng thái sử dụng – đỏ (KHÔNG SỬ DỤNG) / vàng (cảnh báo) / xanh. Biến: use = useStatus(...), compact (tuỳ chọn) %>
+<% if (use.level === 'stop') { %>
+  <div class="stop-banner" role="alert">
+    <strong>KHÔNG SỬ DỤNG</strong>
+    <ul><% use.stop.forEach((r) => { %><li><%= r %></li><% }) %></ul>
+  </div>
+<% } %>
+<% use.warn.forEach((w) => { %>
+  <div class="warn-banner" role="<%= use.level === 'stop' ? 'note' : 'alert' %>">
+    <strong><%- icon('alert', 18) %> <%= w.title %></strong>
+    <% if (w.items && w.items.length) { %><ul><% w.items.forEach((it) => { %><li><%= it %></li><% }) %></ul><% } %>
+  </div>
+<% }) %>
+<% if (use.level === 'ok' && !locals.compact) { %>
+  <div class="ok-banner" role="status"><%- icon('check') %> Thiết bị được phép sử dụng</div>
+<% } %>

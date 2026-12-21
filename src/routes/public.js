@@ -10,14 +10,7 @@ const router = express.Router();
 const limiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
 
 // Lý do thiết bị KHÔNG ĐƯỢC SỬ DỤNG (rỗng nếu được dùng).
-function blockReasons(e, today) {
-  const r = [];
-  if (e.status === 'broken') r.push('Thiết bị hỏng / chờ sửa');
-  if (e.status === 'retired') r.push('Thiết bị đã ngưng sử dụng');
-  if (e.requires_calibration && e.next_calibration_date && e.next_calibration_date < today) r.push('Quá hạn hiệu chuẩn');
-  if (e.requires_intermediate_check && e.next_intermediate_check_date && e.next_intermediate_check_date < today) r.push('Quá hạn kiểm tra giữa kỳ');
-  return r;
-}
+const { useStatus } = require('../use-status');
 
 // Trang chính sách quyền riêng tư (Google yêu cầu khi đăng ký OAuth để lưu tệp trên Drive).
 router.get(['/chinh-sach-rieng-tu', '/privacy'], (req, res) => res.render('public/privacy'));
@@ -37,14 +30,14 @@ router.get('/q/:token', limiter, async (req, res, next) => {
   }
   const today = h.todayVN();
   const show = new Set(pub.fields);
-  // C1: bảng số hiệu chính của lần hiệu chuẩn mới nhất.
-  const cal = show.has('cal_points') ? await db.one(
+  // C1: bảng số hiệu chính của lần hiệu chuẩn mới nhất (luôn đọc để xét điểm Không đạt – 0.2 #2).
+  const cal = await db.one(
     `SELECT id, performed_date, certificate_no FROM calibrations WHERE equipment_id = $1 AND type <> 'intermediate_check'
-     ORDER BY performed_date DESC, id DESC LIMIT 1`, [e.id]) : null;
+     ORDER BY performed_date DESC, id DESC LIMIT 1`, [e.id]);
   const points = cal ? await db.many('SELECT * FROM calibration_points WHERE calibration_id = $1 ORDER BY seq, id', [cal.id]) : [];
   res.set('Cache-Control', 'no-store');
   res.render('public/equipment', {
-    title: `${e.code} – ${e.name}`, e, today, show, reasons: blockReasons(e, today), lastCal: cal, points,
+    title: `${e.code} – ${e.name}`, e, today, show, use: useStatus(e, today, { calPoints: points }), lastCal: show.has('cal_points') ? cal : null, points: show.has('cal_points') ? points : [],
   });
 });
 
@@ -74,4 +67,3 @@ router.get('/q/:token/login', limiter, async (req, res, next) => {
 });
 
 module.exports = router;
-module.exports.blockReasons = blockReasons;

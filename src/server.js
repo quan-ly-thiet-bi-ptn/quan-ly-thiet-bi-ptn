@@ -53,6 +53,7 @@ async function main() {
   }));
 
   app.get('/healthz', (req, res) => res.type('text').send('ok'));
+  app.locals.asset = require('./assets').asset; // 0.2 #1: URL tệp tĩnh có ?v=<hash nội dung>
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? '7d' : 0 }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 

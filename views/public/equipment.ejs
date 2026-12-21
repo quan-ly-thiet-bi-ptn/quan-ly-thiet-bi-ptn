@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css">
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="<%= asset('css/app.css') %>">
+  <link rel="icon" href="<%= asset('favicon.svg') %>" type="image/svg+xml">
 </head>
 <body class="public-page">
 <%
@@ -31,14 +31,7 @@
     <h1><%= e.name %></h1>
   </header>
 
-  <% if (reasons.length) { %>
-    <div class="stop-banner" role="alert">
-      <strong>KHÔNG SỬ DỤNG</strong>
-      <ul><% reasons.forEach((r) => { %><li><%= r %></li><% }) %></ul>
-    </div>
-  <% } else { %>
-    <div class="ok-banner" role="status"><%- icon('check') %> Thiết bị được phép sử dụng</div>
-  <% } %>
+  <%- include('../partials/use-status', { use }) %>
 
   <% if (show.has('photo') && e.photo_attachment_id) { %><img class="eq-photo" src="/q/<%= e.public_token %>/photo" alt="Ảnh thiết bị <%= e.code %>"><% } %>
   <section class="card">

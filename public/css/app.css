@@ -393,3 +393,10 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--tone-d
 .ref-item.is-over { border-color: var(--tone-danger-bd); }
 .ref-name { display: block; font-weight: 500; }
 .ref-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .85rem; color: var(--color-muted-fg); }
+
+/* 0.2 #2: băng vàng – chưa có thông tin HC / sử dụng có điều kiện */
+.warn-banner { background: var(--tone-warning-bg); color: var(--tone-warning-fg); border: 1px solid var(--tone-warning-bd); border-radius: 12px; padding: var(--space-3) var(--space-4); }
+.warn-banner strong { display: flex; gap: var(--space-2); align-items: center; font-size: 1.02rem; }
+.warn-banner ul { margin: var(--space-2) 0 0; padding-left: 1.4em; font-size: .92rem; }
+.stop-banner + .warn-banner, .warn-banner + .warn-banner { margin-top: var(--space-2); }
+.eq-use-status { margin-bottom: var(--space-4); }
