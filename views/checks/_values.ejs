@@ -1,0 +1,33 @@
+<%# Bảng kết quả theo chỉ tiêu + ảnh chụp tham số (D4.4). Biến: k (loadCheck), printMode %>
+<% const f = (v) => (v === null || v === undefined ? '—' : h.fmtNum(Math.round(v * 1e4) / 1e4));
+   const tone = { pass: 'success', fail: 'danger', inconclusive: 'warning' }; %>
+<table class="<%= locals.printMode ? 'print-table' : 'table' %>">
+  <thead><tr><th class="col-wide">Chỉ tiêu</th><th>Chuẩn</th><th>Số đo</th><th>x_ref</th><th>E</th><th>U (k = 2)</th><th>TUR</th><th>w</th><th>Giới hạn [LL; UL]</th><th>Chấp nhận [AL; AU]</th><th>Quy tắc</th><th>Kết luận</th></tr></thead>
+  <tbody>
+  <% k.values.forEach((v) => { const p = v.params || {}; const m = p.meta || {}; const u = v.unit ? ' ' + v.unit : ''; const snap = p.snapshot || {}; %>
+    <tr>
+      <td class="left"><%= v.name %><% if (m.overridden && (m.overridden.limits || m.overridden.nominal)) { %><div class="cell-sub">Giới hạn / điểm nhập khi kiểm tra</div><% } %></td>
+      <td class="left small"><% if (m.ref) { %><span class="mono"><%= m.ref.code %></span><div class="cell-sub">GCN <%= m.ref.certificate_no || '—' %><%= m.ref.cal_date ? ', HC ' + h.fmtDate(m.ref.cal_date) : '' %></div><% if (snap.ref && snap.ref.correction !== null && snap.ref.correction !== undefined) { %><div class="cell-sub">SHC <%= f(snap.ref.correction) %><%= u %>, U<sub>chuẩn</sub> <%= f(snap.ref.U) %> (k = <%= f(snap.ref.k) %>)<%= snap.ref.source === 'interpolated' ? ', nội suy' : '' %></div><% } %><% } else if (m.material) { %><span class="mono"><%= m.material.code %></span><div class="cell-sub"><%= m.material.lot_no ? 'lô ' + m.material.lot_no : '' %><%= m.material.expiry_date ? ' HSD ' + h.fmtDate(m.material.expiry_date) : '' %></div><% } else { %>—<% } %></td>
+      <td class="nowrap"><% if (m.raw && m.raw.qualitative) { %><%= L.checkResult[m.raw.qualitative] %><% } else { %><%= m.raw && m.raw.setpoint ? 'Cài đặt ' + m.raw.setpoint + '; ' : '' %><%= m.raw && m.raw.refReadings ? 'Chuẩn ' + m.raw.refReadings : '' %><%= m.raw && m.raw.refReadings && m.raw.readings ? '; ' : '' %><%= m.raw && m.raw.readings ? (m.method === 'setpoint' ? 'TB ' : '') + m.raw.readings : '' %><% if (!m.raw) { %><%= f(v.measured) %><% } %><% } %></td>
+      <td class="nowrap"><%= f(v.x_ref) %></td>
+      <td class="nowrap"><%= m.method === 'en' ? 'En = ' : '' %><%= f(v.error_value) %></td>
+      <td class="nowrap"><%= f(v.expanded_u) %></td>
+      <td><%= f(v.tur) %></td>
+      <td><%= f(v.guard_w) %></td>
+      <td class="nowrap"><%= v.min_value === null && v.max_value === null ? (m.method === 'en' ? 'En ≤ 1' : m.material && m.material.qc_min !== null ? `${f(m.material.qc_min)} – ${f(m.material.qc_max)}` : '—') : `[${f(v.min_value)}; ${f(v.max_value)}]${u}` %></td>
+      <td class="nowrap"><%= v.accept_low === null ? '—' : v.accept_low > v.accept_high ? 'không có (w > T)' : `[${f(v.accept_low)}; ${f(v.accept_high)}]` %></td>
+      <td class="small"><%= CE.RULE_LABEL[v.decision_rule] || v.decision_rule || '—' %><% if (m.rule_configured && v.decision_rule && m.rule_configured !== v.decision_rule && v.decision_rule !== 'monitor') { %><div class="cell-sub">cấu hình: <%= CE.RULE_LABEL[m.rule_configured] %></div><% } %></td>
+      <td><% if (locals.printMode) { %><strong><%= L.checkResult[v.verdict] || '—' %></strong><% } else { %><span class="badge tone-<%= tone[v.verdict] || 'neutral' %>"><%= L.checkResult[v.verdict] || '—' %></span><% } %></td>
+    </tr>
+    <% const showRule = p.ruleText && !locals.printMode; %>
+    <% if ((p.errors && p.errors.length) || (p.warnings && p.warnings.length) || showRule) { %>
+    <tr class="sub-row"><td colspan="12" class="left small">
+      <% if (showRule) { %><div><%= p.ruleText %></div><% } %>
+      <% (p.errors || []).forEach((e) => { %><div class="text-danger">• <%= e %></div><% }) %>
+      <% (p.warnings || []).forEach((e) => { %><div class="warn-text">• <%= e %></div><% }) %>
+      <% if (p.previous) { %><div class="muted">Trước khi Trưởng phòng duyệt TUR: <%= L.checkResult[p.previous.verdict] %></div><% } %>
+    </td></tr>
+    <% } %>
+  <% }) %>
+  </tbody>
+</table>

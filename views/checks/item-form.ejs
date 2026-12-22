@@ -1,0 +1,67 @@
+<%- include('../partials/top') %>
+<%
+  const isEdit = !!x.id;
+  const v = (k) => (x[k] === null || x[k] === undefined ? '' : x[k]);
+  const r = (k) => (x.raw && x.raw[k] !== undefined ? x.raw[k] : v(k));
+  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${h.esc(errors[k])}</span>` : '';
+  const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
+  const sel = (k, val) => String(x[k] ?? '') === String(val) ? ' selected' : '';
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/equipment/<%= e.id %>?tab=checks" class="mono"><%= e.code %></a> / <a href="/equipment/<%= e.id %>/check-items">Chỉ tiêu kiểm tra</a></div>
+    <h1><%= isEdit ? 'Sửa chỉ tiêu kiểm tra' : 'Thêm chỉ tiêu kiểm tra' %></h1>
+    <p class="muted"><span class="mono"><%= e.code %></span> – <%= e.name %></p>
+  </div>
+</div>
+<% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
+<form class="card" method="post" action="<%= isEdit ? '/check-items/' + x.id : '/equipment/' + e.id + '/check-items' %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <fieldset class="form-section"><legend>Chỉ tiêu</legend>
+  <div class="form-grid">
+    <div class="field span-2"><label for="name">Tên chỉ tiêu <span class="req">*</span></label><input id="name" name="name" value="<%= v('name') %>" maxlength="200" placeholder="Nhiệt độ ngăn 1 tại 140 °C"<%- inv('name') %>><%- err('name') %></div>
+    <div class="field"><label for="group_code">Dòng D6.2</label><input id="group_code" name="group_code" value="<%= v('group_code') %>" maxlength="20" class="mono" placeholder="3"></div>
+    <div class="field"><label for="seq">Thứ tự</label><input id="seq" name="seq" value="<%= v('seq') %>" inputmode="numeric" class="mono"></div>
+    <div class="field"><label for="category">Loại kiểm tra</label><select id="category" name="category"><option value="periodic"<%= sel('category', 'periodic') %>>Giữa hai kỳ hiệu chuẩn (QF 16-05)</option><option value="routine"<%= sel('category', 'routine') %>>Hằng ngày / mỗi lần sử dụng</option></select></div>
+    <div class="field"><label for="frequency">Tần suất</label><select id="frequency" name="frequency"><% Object.entries(CE.FREQ_LABEL).forEach(([k, l]) => { %><option value="<%= k %>"<%= sel('frequency', k) %>><%= l %></option><% }) %></select></div>
+    <div class="field"><label for="form_code">Mẫu phiếu</label><input id="form_code" name="form_code" value="<%= v('form_code') %>" maxlength="40" class="mono" placeholder="QF 16-12"></div>
+    <div class="field"><label for="plan_months">Tháng thực hiện (QF 16-05)</label><input id="plan_months" name="plan_months" value="<%= v('plan_months') %>" maxlength="40" class="mono" placeholder="2, 5, 8, 11"<%- inv('plan_months') %>><%- err('plan_months') %></div>
+  </div></fieldset>
+
+  <fieldset class="form-section mt-4"><legend>Cách tính và giới hạn (D4.1, D4.2)</legend>
+  <div class="form-grid">
+    <div class="field span-2"><label for="method">Cách tính</label><select id="method" name="method"><% Object.entries(CE.METHOD_LABEL).forEach(([k, l]) => { %><option value="<%= k %>"<%= sel('method', k) %>><%= l %></option><% }) %></select>
+      <span class="help">Tủ / lò / mâm nhiệt: “Điểm cài đặt”. Cân, máy đo tốc độ, pH, đồng hồ: “Sai số chỉ thị”.</span></div>
+    <div class="field"><label for="decision_rule">Quy tắc quyết định</label><select id="decision_rule" name="decision_rule"<%- inv('decision_rule') %>><% Object.entries(CE.RULE_LABEL).forEach(([k, l]) => { %><option value="<%= k %>"<%= sel('decision_rule', k) %>><%= l %></option><% }) %></select><%- err('decision_rule') %>
+      <span class="help">Phần mềm tự áp quy tắc chặt hơn theo TUR (D6.3) và cảnh báo.</span></div>
+    <div class="field"><label for="unit">Đơn vị</label><input id="unit" name="unit" value="<%= v('unit') %>" maxlength="30" placeholder="°C, mg, v/ph, pH, %"></div>
+    <div class="field"><label for="nominal">Giá trị danh định / điểm cài đặt</label><input id="nominal" name="nominal" value="<%= r('nominal') %>" inputmode="decimal" class="mono"<%- inv('nominal') %>><%- err('nominal') %></div>
+    <div class="field"><label for="nominal_text">Ghi điểm dạng chữ</label><input id="nominal_text" name="nominal_text" value="<%= v('nominal_text') %>" maxlength="120" placeholder="⅓ Max, ½ Max, Max"></div>
+    <div class="field"><label for="limit_mode">Kiểu giới hạn</label><select id="limit_mode" name="limit_mode"<%- inv('limit_mode') %>><option value="relative"<%= sel('limit_mode', 'relative') %>>Sai số cho phép (so với danh định)</option><option value="absolute"<%= sel('limit_mode', 'absolute') %>>Khoảng giá trị tuyệt đối (VD 1,52 – 1,86 mm)</option></select><%- err('limit_mode') %></div>
+    <div class="field"><label for="lower_limit">Giới hạn dưới (LL)</label><input id="lower_limit" name="lower_limit" value="<%= r('lower_limit') %>" inputmode="decimal" class="mono" placeholder="-0,5"<%- inv('lower_limit') %>><%- err('lower_limit') %></div>
+    <div class="field"><label for="upper_limit">Giới hạn trên (UL)</label><input id="upper_limit" name="upper_limit" value="<%= r('upper_limit') %>" inputmode="decimal" class="mono" placeholder="0,5"<%- inv('upper_limit') %>><%- err('upper_limit') %></div>
+    <div class="field span-2"><label for="limit_text">Ghi chú giới hạn</label><input id="limit_text" name="limit_text" value="<%= v('limit_text') %>" maxlength="200" placeholder="Theo HD 16-07 mục 8"></div>
+  </div></fieldset>
+
+  <fieldset class="form-section mt-4"><legend>Chuẩn và độ không đảm bảo đo</legend>
+  <div class="form-grid">
+    <div class="field"><label for="reference_equipment_id">Thiết bị chuẩn</label><select id="reference_equipment_id" name="reference_equipment_id"><option value="">— Không —</option><% refs.forEach((q) => { %><option value="<%= q.id %>"<%= sel('reference_equipment_id', q.id) %>><%= q.code %> – <%= q.name %></option><% }) %></select>
+      <span class="help">Số hiệu chính và U tự lấy từ GCN còn hiệu lực, đã duyệt.</span></div>
+    <div class="field"><label for="reference_mode">Lấy số hiệu chính</label><select id="reference_mode" name="reference_mode"><option value="interpolate"<%= sel('reference_mode', 'interpolate') %>>Nội suy giữa 2 điểm HC (không ngoại suy)</option><option value="exact"<%= sel('reference_mode', 'exact') %>>Đúng giá trị danh định (quả cân)</option></select></div>
+    <div class="field span-2"><label for="reference_material_id">Hoặc chất chuẩn / mẫu kiểm soát</label><select id="reference_material_id" name="reference_material_id"><option value="">— Không —</option><% mats.forEach((m) => { %><option value="<%= m.id %>"<%= sel('reference_material_id', m.id) %>><%= m.code %> – <%= m.name %><%= m.lot_no ? ' (lô ' + m.lot_no + ')' : '' %><%= m.active ? '' : ' – ngừng dùng' %></option><% }) %></select>
+      <span class="help">Mẫu chuẩn (En), lô mẫu QC, dung dịch chuẩn pH… – quản lý ở <a href="/reference-materials">danh mục chất chuẩn</a>. Người kiểm tra có thể chọn lô khác khi ghi kết quả.</span></div>
+    <div class="field"><label for="resolution">Độ phân giải thiết bị (d_TB)</label><input id="resolution" name="resolution" value="<%= r('resolution') %>" inputmode="decimal" class="mono"<%- inv('resolution') %>><%- err('resolution') %></div>
+    <div class="field"><label for="ref_resolution">Độ phân giải chuẩn (d_chuẩn)</label><input id="ref_resolution" name="ref_resolution" value="<%= r('ref_resolution') %>" inputmode="decimal" class="mono"<%- inv('ref_resolution') %>><%- err('ref_resolution') %></div>
+    <div class="field"><label for="u_other">Thành phần khác u_khác (độ KĐBĐ chuẩn)</label><input id="u_other" name="u_other" value="<%= r('u_other') %>" inputmode="decimal" class="mono"<%- inv('u_other') %>><%- err('u_other') %><span class="help">Độ ổn định, đồng nhất… – tuỳ chọn.</span></div>
+    <div class="field"><label for="u_lab">U_PTN (chỉ cho mẫu chuẩn – En)</label><input id="u_lab" name="u_lab" value="<%= r('u_lab') %>" inputmode="decimal" class="mono"<%- inv('u_lab') %>><%- err('u_lab') %></div>
+  </div></fieldset>
+  <div class="form-grid mt-4">
+    <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="2"><%= v('notes') %></textarea></div>
+    <label class="check span-2"><input type="checkbox" name="active" value="1"<%= x.active ? ' checked' : '' %>> <span>Đang dùng</span></label>
+  </div>
+  <div class="form-actions">
+    <a class="btn" href="/equipment/<%= e.id %>/check-items">Huỷ</a>
+    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Thêm chỉ tiêu' %></button>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

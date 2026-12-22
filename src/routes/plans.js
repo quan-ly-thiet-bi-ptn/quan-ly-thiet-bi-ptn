@@ -48,6 +48,29 @@ function internalCycle(text) {
   return null;
 }
 
+const CE = require('../check-eval');
+
+// D5 #1, #2 / D6.1: QF 16-05 lập từ chỉ tiêu GIỮA KỲ đang dùng (không gồm kiểm tra hằng ngày / mỗi lần sử dụng).
+// Một dòng / thiết bị; thiếu giới hạn → "Chưa quy định" và không cho phê duyệt.
+const ITEM_PER_YEAR = { weekly: '52', monthly: '12', '3m': '4', '6m': '2', '12m': '1', procedure: 'Theo HD', daily: 'Hằng ngày', each_use: 'Mỗi lần sử dụng' };
+function planRowsFromItems(items, year) {
+  const byEq = new Map();
+  for (const it of items) {
+    if (it.category !== 'periodic' || !it.active) continue;
+    if (!byEq.has(it.equipment_id)) byEq.set(it.equipment_id, { id: it.equipment_id, code: it.code, name: it.name_eq, lines: [] });
+    const lim = CE.limitText(it);
+    const months = (it.plan_months || '').split(',').map((x) => Number(x)).filter((m) => m >= 1 && m <= 12);
+    const st = CE.FREQ_STEP[it.frequency];
+    const when = months.length ? months.map((m) => `T${m}`).join(', ')
+      : st && st.months ? plannedMonths(it.next_intermediate_check_date, st.months, year).map((m) => `T${m}`).join(', ') : (it.frequency === 'weekly' ? 'Hằng tuần' : '');
+    byEq.get(it.equipment_id).lines.push({
+      group: it.group_code, content: [it.name, CE.nominalText(it) && !it.name.includes(CE.nominalText(it)) ? `(${CE.nominalText(it)})` : ''].filter(Boolean).join(' '),
+      limit: lim || null, per_year: ITEM_PER_YEAR[it.frequency] || '', when, note: [it.form_code, it.ref_code || it.material_code].filter(Boolean).join(' · '),
+    });
+  }
+  return [...byEq.values()];
+}
+
 const PER_YEAR = { daily: 'Hằng ngày', weekly: '52', '2w': '26', '1m': '12', '3m': '4', '6m': '2', '12m': '1' };
 const STEP = { '1m': 1, '3m': 3, '6m': 6, '12m': 12 };
 
@@ -57,7 +80,19 @@ router.get('/plans/:kind', async (req, res, next) => {
   const year = readYear(req.query.year);
   const today = h.todayVN();
   let rows = [];
+  let fromItems = false;
   if (kind === 'check') {
+    const items = await db.many(
+      `SELECT i.*, e.code, e.name AS name_eq, e.next_intermediate_check_date, r.code AS ref_code, m.code AS material_code
+       FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id
+       LEFT JOIN equipment r ON r.id = i.reference_equipment_id LEFT JOIN reference_materials m ON m.id = i.reference_material_id
+       WHERE e.status <> 'retired' AND e.requires_intermediate_check AND i.active AND i.category = 'periodic'
+       ORDER BY ${h.eqOrder('e')}, i.seq, i.id`);
+    if (items.length) { rows = planRowsFromItems(items, year); fromItems = true; }
+  }
+  if (kind === 'check' && fromItems) {
+    // đã lập từ chỉ tiêu ở trên
+  } else if (kind === 'check') {
     rows = await db.many(
       `SELECT * FROM equipment WHERE status <> 'retired' AND requires_intermediate_check ORDER BY ${h.eqOrder('')}`);
     rows.forEach((e) => {
@@ -91,7 +126,8 @@ router.get('/plans/:kind', async (req, res, next) => {
   }
   const approvalKind = kind === 'maintenance_external' ? 'maintenance' : kind;
   const approval = kind === 'maintenance_external' ? null : await approvalOf(approvalKind, year);
-  res.render('plans/show', { kind, year, rows, approval, today, urlKind: req.params.kind });
+  const missingLimits = fromItems ? rows.filter((r) => r.lines.some((l) => !l.limit)).map((r) => r.code) : [];
+  res.render('plans/show', { kind, year, rows, approval, today, urlKind: req.params.kind, fromItems, missingLimits });
 });
 
 router.post('/plans/:kind/:year/approve', requirePerm('plan.approve'), async (req, res, next) => {
@@ -99,6 +135,16 @@ router.post('/plans/:kind/:year/approve', requirePerm('plan.approve'), async (re
   if (!kind || !KINDS.includes(kind)) return next();
   const year = readYear(req.params.year);
   const note = h.str(req.body.note, 300);
+  if (kind === 'check') {
+    const miss = await db.many(
+      `SELECT DISTINCT e.code FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id
+       WHERE e.status <> 'retired' AND e.requires_intermediate_check AND i.active AND i.category = 'periodic'
+         AND (i.lower_limit IS NULL OR i.upper_limit IS NULL) AND COALESCE(TRIM(i.limit_text), '') = ''`);
+    if (miss.length) {
+      flash(req, 'error', `Chưa phê duyệt được: chưa quy định giới hạn cho ${miss.map((x) => x.code).join(', ')} (D5 #1).`);
+      return res.redirect(`/plans/${req.params.kind}?year=${year}`);
+    }
+  }
   await db.query(
     `INSERT INTO plan_approvals (kind, year, approved_by, approved_at, note) VALUES ($1, $2, $3, now(), $4)
      ON CONFLICT (kind, year) DO UPDATE SET approved_by = EXCLUDED.approved_by, approved_at = now(), note = EXCLUDED.note`,
@@ -120,5 +166,6 @@ router.post('/plans/:kind/:year/unapprove', requirePerm('plan.approve'), async (
 
 module.exports = router;
 module.exports.plannedMonths = plannedMonths;
+module.exports.planRowsFromItems = planRowsFromItems;
 module.exports.monthsFromText = monthsFromText;
 module.exports.internalCycle = internalCycle;

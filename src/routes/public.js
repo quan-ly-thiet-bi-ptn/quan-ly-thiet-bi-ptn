@@ -35,9 +35,10 @@ router.get('/q/:token', limiter, async (req, res, next) => {
     `SELECT id, performed_date, certificate_no FROM calibrations WHERE equipment_id = $1 AND type <> 'intermediate_check'
      ORDER BY performed_date DESC, id DESC LIMIT 1`, [e.id]);
   const points = cal ? await db.many('SELECT * FROM calibration_points WHERE calibration_id = $1 ORDER BY seq, id', [cal.id]) : [];
+  const checkIssues = await require('./checks-items').openCheckIssues(e.id);
   res.set('Cache-Control', 'no-store');
   res.render('public/equipment', {
-    title: `${e.code} – ${e.name}`, e, today, show, use: useStatus(e, today, { calPoints: points }), lastCal: show.has('cal_points') ? cal : null, points: show.has('cal_points') ? points : [],
+    title: `${e.code} – ${e.name}`, e, today, show, use: useStatus(e, today, { calPoints: points, checkIssues }), lastCal: show.has('cal_points') ? cal : null, points: show.has('cal_points') ? points : [],
   });
 });
 

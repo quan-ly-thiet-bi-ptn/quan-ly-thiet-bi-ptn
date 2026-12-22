@@ -5,6 +5,7 @@ const h = require('../helpers');
 const { requirePerm, flash, audit } = require('../middleware');
 const { attachCheckValues } = require('../services');
 const { sendXlsx } = require('../xlsx');
+const itemsForm = require('./checks-items');
 
 const router = express.Router();
 
@@ -24,7 +25,7 @@ router.get('/checks', async (req, res) => {
   const like = `%${q}%`;
   let due = [];
   let checks = [];
-  const f = { from: h.dateOrNull(req.query.from) || '', to: h.dateOrNull(req.query.to) || '', result: h.oneOf(req.query.result, ['pass', 'fail'], '') };
+  const f = { from: h.dateOrNull(req.query.from) || '', to: h.dateOrNull(req.query.to) || '', result: h.oneOf(req.query.result, ['pass', 'fail', 'inconclusive'], '') };
   if (view === 'due') {
     due = await db.many(
       `SELECT ${eqCols}, t.form_code AS tpl_code, t.title AS tpl_title,
@@ -104,6 +105,10 @@ async function renderNew(req, res, status, k, errors) {
 router.get('/checks/new', requirePerm('check.create'), async (req, res) => {
   const equipmentId = h.intOrNull(req.query.equipment_id);
   const eq = equipmentId ? await db.one('SELECT id, check_template_id FROM equipment WHERE id = $1', [equipmentId]) : null;
+  // Đợt 2c: thiết bị đã có cấu hình chỉ tiêu (D6.2) → phiếu tự tính theo D4 (giữ phiếu cũ khi chọn legacy=1).
+  if (eq && req.query.legacy !== '1' && await itemsForm.hasItems(eq.id)) {
+    return itemsForm.newForm(req, res, await db.one(`SELECT ${eqCols} FROM equipment e WHERE e.id = $1`, [eq.id]));
+  }
   const templateId = h.intOrNull(req.query.template_id) || (eq && eq.check_template_id) || null;
   const f = eq ? await formItems(eq.id, templateId) : { items: [], reference_ids: [], reference_note: '' };
   const k = { equipment_id: eq ? eq.id : null, template_id: templateId, performed_local: h.nowLocalInput(), reference_ids: f.reference_ids, reference_note: f.reference_note, items: f.items, result: '' };
@@ -133,6 +138,7 @@ function readItems(body) {
 }
 
 router.post('/checks', requirePerm('check.create'), async (req, res) => {
+  if (req.body.mode === 'items') return itemsForm.save(req, res);
   const k = {
     equipment_id: h.intOrNull(req.body.equipment_id),
     template_id: h.intOrNull(req.body.template_id),
@@ -263,6 +269,11 @@ router.get('/checks/:id/print', async (req, res, next) => {
     `SELECT k.*, u.full_name AS performed_by_name, t.title AS tpl_title FROM checks k
      LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id WHERE k.id = $1`, [req.params.id]);
   if (!k) return next();
+  const byItems = await db.one('SELECT 1 AS x FROM check_values WHERE check_id = $1 AND check_item_id IS NOT NULL LIMIT 1', [k.id]);
+  if (byItems) {
+    const full = await itemsForm.loadCheck(k.id);
+    return res.render('checks/print-items', { k: full, eq: await db.one('SELECT * FROM equipment WHERE id = $1', [k.equipment_id]), CE: require('../check-eval'), FOLLOWUP: itemsForm.FOLLOWUP, DECISION: itemsForm.DECISION });
+  }
   await attachCheckValues([k]);
   const eq = await db.one('SELECT * FROM equipment WHERE id = $1', [k.equipment_id]);
   const tpl = k.template_id ? await db.one('SELECT * FROM check_templates WHERE id = $1', [k.template_id]) : null;

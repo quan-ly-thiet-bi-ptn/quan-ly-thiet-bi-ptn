@@ -80,14 +80,15 @@ function chooseRule(configured, TUR, { approved = false } = {}) {
   if (!isNum(TUR)) return { rule: configured, warnings, blocked: false };
   if (TUR >= 4) return { rule: configured === 'guarded' ? 'guarded' : 'simple', warnings, blocked: false };
   if (TUR >= 2) {
-    if (configured !== 'guarded') warnings.push(`TUR = ${round(TUR, 2)} (2 ≤ TUR < 4): bắt buộc dải bảo vệ w = U thay cho quy tắc đã cấu hình – đề nghị PT.TB sửa cấu hình`);
+    if (configured !== 'guarded') warnings.push(`TUR = ${vn(round(TUR, 2))} (2 ≤ TUR < 4): bắt buộc dải bảo vệ w = U thay cho quy tắc đã cấu hình – đề nghị PT.TB sửa cấu hình`);
     return { rule: 'guarded', warnings, blocked: false };
   }
-  warnings.push(`TUR = ${round(TUR, 2)} < 2: chuẩn không đủ tốt để kết luận – cần Trưởng phòng phê duyệt`);
+  warnings.push(`TUR = ${vn(round(TUR, 2))} < 2: chuẩn không đủ tốt để kết luận – cần Trưởng phòng phê duyệt`);
   return { rule: 'guarded', warnings, blocked: !approved };
 }
 
 function round(v, n) { const f = 10 ** n; return Math.round(v * f) / f; }
+const vn = (v) => String(v).replace('.', ',');
 
 function ruleText(rule) {
   if (rule === 'guarded') return 'Quy tắc quyết định: dải bảo vệ w = U (HD 16-02 mục 8) – Đạt khi E nằm trong [LL + U; UL − U], Không đạt khi E vượt [LL − U; UL + U]';
@@ -240,7 +241,7 @@ function evaluateCalibrationPoint({ correction, U, LL, UL, accuracy, rule = 'gua
   const d = errors.length ? { verdict: 'inconclusive', AL: null, AU: null } : decide({ E, LL: lo, UL: hi, w });
   const TUR = Uv > 0 && isNum(lo) ? (hi - lo) / 2 / Uv : null;
   const warnings = [];
-  if (isNum(TUR) && TUR < 2) warnings.push(`TUR = ${round(TUR, 2)} < 2 – độ KĐBĐ hiệu chuẩn lớn so với độ chính xác yêu cầu`);
+  if (isNum(TUR) && TUR < 2) warnings.push(`TUR = ${vn(round(TUR, 2))} < 2 – độ KĐBĐ hiệu chuẩn lớn so với độ chính xác yêu cầu`);
   return { verdict: d.verdict, verdictLabel: VERDICT_LABEL[d.verdict], E, U: Uv, w, AL: d.AL, AU: d.AU, TUR, rule, ruleText: ruleText(rule), warnings, errors };
 }
 

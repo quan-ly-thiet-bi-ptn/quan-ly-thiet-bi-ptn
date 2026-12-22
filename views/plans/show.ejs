@@ -18,7 +18,22 @@
 <%- include('../print/_head', { docTitle, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: kind === 'maintenance' || kind === 'check', backHref, toolbarExtra: extra }) %>
 <% if (kind !== 'maintenance_external') { %><p class="print-status no-print"><%= approval ? `Đã phê duyệt bởi ${approval.approved_by_name || '—'} ngày ${h.fmtDate(approval.approved_at)}.` : 'Chưa phê duyệt.' %> Kế hoạch lập tự động từ hồ sơ thiết bị – sửa tần suất / nội dung ở từng thiết bị.</p><% } %>
 
-<% if (kind === 'check') { %>
+<% if (kind === 'check' && fromItems) { %>
+<% if (missingLimits.length) { %><p class="print-status no-print text-danger">Chưa quy định giới hạn: <%= missingLimits.join(', ') %> – bổ sung ở trang Chỉ tiêu kiểm tra của thiết bị trước khi phê duyệt.</p><% } %>
+<table class="print-table">
+  <thead><tr><th>STT</th><th>TÊN THIẾT BỊ</th><th>MÃ HIỆU</th><th>NỘI DUNG THỰC HIỆN</th><th>GIỚI HẠN CHO PHÉP</th><th>TẦN SUẤT KIỂM TRA (lần/năm)</th><th>THỜI GIAN THỰC HIỆN</th><th>GHI CHÚ</th></tr></thead>
+  <tbody>
+    <% rows.forEach((e, i) => { const multi = e.lines.length > 1; const col = (fn) => e.lines.map(fn); %>
+    <tr><td><%= i + 1 %></td><td class="left"><%= e.name %></td><td><a class="no-print-link" href="/equipment/<%= e.id %>/check-items"><%= e.code %></a></td>
+      <td class="left"><% e.lines.forEach((l) => { %><div><%= multi ? '– ' : '' %><%= l.content %></div><% }) %></td>
+      <td><% e.lines.forEach((l) => { %><div><% if (l.limit) { %><%= l.limit %><% } else { %><span class="text-danger">Chưa quy định</span><% } %></div><% }) %></td>
+      <td><%= [...new Set(col((l) => l.per_year))].join('; ') %></td>
+      <td><%= [...new Set(col((l) => l.when).filter(Boolean))].join('; ') %></td>
+      <td class="left small"><%= [...new Set(col((l) => l.note).filter(Boolean))].join('; ') %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } else if (kind === 'check') { %>
 <table class="print-table">
   <thead><tr><th>STT</th><th>TÊN THIẾT BỊ</th><th>MÃ HIỆU</th><th>NỘI DUNG THỰC HIỆN</th><th>GIỚI HẠN CHO PHÉP</th><th>TẦN SUẤT KIỂM TRA (lần/năm)</th><th>THỜI GIAN THỰC HIỆN</th><th>GHI CHÚ</th></tr></thead>
   <tbody>

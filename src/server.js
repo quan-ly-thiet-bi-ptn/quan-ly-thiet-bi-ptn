@@ -92,11 +92,13 @@ async function main() {
   app.use(require('./routes/record-files'));
   app.use(require('./routes/usage'));
   app.use(require('./routes/checks'));
+  app.use(require('./routes/checks-items'));
   app.use(require('./routes/catalogs'));
   app.use(require('./routes/plans'));
   app.use(require('./routes/users'));
   app.use(require('./routes/admin'));
   app.use(require('./routes/datatools'));
+  app.use(require('./routes/check-config'));
 
   app.use((req, res) => res.status(404).render('error', { title: 'Không tìm thấy', message: 'Trang bạn tìm không tồn tại hoặc đã bị xoá.' }));
   // eslint-disable-next-line no-unused-vars

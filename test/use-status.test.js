@@ -51,3 +51,15 @@ test('Quá hạn kiểm tra giữa kỳ → đỏ', () => {
   const s = useStatus({ ...base, requires_intermediate_check: true, next_intermediate_check_date: '2026-12-20' }, today);
   assert.deepEqual(s.stop, ['Quá hạn kiểm tra giữa kỳ']);
 });
+
+test('D4.3: kết quả kiểm tra Không kết luận được → vàng; Không đạt / Trưởng phòng cho ngừng → đỏ', () => {
+  const b = { status: 'in_use', requires_calibration: false, requires_intermediate_check: false };
+  const y = useStatus(b, '2026-12-22', { checkIssues: [{ result: 'inconclusive', decision: null, followup: 'manager_decision' }] });
+  assert.equal(y.level, 'warn');
+  assert.match(y.warn[0].title, /Sử dụng có điều kiện/);
+  assert.deepEqual(y.warn[0].items, ['Chờ Trưởng phòng quyết định']);
+  assert.equal(useStatus(b, '2026-12-22', { checkIssues: [{ result: 'inconclusive', decision: 'recheck' }] }).warn[0].items[0], 'Chờ kiểm tra lại');
+  assert.equal(useStatus(b, '2026-12-22', { checkIssues: [{ result: 'fail' }] }).level, 'stop');
+  assert.equal(useStatus(b, '2026-12-22', { checkIssues: [{ result: 'inconclusive', decision: 'stop' }] }).level, 'stop');
+  assert.equal(useStatus(b, '2026-12-22', { checkIssues: [] }).level, 'ok');
+});

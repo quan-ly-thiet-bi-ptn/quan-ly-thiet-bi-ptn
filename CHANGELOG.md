@@ -2,6 +2,51 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 2c – Phiếu kiểm tra tự tính theo D4 + cấu hình chỉ tiêu, chất chuẩn, QF 16-05 (22/12/2026, nhánh `dot-2`)
+
+### Thay đổi CSDL
+- `checks.result` nới từ VARCHAR(10) lên VARCHAR(14) để chứa `inconclusive` (chỉ nới rộng, không đổi dữ liệu). Không có bảng mới. Rollback: `db/rollback/2026-12-22-dot-2c.sql`.
+
+### Chức năng
+- **Chỉ tiêu kiểm tra từng thiết bị** (hồ sơ thiết bị → tab Kiểm tra → *Chỉ tiêu kiểm tra*): thêm / sửa / ngừng dùng mọi giá trị của D4.1 / D6.2 (điểm, LL/UL đối xứng hoặc không, kiểu giới hạn tuyệt đối, chuẩn + cách lấy số hiệu chính, chất chuẩn, d_TB, d_chuẩn, u_khác, U_PTN, quy tắc, tần suất, mẫu phiếu, tháng QF 16-05). Hiện lần làm gần nhất và hạn của **từng chỉ tiêu** (D5 #8). Chỉ tiêu đã có kết quả thì chỉ "ngừng dùng", không xoá.
+- **Danh mục chất chuẩn / mẫu kiểm soát** (*Kiểm tra thiết bị → Chất chuẩn*): mẫu chuẩn (giá trị ± U, k), lô mẫu QC (TB, s, Lmin – Lmax), dung dịch chuẩn; hạn dùng; mã không trùng.
+- **Phiếu kiểm tra mới** (khi thiết bị có chỉ tiêu; phiếu cũ vẫn dùng được qua "Phiếu cũ"):
+  - Tách 2 loại: *Hằng ngày / mỗi lần sử dụng* và *Giữa hai kỳ hiệu chuẩn* (D6.1).
+  - Ô nhập theo cách tính: tủ / lò / mâm nhiệt có 3 ô **cài đặt – số đọc trên chuẩn – số chỉ thiết bị** (D5 #4); cân / tốc độ / pH có số chỉ + danh định; mẫu QC, mẫu chuẩn chọn lô trong danh mục.
+  - Nhập kèm đơn vị (`20,0003 g` → mg), đo lặp bằng `;` → lấy trung bình và thêm thành phần s/√n.
+  - **Tự lấy số hiệu chính và U của chuẩn** từ GCN đã duyệt còn hiệu lực (GCN mới chưa duyệt → dùng GCN đã duyệt và cảnh báo), nội suy, **không ngoại suy**; ngoài phạm vi HC → đỏ, không cho Đạt (D4.2 bước 9).
+  - Tính ngay khi nhập: x_ref, E, U (k = 2), TUR, w, AL/AU, quy tắc thực dùng + dòng mô tả quy tắc (D4.4); quy tắc chặt hơn theo TUR + cảnh báo (D6.3, câu 7).
+  - **Chặn ghi** khi chuẩn quá hạn / GCN hết hạn / chất chuẩn hết hạn tại ngày kiểm tra (D4.4, câu 12).
+  - Lưu **ảnh chụp tham số** (GCN, số hiệu chính, U_chuẩn, giới hạn, quy tắc, số nhập gốc) – chuẩn HC lại sau đó không làm đổi kết quả cũ.
+  - Kết luận chung: Không đạt > Không kết luận được > Đạt. **Đạt** → cập nhật hạn = hạn sớm nhất của các chỉ tiêu giữa kỳ; kiểm tra hằng ngày không đổi hạn giữa kỳ. **Không đạt** → mở phiếu báo hư. **Không kết luận được** → bắt buộc chọn hướng xử lý (đo lặp lại / chuẩn U nhỏ hơn / Trưởng phòng quyết định), không cập nhật hạn.
+- **Trang chi tiết kết quả** `/checks/:id` + **bản in** đầy đủ tham số. Trưởng phòng (quyền phê duyệt): *Phê duyệt TUR < 2* (lý do → tính lại từ ảnh chụp với w = U) và *Quyết định* cho phép / kiểm tra lại / ngừng sử dụng. Mỗi thao tác ghi Nhật ký.
+- **Trạng thái sử dụng** (hồ sơ + trang QR): kết quả Không kết luận được còn mở → băng vàng "Sử dụng có điều kiện – chờ Trưởng phòng quyết định / chờ kiểm tra lại"; Không đạt hoặc Trưởng phòng cho ngừng → băng đỏ. Hết khi có lần kiểm tra Đạt lại cho cùng chỉ tiêu hoặc Trưởng phòng cho phép.
+- **QF 16-05 lập từ chỉ tiêu giữa kỳ** (D5 #1, #2; D6.5): một dòng / thiết bị, nội dung – giới hạn – tần suất – tháng thực hiện (theo "tháng QF 16-05" của chỉ tiêu) – mẫu phiếu – chuẩn. Thiếu giới hạn → chữ đỏ "Chưa quy định" và **không cho phê duyệt**. Khi chưa nạp chỉ tiêu nào, giữ cách lập cũ.
+- Lọc lịch sử theo "Không kết luận được".
+
+### Kiểm tra đã chạy
+- `npm test`: **81/81 đạt** – thêm 16 test cho lớp phiếu (D4.6 cân 85/TB đổi g → mg, tủ 89/TB 3 mức, 165/TB, MST 150/TB với d_TB = 100 → Không kết luận được, máy cán 24 v/ph ngoài phạm vi, khe hở tuyệt đối, theo dõi, định tính, En, mẫu QC + quy tắc 2/3 điểm, chuẩn / chất chuẩn hết hạn, TUR < 2 + phê duyệt, ảnh chụp, QF 16-05 chỉ gồm 1b, 2, 3, 4, 5, 6b, 7, 8b, 10) và trạng thái vàng / đỏ.
+- Trên máy với bản sao dữ liệu thật: 89/TB (139,9 Đạt / 140,2 Không kết luận / đo lặp), 165/TB, 150/TB, 169/TB, 85/TB (20,0003 g), 57/TB lô QC, 170/TB dung dịch pH; ngày kiểm tra sau hạn HC của 127/TB-A → bị chặn; số nhập sai → báo lỗi; quyết định của Trưởng phòng và phê duyệt TUR; băng vàng trên hồ sơ và trang QR; bản in; QF 16-05; giao diện điện thoại; các trang cũ vẫn mở bình thường.
+
+### Làm khác / chưa làm
+- 150/TB: muốn ra đúng "Không kết luận được" như D6.5 phải nhập **d_TB = 100 v/ph** cho chỉ tiêu (tài liệu không ghi độ phân giải – hiện chỉ 85/TB, 89/TB có sẵn). Các chỉ tiêu thiếu d_TB được đánh dấu đỏ "Thiếu d_TB" ở trang Chỉ tiêu.
+- Đồng hồ bấm giây L 1 / L 2: GCN ghi số hiệu chính dạng **s/d (giây/ngày)** – không đổi được sang phút → phiếu báo "không quy đổi được", kết quả thời gian ép Không kết luận được cho tới khi PTN thống nhất cách lấy U của đồng hồ.
+- 1b (cân 3 tháng): giới hạn theo HD 16-07 mục 8 chưa tự tính từ e, cấp chính xác – người kiểm tra nhập điểm và giới hạn ngay trên phiếu (được lưu cùng kết quả). Tự tính để Đợt 3.
+- pH 170/TB, Nitơ 156/TB, Mooney: cần **thêm chất chuẩn / lô QC / mẫu chuẩn vào danh mục** rồi gắn vào chỉ tiêu (hoặc chọn trên phiếu). Mooney 6b cần nhập U_PTN.
+- Sổ theo dõi tháng (in nhiều lần kiểm tra trên một tờ) vẫn theo mẫu phiếu cũ; phiếu mới in từng lần.
+- D5 #5 (sửa mẫu QF 16-17) – sửa trong *Mẫu phiếu* (chưa đổi tự động).
+
+### Danh sách nghiệm thu 2c (trên staging, sau khi đã Áp dụng 2 công cụ của 2b)
+1. Hồ sơ 89/TB → Kiểm tra → *Chỉ tiêu kiểm tra*: 4 ngăn, ± 0,5 °C, 06/TB, Dải bảo vệ, tháng 2, 5, 8, 11.
+2. *Ghi kết quả kiểm tra* 89/TB → *Giữa hai kỳ*: số đọc chuẩn ngăn 1 = 139,9 → Đạt; ngăn 2 = 140,2 → Không kết luận được (U = 0,22; TUR = 2,31; chấp nhận ± 0,28). Lưu → phải chọn hướng xử lý.
+3. Hồ sơ / trang QR 89/TB hiện băng vàng "Sử dụng có điều kiện". Đăng nhập Trưởng phòng → mở kết quả → *Quyết định: Cho phép sử dụng* → băng vàng hết, hạn kiểm tra cập nhật.
+4. Sửa chỉ tiêu 150/TB: d_TB = 100 → ghi số chỉ 14150, chuẩn 14000 → Không kết luận được.
+5. 169/TB tốc độ 24,0 v/ph → báo đỏ "ngoài phạm vi hiệu chuẩn của chuẩn".
+6. 85/TB: số chỉ `20,0003 g` → Đạt (E = +0,241 mg).
+7. Đổi thời gian kiểm tra sang sau 15/04/2027 → không lưu được (127/TB-A quá hạn).
+8. *Kế hoạch năm (QF 16-05)*: chỉ có thiết bị giữa kỳ, cột giới hạn đầy đủ, không có cân 20 g / pH / mẫu QC / nhiệt độ trục cán.
+9. In phiếu một lần kiểm tra: có x_ref, E, U, TUR, w, AL/AU, quy tắc, kết luận.
+
 ## Đợt 2b – Cấu trúc dữ liệu D4/D6 + công cụ chuyển dữ liệu có chạy thử (22/12/2026, nhánh `dot-2`)
 
 ### Thay đổi CSDL (chỉ THÊM – chạy lại an toàn; rollback: `db/rollback/2026-12-22-dot-2b.sql`)

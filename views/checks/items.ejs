@@ -1,0 +1,45 @@
+<%- include('../partials/top') %>
+<% const per = items.filter((x) => x.category === 'periodic' && x.active), rou = items.filter((x) => x.category === 'routine' && x.active), off = items.filter((x) => !x.active); %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/equipment/<%= e.id %>?tab=checks" class="mono"><%= e.code %></a> / Chỉ tiêu kiểm tra</div>
+    <h1>Chỉ tiêu kiểm tra – <span class="mono"><%= e.code %></span> <%= e.name %></h1>
+    <p class="muted">Điểm, giới hạn, chuẩn, tần suất, mẫu phiếu và quy tắc quyết định cho từng chỉ tiêu (HD 16-02 lần 03, D4.1). Phiếu kiểm tra và kế hoạch QF 16-05 lấy từ đây.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/reference-materials"><%- icon('flask') %> Chất chuẩn</a>
+    <% if (can('check.create') && (per.length || rou.length)) { %><a class="btn" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> Ghi kết quả</a><% } %>
+    <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/<%= e.id %>/check-items/new"><%- icon('plus') %> Thêm chỉ tiêu</a><% } %>
+  </div>
+</div>
+<% if (!e.requires_intermediate_check && (per.length || rou.length)) { %><div class="alert alert-warning"><%- icon('alert') %><span>Thiết bị đang TẮT "Yêu cầu kiểm tra giữa kỳ" – các chỉ tiêu không vào kế hoạch QF 16-05 và lịch đến hạn.</span></div><% } %>
+<% const block = (title, list, sub) => { %>
+<section class="card card-flush mt-3">
+  <div class="card-head"><h2 class="card-title"><%= title %></h2><span class="small muted"><%= sub %></span></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>#</th><th class="col-wide">Chỉ tiêu</th><th>Điểm</th><th>Giới hạn</th><th>Chuẩn</th><th>Quy tắc</th><th>Tần suất</th><th>d_TB / d_chuẩn</th><th>Lần gần nhất · hạn</th><th></th></tr></thead>
+    <tbody>
+    <% if (!list.length) { %><tr class="empty-row"><td colspan="10">Chưa có chỉ tiêu.</td></tr><% } %>
+    <% list.forEach((x) => { const lim = CE.limitText(x); const over = x.next && x.next < today; %>
+      <tr>
+        <td class="mono"><%= x.group_code || x.seq %></td>
+        <td><%= x.name %><div class="cell-sub"><%= CE.METHOD_LABEL[x.method] %><%= x.form_code ? ' · ' + x.form_code : '' %></div><% if (x.notes) { %><div class="cell-sub"><%= x.notes %></div><% } %></td>
+        <td><%= CE.nominalText(x) || '—' %></td>
+        <td><% if (lim) { %><%= lim %><% if (x.limit_text && x.lower_limit !== null) { %><div class="cell-sub"><%= x.limit_text %></div><% } %><% } else { %><span class="text-danger">Chưa quy định</span><% } %></td>
+        <td><%= x.ref_code || x.material_code || '—' %><% if (x.ref_code) { %><div class="cell-sub"><%= x.reference_mode === 'exact' ? 'đúng danh định' : 'nội suy' %></div><% } %></td>
+        <td><%= CE.RULE_LABEL[x.decision_rule] %></td>
+        <td><%= CE.FREQ_LABEL[x.frequency] %><% if (x.plan_months) { %><div class="cell-sub">tháng <%= x.plan_months %></div><% } %></td>
+        <td class="small"><%= x.resolution !== null ? h.fmtNum(x.resolution) : '—' %> / <%= x.ref_resolution !== null ? h.fmtNum(x.ref_resolution) : '—' %><% if (x.resolution === null && ['indication', 'setpoint'].includes(x.method)) { %><div class="cell-sub text-danger">Thiếu d_TB</div><% } %></td>
+        <td class="small"><%= x.last ? h.fmtDate(x.last) : 'Chưa thực hiện' %><% if (x.next) { %><div class="cell-sub<%= over ? ' text-danger' : '' %>">Hạn <%= h.fmtDate(x.next) %></div><% } %></td>
+        <td class="nowrap"><% if (can('equipment.write')) { %><a class="btn btn-sm btn-ghost" href="/check-items/<%= x.id %>/edit" aria-label="Sửa chỉ tiêu <%= x.name %>"><%- icon('edit', 16) %></a>
+          <form method="post" action="/check-items/<%= x.id %>/delete" class="inline-form" data-confirm="Xoá chỉ tiêu “<%= x.name %>”? (Chỉ tiêu đã có kết quả sẽ chuyển sang ngừng dùng.)"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá chỉ tiêu <%= x.name %>"><%- icon('trash', 16) %></button></form><% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<% } %>
+<% block('Kiểm tra giữa hai kỳ hiệu chuẩn (vào QF 16-05)', per, 'Tần suất 1 tuần / 3 / 6 / 12 tháng') %>
+<% block('Kiểm tra hằng ngày / mỗi lần sử dụng', rou, 'Không vào QF 16-05 – chỉ có lịch đến hạn và sổ theo dõi tháng') %>
+<% if (off.length) block('Ngừng dùng', off, 'Giữ lại vì đã có kết quả kiểm tra') %>
+<%- include('../partials/bottom') %>

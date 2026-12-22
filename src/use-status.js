@@ -10,12 +10,14 @@ function pointLabel(p) {
   return [q, pt].filter(Boolean).join(' – ') || `Dòng ${p.seq || '?'}`;
 }
 
-function useStatus(e, today, { calPoints = [] } = {}) {
+function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   const stop = [];
   if (e.status === 'broken') stop.push('Thiết bị hỏng / chờ sửa');
   if (e.status === 'retired') stop.push('Thiết bị đã ngưng sử dụng');
   if (e.requires_calibration && e.next_calibration_date && e.next_calibration_date < today) stop.push('Quá hạn hiệu chuẩn');
   if (e.requires_intermediate_check && e.next_intermediate_check_date && e.next_intermediate_check_date < today) stop.push('Quá hạn kiểm tra giữa kỳ');
+  // D4.3: kết quả kiểm tra Không đạt (hoặc Trưởng phòng quyết định ngừng) còn mở → KHÔNG SỬ DỤNG.
+  if ((checkIssues || []).some((c) => c.result === 'fail' || c.decision === 'stop')) stop.push('Kết quả kiểm tra Không đạt – chờ sửa chữa và kiểm tra lại');
 
   const warn = [];
   // (a) Có yêu cầu nhưng chưa có hạn → chưa đủ thông tin để khẳng định được phép sử dụng.
@@ -29,6 +31,11 @@ function useStatus(e, today, { calPoints = [] } = {}) {
     warn.push({ title: 'Sử dụng có điều kiện – bắt buộc áp dụng số hiệu chính', items: failed.map((p) => `Điểm không đạt: ${pointLabel(p)}`) });
   }
 
+  // D4.3: Không kết luận được → sử dụng có điều kiện (vàng) trong thời gian chờ.
+  const pending = (checkIssues || []).filter((c) => c.result === 'inconclusive' && c.decision !== 'stop');
+  if (pending.length) {
+    warn.push({ title: 'Sử dụng có điều kiện – kết quả kiểm tra "Không kết luận được"', items: pending.map((c) => (c.decision === 'recheck' || c.followup === 'repeat' || c.followup === 'better_ref' ? 'Chờ kiểm tra lại' : 'Chờ Trưởng phòng quyết định')) });
+  }
   const level = stop.length ? 'stop' : warn.length ? 'warn' : 'ok';
   return { level, stop, warn };
 }

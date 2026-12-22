@@ -1,0 +1,52 @@
+<%- include('../partials/top') %>
+<%
+  const isEdit = !!x.id;
+  const v = (k) => (x[k] === null || x[k] === undefined ? '' : x[k]);
+  const r = (k) => (x.raw && x.raw[k] !== undefined ? x.raw[k] : v(k));
+  const err = (k) => errors[k] ? `<span class="field-error" id="err-${k}">${h.esc(errors[k])}</span>` : '';
+  const inv = (k) => errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '';
+  const numField = (k, label, help) => `<div class="field"><label for="${k}">${label}</label><input id="${k}" name="${k}" value="${h.esc(r(k))}" inputmode="decimal" class="mono"${inv(k)}>${err(k)}${help ? `<span class="help">${help}</span>` : ''}</div>`;
+%>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/checks">Kiểm tra thiết bị</a> / <a href="/reference-materials">Chất chuẩn</a></div>
+    <h1><%= isEdit ? 'Sửa chất chuẩn / mẫu kiểm soát' : 'Thêm chất chuẩn / mẫu kiểm soát' %></h1>
+  </div>
+</div>
+<% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các trường được đánh dấu.</span></div><% } %>
+<form class="card" method="post" action="<%= isEdit ? '/reference-materials/' + x.id : '/reference-materials' %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field"><label for="code">Mã <span class="req">*</span></label><input id="code" name="code" value="<%= v('code') %>" maxlength="60" class="mono" placeholder="pH-7-2612"<%- inv('code') %>><%- err('code') %></div>
+    <div class="field"><label for="kind">Loại</label><select id="kind" name="kind"><% Object.entries(MAT_KINDS).forEach(([k, l]) => { %><option value="<%= k %>"<%= x.kind === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+    <div class="field span-2"><label for="name">Tên <span class="req">*</span></label><input id="name" name="name" value="<%= v('name') %>" maxlength="200" placeholder="Dung dịch chuẩn pH 7,00"<%- inv('name') %>><%- err('name') %></div>
+    <div class="field"><label for="lot_no">Số lô</label><input id="lot_no" name="lot_no" value="<%= v('lot_no') %>" maxlength="80"></div>
+    <div class="field"><label for="certificate_no">Giấy chứng nhận</label><input id="certificate_no" name="certificate_no" value="<%= v('certificate_no') %>" maxlength="120"></div>
+    <div class="field"><label for="expiry_date">Hạn dùng</label><input id="expiry_date" type="date" name="expiry_date" value="<%= v('expiry_date') %>"></div>
+    <div class="field"><label for="unit">Đơn vị</label><input id="unit" name="unit" value="<%= v('unit') %>" maxlength="30" placeholder="pH, MU, %"></div>
+  </div>
+  <fieldset class="form-section mt-4"><legend>Mẫu chuẩn / dung dịch chuẩn</legend>
+    <div class="form-grid">
+      <%- numField('assigned_value', 'Giá trị ấn định') %>
+      <%- numField('uncertainty', 'Độ KĐBĐ mở rộng U') %>
+      <%- numField('coverage_k', 'Hệ số phủ k', 'Để trống = 2') %>
+    </div>
+  </fieldset>
+  <fieldset class="form-section mt-4"><legend>Lô mẫu QC (giới hạn kiểm soát – PTN nhập)</legend>
+    <div class="form-grid">
+      <%- numField('qc_mean', 'Trung bình (TB)') %>
+      <%- numField('qc_sd', 'Độ lệch chuẩn s') %>
+      <%- numField('qc_min', 'Lmin') %>
+      <%- numField('qc_max', 'Lmax') %>
+    </div>
+  </fieldset>
+  <div class="form-grid mt-4">
+    <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="2"><%= v('notes') %></textarea></div>
+    <label class="check span-2"><input type="checkbox" name="active" value="1"<%= x.active ? ' checked' : '' %>> <span>Đang dùng</span></label>
+  </div>
+  <div class="form-actions">
+    <a class="btn" href="/reference-materials">Huỷ</a>
+    <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Thêm' %></button>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

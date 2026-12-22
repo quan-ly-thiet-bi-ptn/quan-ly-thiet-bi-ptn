@@ -1,0 +1,59 @@
+<%- include('../partials/top') %>
+<% const tone = { pass: 'success', fail: 'danger', inconclusive: 'warning' }[k.result]; %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/checks?view=history">Kiểm tra thiết bị</a> / <a href="/equipment/<%= k.equipment_id %>?tab=checks" class="mono"><%= k.code %></a></div>
+    <h1>Kết quả kiểm tra <span class="mono"><%= k.code %></span> <span class="badge tone-<%= tone %>"><%= L.checkResult[k.result] %></span></h1>
+    <p class="muted"><%= k.eq_name %> · <%= h.fmtDateTime(k.performed_at) %> · <%= k.performed_by_name || '—' %><%= k.form_code ? ' · ' + k.form_code : '' %></p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/checks/<%= k.id %>/print" target="_blank" rel="noopener"><%- icon('printer') %> In phiếu</a>
+    <% if (can('check.create')) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= k.equipment_id %>"><%- icon('plus') %> Kiểm tra lại</a><% } %>
+  </div>
+</div>
+
+<% if (k.result === 'inconclusive' && k.decision !== 'allow') { %>
+<div class="alert alert-warning" role="status"><%- icon('alert') %><span><strong>Không kết luận được</strong> – thiết bị “Sử dụng có điều kiện”. Hướng xử lý: <strong><%= FOLLOWUP[k.followup] || '—' %></strong><%= k.followup_note ? ' – ' + k.followup_note : '' %>.<% if (k.decision) { %> Quyết định: <strong><%= DECISION[k.decision] %></strong> (<%= k.decided_by_name %>, <%= h.fmtDateTime(k.decided_at) %>).<% } %></span></div>
+<% } else if (k.result === 'fail') { %>
+<div class="alert alert-error" role="status"><%- icon('alert') %><span><strong>Không đạt</strong> – ngừng sử dụng, lập phiếu báo hư, đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra Đạt gần nhất (ISO 17025 mục 7.10). <a href="/maintenance/new?equipment_id=<%= k.equipment_id %>&kind=incident&from_check=<%= k.id %>">Lập phiếu báo hư</a></span></div>
+<% } %>
+<% if (k.decision) { %><p class="small">Quyết định của Trưởng phòng: <strong><%= DECISION[k.decision] %></strong> – <%= k.decided_by_name %>, <%= h.fmtDateTime(k.decided_at) %>.</p><% } %>
+<% if (k.low_tur_approved_at) { %><p class="small">TUR &lt; 2 đã được phê duyệt (w = U): <%= k.low_tur_by_name %>, <%= h.fmtDateTime(k.low_tur_approved_at) %> – <%= k.low_tur_reason %>.</p><% } %>
+
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">Kết quả theo chỉ tiêu và tham số tại thời điểm kiểm tra</h2></div>
+  <div class="table-wrap"><%- include('_values', { k, printMode: false }) %></div>
+  <% if (k.reference_equipment || k.reference_note || k.notes) { %><div class="card-body small">
+    <% if (k.reference_equipment) { %><div>Thiết bị chuẩn: <%= k.reference_equipment %></div><% } %>
+    <% if (k.reference_note) { %><div>Chất chuẩn: <%= k.reference_note %></div><% } %>
+    <% if (k.notes) { %><div>Ghi chú: <%= k.notes %></div><% } %>
+  </div><% } %>
+</section>
+
+<% if (can('plan.approve') && k.result === 'inconclusive') { %>
+<div class="grid-2 mt-3">
+  <% if (k.lowTur && !k.low_tur_approved_at) { %>
+  <section class="card">
+    <h2 class="card-title"><%- icon('stamp') %> Phê duyệt TUR &lt; 2 (HD 16-02 mục 8.2)</h2>
+    <p class="small">Chuẩn có độ KĐBĐ lớn so với giới hạn. Phê duyệt → phần mềm tính lại từ tham số đã lưu với dải bảo vệ w = U.</p>
+    <form method="post" action="/checks/<%= k.id %>/approve-low-tur" class="stack" data-confirm="Phê duyệt kết luận với TUR < 2 (áp dụng w = U)?">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="reason">Lý do <span class="req">*</span></label><input id="reason" name="reason" maxlength="300" required></div>
+      <div><button class="btn btn-primary" type="submit">Phê duyệt và tính lại</button></div>
+    </form>
+  </section>
+  <% } %>
+  <% if (k.decision !== 'allow') { %>
+  <section class="card">
+    <h2 class="card-title"><%- icon('shield') %> Quyết định của Trưởng phòng (D4.3)</h2>
+    <form method="post" action="/checks/<%= k.id %>/decide" class="stack" data-confirm="Ghi quyết định cho kết quả Không kết luận được?">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="decision">Quyết định <span class="req">*</span></label><select id="decision" name="decision" required><option value="">— Chọn —</option><% Object.entries(DECISION).forEach(([kk, l]) => { %><option value="<%= kk %>"><%= l %></option><% }) %></select></div>
+      <div class="field"><label for="note">Lý do <span class="req">*</span></label><input id="note" name="note" maxlength="500" required></div>
+      <div><button class="btn btn-primary" type="submit">Ghi quyết định</button></div>
+    </form>
+  </section>
+  <% } %>
+</div>
+<% } %>
+<%- include('../partials/bottom') %>

@@ -252,4 +252,60 @@
   document.addEventListener('submit', function (e) {
     if (e.target.getAttribute && e.target.getAttribute('data-shrinking')) { e.preventDefault(); setTimeout(function () { e.target.requestSubmit(); }, 300); }
   }, true);
+  // Đợt 2c: phiếu kiểm tra theo chỉ tiêu – tính ngay khi nhập (cùng module với lúc lưu, qua /checks/evaluate).
+  document.querySelectorAll('[data-items-form]').forEach(function (form) {
+    var timer = null, seq = 0;
+    var btn = form.querySelector('[data-evaluate]');
+    if (btn) btn.hidden = false;
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function f(v) { return v === null || v === undefined ? '—' : String(Math.round(v * 1e4) / 1e4).replace('.', ','); }
+    function box(r) {
+      if (!r || !r.filled) return '';
+      var tone = { pass: 'success', fail: 'danger', inconclusive: 'warning' }[r.verdict] || 'neutral';
+      var u = r.unit ? ' ' + r.unit : '';
+      var line = '';
+      if (r.En !== null) line = 'En = ' + f(r.En);
+      else if (r.E !== null) {
+        var parts = [];
+        if (r.x_ref !== null) parts.push('x_ref = ' + f(r.x_ref) + u);
+        parts.push('E = ' + f(r.E) + u);
+        if (r.U !== null) parts.push('U = ' + f(r.U) + u + ' (k = 2)');
+        if (r.TUR !== null) parts.push('TUR = ' + f(r.TUR));
+        if (r.w !== null && r.U !== null) parts.push('w = ' + f(r.w));
+        if (r.AL !== null && r.AU !== null) parts.push(r.AL > r.AU ? 'không có vùng chấp nhận (w > T)' : 'chấp nhận [' + f(r.AL) + '; ' + f(r.AU) + ']');
+        line = parts.join(' · ');
+      }
+      var h = '<div class="item-result tone-' + tone + '"><span class="badge tone-' + tone + '">' + esc(r.label) + '</span>';
+      if (line) h += '<span class="mono">' + esc(line) + '</span>';
+      if (r.ruleText) h += '<div class="small muted">' + esc(r.ruleText) + '</div>';
+      if (r.errors.length) h += '<ul class="plain small text-danger">' + r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+      if (r.warnings.length) h += '<ul class="plain small warn-text">' + r.warnings.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+      return h + '</div>';
+    }
+    function run() {
+      var my = ++seq;
+      var body = new URLSearchParams(new FormData(form));
+      fetch('/checks/evaluate', { method: 'POST', body: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || my !== seq) return;
+          d.items.forEach(function (r) {
+            var el = form.querySelector('[data-item-result="' + r.id + '"]');
+            if (el) el.innerHTML = box(r);
+          });
+          var ov = form.querySelector('[data-overall]');
+          if (ov) {
+            var t = { pass: 'success', fail: 'error', inconclusive: 'warning' }[d.overall];
+            var msg = d.blockers.length ? '<div class="alert alert-error"><span>Không ghi được kết quả: ' + esc(d.blockers.join('; ')) + '</span></div>' : '';
+            ov.innerHTML = msg + (d.overall ? '<div class="alert alert-' + t + '"><span>Kết luận chung: <strong>' + esc(d.overallLabel) + '</strong></span></div>' : '');
+          }
+          var fu = form.querySelector('[data-followup]');
+          if (fu) fu.hidden = d.overall !== 'inconclusive';
+        })
+        .catch(function () {});
+    }
+    form.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(run, 450); });
+    form.addEventListener('change', function () { clearTimeout(timer); timer = setTimeout(run, 150); });
+    if (btn) btn.addEventListener('click', run);
+  });
 })();

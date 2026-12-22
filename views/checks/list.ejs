@@ -7,6 +7,7 @@
   <div class="actions">
     <a class="btn" href="/plans/check"><%- icon('calendar') %> Kế hoạch năm (QF 16-05)</a>
     <a class="btn" href="/plans/rarely-used"><%- icon('calendar') %> Thiết bị ít sử dụng (QF 16-21)</a>
+    <a class="btn" href="/reference-materials"><%- icon('flask') %> Chất chuẩn</a>
     <% if (can('template.manage')) { %><a class="btn" href="/check-templates"><%- icon('list') %> Mẫu phiếu</a><% } %>
     <% if (can('check.create')) { %><a class="btn btn-primary" href="/checks/new"><%- icon('plus') %> Ghi kết quả</a><% } %>
   </div>
@@ -22,7 +23,7 @@
     <% if (view === 'history') { %>
       <div class="field"><label for="from">Từ ngày</label><input id="from" type="date" name="from" value="<%= f.from %>"></div>
       <div class="field"><label for="to">Đến ngày</label><input id="to" type="date" name="to" value="<%= f.to %>"></div>
-      <div class="field"><label for="result">Kết quả</label><select id="result" name="result"><option value="">Tất cả</option><option value="pass"<%= f.result === 'pass' ? ' selected' : '' %>>Đạt</option><option value="fail"<%= f.result === 'fail' ? ' selected' : '' %>>Không đạt</option></select></div>
+      <div class="field"><label for="result">Kết quả</label><select id="result" name="result"><option value="">Tất cả</option><option value="pass"<%= f.result === 'pass' ? ' selected' : '' %>>Đạt</option><option value="fail"<%= f.result === 'fail' ? ' selected' : '' %>>Không đạt</option><option value="inconclusive"<%= f.result === 'inconclusive' ? ' selected' : '' %>>Không kết luận được</option></select></div>
     <% } %>
     <button class="btn" type="submit"><%- icon('search') %> Lọc</button>
   </form>

@@ -1,0 +1,31 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/checks">Kiểm tra thiết bị</a> / Chất chuẩn</div>
+    <h1>Chất chuẩn / mẫu kiểm soát</h1>
+    <p class="muted">Mẫu chuẩn (giá trị ấn định ± U), lô mẫu QC (TB, s, Lmin – Lmax), dung dịch chuẩn pH, (NH4)2SO4… Phiếu kiểm tra chọn lô đang dùng; hết hạn dùng → chặn ghi kết quả.</p>
+  </div>
+  <% if (can('catalog.manage')) { %><div class="actions"><a class="btn btn-primary" href="/reference-materials/new"><%- icon('plus') %> Thêm</a></div><% } %>
+</div>
+<section class="card card-flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Mã</th><th class="col-wide">Tên</th><th>Loại</th><th>Lô / GCN</th><th>Giá trị ± U</th><th>Mẫu QC: TB · s · Lmin – Lmax</th><th>Hạn dùng</th><th></th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr class="empty-row"><td colspan="8">Chưa có chất chuẩn nào.</td></tr><% } %>
+    <% rows.forEach((m) => { const exp = m.expiry_date && String(m.expiry_date).slice(0, 10) < today; const n = (x) => x === null ? '—' : h.fmtNum(x); %>
+      <tr class="<%= m.active ? '' : 'row-muted' %>">
+        <td class="mono"><%= m.code %></td>
+        <td><%= m.name %><% if (m.n_items) { %><div class="cell-sub"><%= m.n_items %> chỉ tiêu đang gắn</div><% } %><% if (!m.active) { %><div class="cell-sub">Ngừng dùng</div><% } %></td>
+        <td><%= MAT_KINDS[m.kind] %></td>
+        <td><%= m.lot_no || '—' %><div class="cell-sub"><%= m.certificate_no || '' %></div></td>
+        <td class="nowrap"><%= m.assigned_value === null ? '—' : `${n(m.assigned_value)} ± ${n(m.uncertainty)}${m.coverage_k ? ' (k = ' + n(m.coverage_k) + ')' : ''}` %> <%= m.unit || '' %></td>
+        <td class="nowrap"><%= m.qc_min === null ? '—' : `${n(m.qc_mean)} · ${n(m.qc_sd)} · ${n(m.qc_min)} – ${n(m.qc_max)}` %></td>
+        <td><%= m.expiry_date ? h.fmtDate(m.expiry_date) : '—' %><% if (exp) { %> <span class="badge tone-danger">Hết hạn</span><% } %></td>
+        <td class="nowrap"><% if (can('catalog.manage')) { %><a class="btn btn-sm btn-ghost" href="/reference-materials/<%= m.id %>/edit" aria-label="Sửa <%= m.code %>"><%- icon('edit', 16) %></a>
+          <form method="post" action="/reference-materials/<%= m.id %>/delete" class="inline-form" data-confirm="Xoá <%= m.code %>? (Đang được dùng thì chỉ chuyển sang ngừng dùng.)"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= m.code %>"><%- icon('trash', 16) %></button></form><% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

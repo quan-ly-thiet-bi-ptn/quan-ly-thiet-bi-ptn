@@ -20,8 +20,8 @@ const labels = {
   maintKind: { preventive: 'Bảo trì định kỳ', repair: 'Sửa chữa', incident: 'Sự cố / báo hư' },
   provider: { internal: 'Bảo trì nội bộ', external: 'Bảo trì bên ngoài (hợp đồng)' },
   impact: { none: 'Không ảnh hưởng', affected: 'Có ảnh hưởng' },
-  checkResult: { pass: 'Đạt', fail: 'Không đạt' },
-  checkResultTone: { pass: 'success', fail: 'danger' },
+  checkResult: { pass: 'Đạt', fail: 'Không đạt', inconclusive: 'Không kết luận được' },
+  checkResultTone: { pass: 'success', fail: 'danger', inconclusive: 'warning' },
   // B0: tần suất kiểm tra giữa kỳ / hằng ngày.
   icInterval: { daily: 'Hằng ngày', weekly: 'Hằng tuần', '2w': '2 tuần', '1m': '1 tháng', '3m': '3 tháng', '6m': '6 tháng', '12m': '12 tháng', samples: 'Theo số mẫu' },
   catalogKind: { category: 'Loại thiết bị', location: 'Vị trí', department: 'Bộ phận' },

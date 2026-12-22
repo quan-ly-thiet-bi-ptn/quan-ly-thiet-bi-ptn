@@ -1,0 +1,14 @@
+<%# Kết quả tính của 1 chỉ tiêu (D4.4). Biến: r = publicResult(...) hoặc null. Cùng cấu trúc với public/js/app.js (renderResult). %>
+<% if (r && r.filled) {
+  const f = (v) => (v === null || v === undefined ? '—' : h.fmtNum(Math.round(v * 1e4) / 1e4));
+  const u = r.unit ? ' ' + r.unit : '';
+  const tone = { pass: 'success', fail: 'danger', inconclusive: 'warning' }[r.verdict] || 'neutral'; %>
+  <div class="item-result tone-<%= tone %>">
+    <span class="badge tone-<%= tone %>"><%= r.label %></span>
+    <% if (r.En !== null) { %><span class="mono">En = <%= f(r.En) %></span>
+    <% } else if (r.E !== null) { %><span class="mono"><% if (r.x_ref !== null) { %>x_ref = <%= f(r.x_ref) %><%= u %> · <% } %>E = <%= f(r.E) %><%= u %><% if (r.U !== null) { %> · U = <%= f(r.U) %><%= u %> (k = 2)<% } %><% if (r.TUR !== null) { %> · TUR = <%= f(r.TUR) %><% } %><% if (r.w !== null && r.U !== null) { %> · w = <%= f(r.w) %><% } %><% if (r.AL !== null && r.AU !== null) { %> · <%= r.AL > r.AU ? 'không có vùng chấp nhận (w > T)' : `chấp nhận [${f(r.AL)}; ${f(r.AU)}]` %><% } %></span><% } %>
+    <% if (r.ruleText) { %><div class="small muted"><%= r.ruleText %></div><% } %>
+    <% if (r.errors.length) { %><ul class="plain small text-danger"><% r.errors.forEach((e) => { %><li><%= e %></li><% }) %></ul><% } %>
+    <% if (r.warnings.length) { %><ul class="plain small warn-text"><% r.warnings.forEach((e) => { %><li><%= e %></li><% }) %></ul><% } %>
+  </div>
+<% } %>

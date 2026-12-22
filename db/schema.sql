@@ -467,3 +467,7 @@ ALTER TABLE check_values ADD COLUMN IF NOT EXISTS accept_high NUMERIC;
 ALTER TABLE check_values ADD COLUMN IF NOT EXISTS decision_rule VARCHAR(20);
 ALTER TABLE check_values ADD COLUMN IF NOT EXISTS verdict VARCHAR(14) CHECK (verdict IN ('pass', 'fail', 'inconclusive'));
 ALTER TABLE check_values ADD COLUMN IF NOT EXISTS params JSONB;
+
+-- ===== Đợt 2c (22/12/2026) – phiếu kiểm tra theo chỉ tiêu =====
+-- Nới cột kết quả để chứa 'inconclusive' (12 ký tự). Chỉ nới rộng kiểu VARCHAR – không ghi lại bảng, không đổi dữ liệu.
+ALTER TABLE checks ALTER COLUMN result TYPE VARCHAR(14);

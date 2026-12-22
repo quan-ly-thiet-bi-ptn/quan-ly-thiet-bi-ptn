@@ -18,7 +18,7 @@
     { href: '/', label: 'Tổng quan', icon: 'dashboard', match: (p) => p === '/' },
     { href: '/equipment', label: 'Thiết bị', icon: 'microscope', match: (p) => p.startsWith('/equipment') },
     { href: '/calibrations', label: 'Hiệu chuẩn', icon: 'gauge', match: (p) => p.startsWith('/calibrations') },
-    { href: '/checks', label: 'Kiểm tra thiết bị', icon: 'checklist', match: (p) => p.startsWith('/checks') || p.startsWith('/check-templates') },
+    { href: '/checks', label: 'Kiểm tra thiết bị', icon: 'checklist', match: (p) => p.startsWith('/checks') || p.startsWith('/check-templates') || p.startsWith('/reference-materials') || p.startsWith('/check-items') },
     { href: '/maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', match: (p) => p.startsWith('/maintenance') || p.startsWith('/plans/maintenance') || p.startsWith('/plans/rarely-used') },
   ];
   if (features.usage_log) nav.push({ href: '/usage', label: 'Nhật ký sử dụng', icon: 'clipboard', match: (p) => p.startsWith('/usage') });

@@ -1,0 +1,18 @@
+<%
+  const formCode = k.form_code ? k.form_code.split(',')[0].trim() : (eq.intermediate_check_form || 'QF 16-xx');
+  const docTitle = 'PHIẾU KIỂM TRA THIẾT BỊ';
+  const ruleLines = [...new Set(k.values.map((v) => v.params && v.params.ruleText).filter(Boolean))];
+%>
+<%- include('../print/_head', { docTitle, dateText: h.fmtDate(k.performed_at), landscape: true, backHref: '/checks/' + k.id, noNation: true }) %>
+<table class="print-info">
+  <tr><td>Thiết bị: <strong><%= eq.name %></strong></td><td>Mã hiệu: <strong><%= eq.code %></strong></td><td>Thời gian: <%= h.fmtDateTime(k.performed_at) %></td></tr>
+  <tr><td colspan="2">Thiết bị chuẩn: <%= k.reference_equipment || '—' %><%= k.reference_note ? '; chất chuẩn: ' + k.reference_note : '' %></td><td>Biểu mẫu: <%= k.form_code || '—' %></td></tr>
+</table>
+<%- include('_values', { k, printMode: true }) %>
+<p>Kết luận: <strong><%= L.checkResult[k.result] %></strong><%= k.result === 'inconclusive' && k.followup ? ' – hướng xử lý: ' + FOLLOWUP[k.followup] + (k.followup_note ? ' (' + k.followup_note + ')' : '') : '' %><%= k.decision ? ' – quyết định của Trưởng phòng: ' + DECISION[k.decision] : '' %></p>
+<% if (k.low_tur_approved_at) { %><p class="small">TUR &lt; 2 được phê duyệt bởi <%= k.low_tur_by_name %> ngày <%= h.fmtDate(k.low_tur_approved_at) %>: <%= k.low_tur_reason %>.</p><% } %>
+<% ruleLines.forEach((t) => { %><p class="small"><%= t %></p><% }) %>
+<p class="small">E: sai số; U: độ không đảm bảo đo mở rộng (k = 2); TUR = (UL − LL) / 2U; w: dải bảo vệ; AL / AU: giới hạn chấp nhận. Tham số chuẩn ghi theo GCN còn hiệu lực tại ngày kiểm tra.</p>
+<% if (k.notes) { %><p class="small">Ghi chú: <%= k.notes %></p><% } %>
+<%- include('../print/_sign', { signs: [{ title: 'NGƯỜI KIỂM TRA', name: k.performed_by_name }, { title: 'TRƯỞNG PHÒNG', name: k.decided_by_name || '' }] }) %>
+<%- include('../print/_foot', { formCode }) %>

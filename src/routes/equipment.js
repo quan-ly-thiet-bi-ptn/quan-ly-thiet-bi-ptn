@@ -338,7 +338,8 @@ router.get('/equipment/:id', async (req, res, next) => {
   ]);
   await attachCheckValues(checks);
   const logbook = await logbookEntries(e);
-  const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: points });
+  const checkIssues = await require('./checks-items').openCheckIssues(e.id);
+  const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: points, checkIssues });
   res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, points, checks, template, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
