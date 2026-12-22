@@ -1,0 +1,54 @@
+<%- include('../partials/top') %>
+<% const s = pre.summary; const show = pre.list.filter((x) => only === 'all' ? true : only === 'noted' ? (!x.done && x.conv.ok && x.conv.notes.length) : only === 'errors' ? (!x.done && !x.conv.ok) : only === 'done' ? x.done : (!x.done)); %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/data-tools">Công cụ dữ liệu</a> / Bảng số hiệu chính</div>
+    <h1>Chạy thử: chuyển bảng số hiệu chính sang số</h1>
+    <p class="muted">Tổng <%= s.total %> dòng · <strong><%= s.todo %></strong> dòng sẽ chuyển (trong đó <strong><%= s.noted %></strong> dòng có cách hiểu cần xác nhận) · <%= s.errors %> dòng không đọc được (bỏ qua) · <%= s.done %> dòng đã chuyển trước đó.</p>
+  </div>
+</div>
+
+<nav class="tabs mb-3" aria-label="Lọc">
+  <% [['todo', `Sẽ chuyển (${s.todo + s.errors})`], ['noted', `Cần xác nhận (${s.noted})`], ['errors', `Không đọc được (${s.errors})`], ['done', `Đã chuyển (${s.done})`], ['all', 'Tất cả']].forEach(([k, l]) => { %>
+    <a class="tab<%= only === k ? ' is-active' : '' %>" href="?only=<%= k %>"<%= only === k ? ' aria-current=page' : '' %>><%= l %></a>
+  <% }) %>
+</nav>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Thiết bị / GCN</th><th>Điểm HC</th><th>Số hiệu chính</th><th>Độ KĐBĐ</th><th>Độ chính xác YC</th><th class="col-wide">Ghi chú / lỗi</th></tr></thead>
+      <tbody>
+      <% if (!show.length) { %><tr><td colspan="6" class="muted">Không có dòng nào.</td></tr><% } %>
+      <% show.forEach(({ p, done, conv }) => { const v = conv.values; const nv = (val, u) => val === null || val === undefined ? '—' : `${h.fmtNum(val)}${u ? ' ' + u : ''}`; %>
+        <tr class="<%= !done && !conv.ok ? 'row-bad' : (!done && conv.notes.length ? 'row-warn' : '') %>">
+          <td><span class="mono"><%= p.equipment_code %></span><div class="cell-sub"><%= p.quantity || '' %></div><div class="cell-sub">HC <%= h.fmtDate(p.performed_date) %> · <%= p.certificate_no || '—' %></div></td>
+          <td><span class="mono"><%= p.point %></span><% if (v) { %><div class="cell-sub">→ <strong><%= nv(v.point_value, v.point_unit) %></strong></div><% } %></td>
+          <td><span class="mono"><%= p.correction %></span><% if (v) { %><div class="cell-sub">→ <strong><%= nv(v.correction_value, v.correction_unit) %></strong></div><% } %></td>
+          <td><span class="mono"><%= p.uncertainty %></span><% if (v) { %><div class="cell-sub">→ <strong><%= nv(v.uncertainty_value, v.uncertainty_unit) %></strong> (k = 2)</div><% } %></td>
+          <td><span class="mono"><%= p.required_accuracy || '—' %></span><% if (v && v.accuracy_value !== null) { %><div class="cell-sub">→ <strong>± <%= nv(v.accuracy_value, v.accuracy_unit) %></strong></div><% } %></td>
+          <td class="small">
+            <% if (done) { %><span class="badge tone-success">Đã chuyển</span><% if (p.numeric_note) { %><div class="cell-sub"><%= p.numeric_note %></div><% } %>
+            <% } else if (!conv.ok) { %><span class="badge tone-danger">Bỏ qua</span><ul class="plain"><% conv.errors.forEach((e) => { %><li><%= e %></li><% }) %></ul>
+            <% } else if (conv.notes.length) { %><span class="badge tone-warning">Cần xác nhận</span><ul class="plain"><% conv.notes.forEach((e) => { %><li><%= e %></li><% }) %></ul>
+            <% } else { %><span class="badge tone-neutral">Rõ ràng</span><% } %>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<% if (s.todo) { %>
+<section class="card mt-3">
+  <h2 class="card-title"><%- icon('check') %> Áp dụng</h2>
+  <form method="post" action="/data-tools/cal-points/apply" class="stack" data-confirm="Chuyển <%= s.todo %> dòng bảng số hiệu chính sang dạng số?">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="fp" value="<%= pre.fp %>">
+    <label class="check"><input type="checkbox" name="confirm" required> Tôi đã xem toàn bộ <%= s.todo %> dòng (đặc biệt <%= s.noted %> dòng "Cần xác nhận") và đồng ý cách hiểu ở trên.</label>
+    <div><button class="btn btn-primary" type="submit">Áp dụng <%= s.todo %> dòng</button> <span class="small muted">Mã kiểm tra danh sách: <span class="mono"><%= pre.fp %></span></span></div>
+  </form>
+</section>
+<% } %>
+<%- include('../partials/bottom') %>

@@ -150,6 +150,7 @@ function evaluate(input) {
   const T = isNum(LL) && isNum(UL) ? (UL - LL) / 2 : NaN;
   const TUR = U > 0 && isNum(T) ? T / U : null;
   if (U === 0) warnings.push('Độ KĐBĐ U = 0 – kiểm tra lại dữ liệu chuẩn và độ phân giải');
+  if (!isNum(input.resolution)) warnings.push('Chưa có độ phân giải của thiết bị (d_TB) – U có thể bị đánh giá thấp; PT.TB nhập trong cấu hình chỉ tiêu');
 
   const choice = chooseRule(configured, TUR, { approved: !!input.approvedLowTur });
   warnings.push(...choice.warnings);

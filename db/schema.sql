@@ -361,3 +361,109 @@ ALTER TABLE equipment ADD COLUMN IF NOT EXISTS reference_standard BOOLEAN NOT NU
 ALTER TABLE checks ADD COLUMN IF NOT EXISTS reference_ids INTEGER[];
 ALTER TABLE checks ADD COLUMN IF NOT EXISTS reference_note VARCHAR(200);
 ALTER TABLE checks ALTER COLUMN reference_equipment TYPE VARCHAR(1000);
+
+-- ===== Đợt 2b (22/12/2026) – D4 / D6: quy tắc quyết định có tính độ KĐBĐ =====
+-- Chỉ THÊM bảng / cột (giữ nguyên dữ liệu cũ). Hướng rollback: db/rollback/2026-12-22-dot-2b.sql.
+
+-- C1 / D4.1: bảng số hiệu chính dạng số – điền bởi công cụ "Chuyển bảng số hiệu chính" (chạy thử trước).
+-- Cột chữ cũ (point, correction, uncertainty, required_accuracy) giữ nguyên làm bản gốc.
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS point_value NUMERIC;
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS point_unit VARCHAR(30);
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS correction_value NUMERIC;
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS correction_unit VARCHAR(30);
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS uncertainty_value NUMERIC;
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS uncertainty_unit VARCHAR(30);
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS coverage_k NUMERIC;            -- trống = 2
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS accuracy_value NUMERIC;         -- độ chính xác yêu cầu ±
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS accuracy_unit VARCHAR(30);
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS numeric_note VARCHAR(300);     -- ghi chú khi chuyển đổi
+ALTER TABLE calibration_points ADD COLUMN IF NOT EXISTS numeric_at TIMESTAMPTZ;
+
+-- D5 #10 / D6.3: chất chuẩn, mẫu chuẩn (En), lô mẫu QC (giới hạn kiểm soát – TB và s do PTN nhập).
+CREATE TABLE IF NOT EXISTS reference_materials (
+  id             SERIAL PRIMARY KEY,
+  code           VARCHAR(60)  NOT NULL,
+  name           VARCHAR(200) NOT NULL,
+  kind           VARCHAR(20)  NOT NULL CHECK (kind IN ('crm', 'qc_lot', 'solution', 'other')),
+  unit           VARCHAR(30),
+  assigned_value NUMERIC,      -- giá trị ấn định (mẫu chuẩn / dung dịch chuẩn)
+  uncertainty    NUMERIC,      -- U mở rộng của giá trị ấn định
+  coverage_k     NUMERIC,
+  qc_mean        NUMERIC,      -- đường trung bình lô QC
+  qc_sd          NUMERIC,      -- s của lô QC
+  qc_min         NUMERIC,      -- Lmin
+  qc_max         NUMERIC,      -- Lmax
+  lot_no         VARCHAR(80),
+  certificate_no VARCHAR(120),
+  expiry_date    DATE,
+  active         BOOLEAN NOT NULL DEFAULT TRUE,
+  notes          TEXT,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+DO $$
+BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_refmat_code_ci ON reference_materials (lower(code));
+EXCEPTION WHEN unique_violation THEN
+  RAISE NOTICE 'Có mã chất chuẩn trùng nhau – chưa tạo chỉ mục.';
+END $$;
+
+-- D4.1 / D6.2: cấu hình chỉ tiêu kiểm tra của từng thiết bị (mọi giá trị sửa được trên giao diện).
+CREATE TABLE IF NOT EXISTS equipment_check_items (
+  id                     SERIAL PRIMARY KEY,
+  equipment_id           INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  seq                    INTEGER NOT NULL DEFAULT 0,
+  group_code             VARCHAR(20),   -- số dòng trong D6.2 (1a, 1b, 2…)
+  name                   VARCHAR(200) NOT NULL,
+  category               VARCHAR(10)  NOT NULL DEFAULT 'periodic' CHECK (category IN ('periodic', 'routine')), -- giữa kỳ (QF 16-05) / hằng ngày
+  frequency              VARCHAR(20)  NOT NULL CHECK (frequency IN ('each_use', 'daily', 'weekly', 'monthly', '3m', '6m', '12m', 'procedure')),
+  form_code              VARCHAR(40),
+  method                 VARCHAR(20)  NOT NULL CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits')),
+  decision_rule          VARCHAR(20)  NOT NULL CHECK (decision_rule IN ('simple', 'guarded', 'monitor', 'en', 'control_limits')),
+  unit                   VARCHAR(30),
+  nominal                NUMERIC,       -- giá trị danh định / điểm cài đặt
+  nominal_text           VARCHAR(120),
+  lower_limit            NUMERIC,       -- LL (tương đối với danh định khi limit_mode = 'relative')
+  upper_limit            NUMERIC,       -- UL
+  limit_mode             VARCHAR(10)  NOT NULL DEFAULT 'relative' CHECK (limit_mode IN ('relative', 'absolute')),
+  limit_text             VARCHAR(200),
+  reference_equipment_id INTEGER REFERENCES equipment(id) ON DELETE SET NULL,
+  reference_material_id  INTEGER REFERENCES reference_materials(id) ON DELETE SET NULL,
+  reference_mode         VARCHAR(12)  NOT NULL DEFAULT 'interpolate' CHECK (reference_mode IN ('interpolate', 'exact')),
+  resolution             NUMERIC,       -- d_TB
+  ref_resolution         NUMERIC,       -- d_chuẩn
+  u_other                NUMERIC,       -- thành phần chuẩn khác
+  u_lab                  NUMERIC,       -- U_PTN (En)
+  plan_months            VARCHAR(40),   -- tháng thực hiện trên QF 16-05, VD "2,5,8,11"
+  active                 BOOLEAN NOT NULL DEFAULT TRUE,
+  source                 VARCHAR(40),   -- 'D6.2' khi nạp từ cấu hình khởi tạo
+  notes                  TEXT,
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_eq_check_items ON equipment_check_items (equipment_id, seq);
+
+-- D4.4: kết quả 3 trạng thái + ảnh chụp tham số tại thời điểm kiểm tra (không tính lại khi chuẩn HC lại).
+ALTER TABLE checks DROP CONSTRAINT IF EXISTS checks_result_check;
+ALTER TABLE checks ADD CONSTRAINT checks_result_check CHECK (result IN ('pass', 'fail', 'inconclusive'));
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS low_tur_approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS low_tur_approved_at TIMESTAMPTZ;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS low_tur_reason VARCHAR(300);
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS followup VARCHAR(20) CHECK (followup IN ('repeat', 'better_ref', 'manager_decision'));
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS followup_note VARCHAR(500);
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS decided_at TIMESTAMPTZ;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS decision VARCHAR(20) CHECK (decision IN ('allow', 'recheck', 'stop'));
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS check_item_id INTEGER REFERENCES equipment_check_items(id) ON DELETE SET NULL;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS ref_reading NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS x_ref NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS error_value NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS u_c NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS expanded_u NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS tur NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS guard_w NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS accept_low NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS accept_high NUMERIC;
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS decision_rule VARCHAR(20);
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS verdict VARCHAR(14) CHECK (verdict IN ('pass', 'fail', 'inconclusive'));
+ALTER TABLE check_values ADD COLUMN IF NOT EXISTS params JSONB;

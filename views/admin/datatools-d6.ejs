@@ -1,0 +1,70 @@
+<%- include('../partials/top') %>
+<% const s = pre.summary;
+   const FREQ = { each_use: 'Mỗi lần sử dụng', daily: 'Hằng ngày', weekly: '1 tuần', monthly: '1 tháng', '3m': '3 tháng', '6m': '6 tháng', '12m': '12 tháng', procedure: 'Theo HD' };
+   const RULE = { simple: 'Đơn giản (w = 0)', guarded: 'Dải bảo vệ w = U', monitor: 'Theo dõi', en: 'En ≤ 1', control_limits: 'Giới hạn kiểm soát' };
+   const lim = (x) => x.limit_text && x.lower_limit === null ? x.limit_text : x.lower_limit === null ? '—'
+     : x.limit_mode === 'absolute' ? `${h.fmtNum(x.lower_limit)} – ${h.fmtNum(x.upper_limit)}${x.unit ? ' ' + x.unit : ''}`
+     : (x.lower_limit === -x.upper_limit ? `± ${h.fmtNum(x.upper_limit)}` : `${h.fmtNum(x.lower_limit)} / +${h.fmtNum(x.upper_limit)}`) + (x.unit ? ' ' + x.unit : ''); %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/data-tools">Công cụ dữ liệu</a> / Cấu hình D6.2</div>
+    <h1>Chạy thử: nạp cấu hình kiểm tra D6.2</h1>
+    <p class="muted"><strong><%= s.new %></strong> chỉ tiêu sẽ tạo · <%= s.exists %> đã có (bỏ qua) · <%= s.missing %> không tìm thấy thiết bị · <strong><%= s.flagsOff %></strong> thiết bị TẮT và <strong><%= s.flagsOn %></strong> thiết bị BẬT "Yêu cầu kiểm tra giữa kỳ".</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2 class="card-title"><%- icon('settings') %> A. Đổi cờ "Yêu cầu kiểm tra giữa kỳ" (D6.4)</h2>
+  <p class="small muted">Thiết bị không có trong bảng D6.2 → tắt (không vào kế hoạch QF 16-05). Thiết bị có trong D6.2 → bật.</p>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Mã</th><th>Tên thiết bị</th><th>Trạng thái</th><th>Thay đổi</th></tr></thead>
+    <tbody>
+      <% if (!pre.flags.length) { %><tr><td colspan="4" class="muted">Không có thay đổi.</td></tr><% } %>
+      <% pre.flags.forEach((f) => { %>
+        <tr><td class="mono"><%= f.e.code %></td><td><%= f.e.name %></td><td><span class="badge tone-<%= L.statusTone[f.e.status] %>"><%= L.status[f.e.status] %></span></td>
+          <td><span class="badge tone-<%= f.to ? 'success' : 'neutral' %>"><%= f.to ? 'BẬT' : 'TẮT' %></span></td></tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card mt-3">
+  <h2 class="card-title"><%- icon('checklist') %> B. Chỉ tiêu kiểm tra sẽ tạo</h2>
+  <p class="small muted">Ô "Độ phân giải" để trống = chưa có trong tài liệu → PT.TB nhập theo hồ sơ thiết bị trước khi dùng (phần mềm sẽ nhắc).</p>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>D6.2</th><th>Thiết bị</th><th class="col-wide">Chỉ tiêu</th><th>Điểm</th><th>Giới hạn</th><th>Chuẩn</th><th>Tần suất / phiếu</th><th>Quy tắc</th><th>Độ phân giải</th><th class="col-wide">Ghi chú</th></tr></thead>
+    <tbody>
+      <% pre.items.forEach((x) => { %>
+        <tr class="<%= x.status === 'missing' || x.problems.length ? 'row-bad' : x.status === 'exists' ? 'row-muted' : '' %>">
+          <td class="mono"><%= x.group_code %></td>
+          <td><span class="mono"><%= x.equipment_code %></span><% if (x.equipment) { %><div class="cell-sub"><%= x.equipment.name %></div><% } %></td>
+          <td><%= x.name %><div class="cell-sub"><%= x.category === 'routine' ? 'Hằng ngày / mỗi lần dùng – không vào QF 16-05' : 'Giữa kỳ – vào QF 16-05' + (x.plan_months ? ` (tháng ${x.plan_months})` : '') %></div></td>
+          <td><%= x.nominal_text || (x.nominal !== undefined && x.nominal !== null ? `${h.fmtNum(x.nominal)} ${x.unit || ''}` : '—') %></td>
+          <td><%= lim(x) %></td>
+          <td><%= x.ref_code ? x.ref_code : '—' %><% if (x.ref_code) { %><div class="cell-sub"><%= x.reference_mode === 'exact' ? 'đúng danh định' : 'nội suy, không ngoại suy' %></div><% } %></td>
+          <td><%= FREQ[x.frequency] %><div class="cell-sub"><%= x.form_code || '' %></div></td>
+          <td><%= RULE[x.decision_rule] %></td>
+          <td class="small"><%= x.resolution !== undefined && x.resolution !== null ? 'TB ' + h.fmtNum(x.resolution) : 'TB —' %><br><%= x.ref_resolution !== undefined && x.ref_resolution !== null ? 'Chuẩn ' + h.fmtNum(x.ref_resolution) : (x.ref_code ? 'Chuẩn —' : '') %></td>
+          <td class="small">
+            <% if (x.status === 'exists') { %><span class="badge tone-neutral">Đã có – bỏ qua</span><% } %>
+            <% x.problems.forEach((p) => { %><div class="text-danger"><%= p %></div><% }) %>
+            <%= x.limit_text && x.lower_limit !== null ? x.limit_text : '' %> <%= x.notes || '' %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</section>
+
+<% if (s.new || pre.flags.length) { %>
+<section class="card mt-3">
+  <h2 class="card-title"><%- icon('check') %> Áp dụng</h2>
+  <form method="post" action="/data-tools/d6/apply" class="stack" data-confirm="Tạo <%= s.new %> chỉ tiêu và đổi <%= pre.flags.length %> cờ yêu cầu kiểm tra giữa kỳ?">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="fp" value="<%= pre.fp %>">
+    <label class="check"><input type="checkbox" name="confirm" required> Tôi đã xem toàn bộ danh sách A và B ở trên và đồng ý áp dụng.</label>
+    <div><button class="btn btn-primary" type="submit">Áp dụng</button> <span class="small muted">Mã kiểm tra danh sách: <span class="mono"><%= pre.fp %></span></span></div>
+  </form>
+</section>
+<% } %>
+<%- include('../partials/bottom') %>

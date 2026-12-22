@@ -2,6 +2,37 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 2b – Cấu trúc dữ liệu D4/D6 + công cụ chuyển dữ liệu có chạy thử (22/12/2026, nhánh `dot-2`)
+
+### Thay đổi CSDL (chỉ THÊM – chạy lại an toàn; rollback: `db/rollback/2026-12-22-dot-2b.sql`)
+- `calibration_points`: thêm cột số `point_value/unit`, `correction_value/unit`, `uncertainty_value/unit`, `coverage_k`, `accuracy_value/unit`, `numeric_note`, `numeric_at`. **Cột chữ gốc giữ nguyên.**
+- Bảng mới `reference_materials` (chất chuẩn, mẫu chuẩn – En, lô mẫu QC – TB, s, Lmin, Lmax).
+- Bảng mới `equipment_check_items` (cấu hình chỉ tiêu kiểm tra từng thiết bị theo D4.1/D6.2: điểm, giới hạn, chuẩn, cách lấy số hiệu chính, độ phân giải, tần suất, mẫu phiếu, quy tắc, tháng kế hoạch).
+- `checks.result` nhận thêm giá trị `inconclusive`; thêm cột duyệt TUR < 2, hướng xử lý và quyết định của Trưởng phòng.
+- `check_values`: thêm cột ảnh chụp tham số (x_ref, E, u_c, U, TUR, w, AL/AU, quy tắc, kết luận, `params` JSON).
+- Bản sao lưu / khôi phục gồm 2 bảng mới.
+
+### Công cụ dữ liệu (menu **Công cụ dữ liệu**, chỉ quản trị viên)
+- **Chuyển bảng số hiệu chính sang số (C1)** – `src/quantity.js` đọc số kiểu VN (phẩy thập phân, chấm hàng nghìn), đơn vị "0C" → °C, đơn vị dính liền ("1000C" → 100 °C), số hiệu chính không đơn vị → lấy đơn vị cột độ KĐBĐ. Trên bản sao dữ liệu 21/12: 106/106 dòng đọc được, 34 dòng "Cần xác nhận" (18 dòng cách ghi đặc biệt + 16 dòng độ chính xác yêu cầu không có ±).
+- **Nạp cấu hình kiểm tra D6.2** – dữ liệu khởi tạo `src/d6-seed.js` (đã áp trả lời câu 1–8 của PTN): 81 chỉ tiêu cho 37 thiết bị; tắt "Yêu cầu kiểm tra giữa kỳ" cho 15 thiết bị không có trong D6.2 (110, 118, 130, 131, 134, 143, 158, 168, 19, 66, 73, 98/TB, B1–B3).
+- Cả hai: **chạy thử** in toàn bộ danh sách → đánh dấu xác nhận → áp dụng trong 1 giao dịch; mã kiểm tra danh sách chặn áp dụng nếu dữ liệu đổi sau khi xem; chạy lại không tạo trùng; mỗi dòng thay đổi ghi Nhật ký hệ thống.
+- `src/decision.js`: cảnh báo khi chưa có độ phân giải thiết bị.
+
+### Kiểm tra đã chạy
+- `npm test`: 65/65 đạt (thêm test bộ đọc số, chuyển 1 dòng GCN, bảng D6.2 đúng các giá trị đã chốt; QF 16-05 chỉ gồm dòng 1b, 2, 3, 4, 5, 6b, 7, 8b, 10).
+- Trên máy với bản sao dữ liệu thật (PGlite cục bộ): chạy thử → áp dụng → chạy lại (0 dòng mới); sai mã kiểm tra / thiếu ô xác nhận → bị chặn; nhật ký ghi đủ; các trang cũ vẫn mở bình thường; bản sao lưu có 2 bảng mới.
+
+### Chưa làm (để 2c / 2d)
+- Giao diện sửa `equipment_check_items` và danh mục chất chuẩn; phiếu kiểm tra mới dùng `decision.js` (2c); kế hoạch QF 16-05 lấy từ cấu hình chỉ tiêu (2c); C1, E2, B2, E3 (2d).
+- Độ phân giải thiết bị (d_TB) chỉ điền cho 85/TB và 89/TB (theo D4.6) – các thiết bị khác PT.TB nhập.
+
+### Danh sách nghiệm thu 2b (trên staging)
+1. Menu **Công cụ dữ liệu** → *Chuyển bảng số hiệu chính* → xem tab **Cần xác nhận**: các cách hiểu ("1000C" → 100 °C, "2.000 g" → 2000 g, "0" → 0 mg, độ chính xác không có ± → ±) đúng ý PTN.
+2. Đánh dấu xác nhận → **Áp dụng** → thông báo đã chuyển; chạy thử lại → 0 dòng sẽ chuyển.
+3. *Nạp cấu hình D6.2* → bảng A (15 thiết bị TẮT) và bảng B (81 chỉ tiêu) đúng HD 16-02 lần 03 → Áp dụng → chạy thử lại → 0 chỉ tiêu mới, 0 cờ.
+4. **Nhật ký hệ thống** có các dòng "Chuyển số (C1)…", "Nạp cấu hình D6.2…", "D6.4 – … TẮT yêu cầu kiểm tra giữa kỳ".
+5. **Sao lưu** → tải bản chỉ dữ liệu → trong tệp có `equipment_check_items.json`, `reference_materials.json`.
+
 ## Đợt 2a – Bộ tính quy tắc quyết định (21/12/2026, nhánh `dot-2`)
 
 ### Đã làm

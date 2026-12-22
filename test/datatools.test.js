@@ -1,0 +1,37 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { convertPoint } = require('../src/datatools');
+const { seedRows, D6_CODES } = require('../src/d6-seed');
+
+test('C1: chuyển 1 dòng bảng số hiệu chính (dữ liệu dạng GCN thật)', () => {
+  const r = convertPoint({ point: '140,0 0C', correction: '+ 0,2 0C', uncertainty: '0,2 0C', required_accuracy: '1,53 0C' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.values, { point_value: 140, point_unit: '°C', correction_value: 0.2, correction_unit: '°C', uncertainty_value: 0.2, uncertainty_unit: '°C', accuracy_value: 1.53, accuracy_unit: '°C' });
+  assert.ok(r.notes.some((n) => /không có ±/.test(n)), 'độ chính xác không có ± phải có ghi chú');
+});
+test('C1: số hiệu chính "0" không đơn vị → lấy đơn vị của độ KĐBĐ, có ghi chú', () => {
+  const r = convertPoint({ point: '2.000 g', correction: '0', uncertainty: '3 mg', required_accuracy: '10 mg' });
+  assert.equal(r.values.correction_unit, 'mg'); assert.equal(r.values.point_value, 2000);
+  assert.ok(r.notes.length >= 2);
+});
+test('C1: đơn vị số hiệu chính khác độ KĐBĐ → không chuyển (bỏ qua, báo lỗi)', () => {
+  const r = convertPoint({ point: '20 g', correction: '0,1 g', uncertainty: '0,2 mg', required_accuracy: null });
+  assert.equal(r.ok, false); assert.equal(r.values, null);
+});
+test('D6.2: bảng khởi tạo đủ dòng, đúng các giá trị đã chốt với PTN', () => {
+  const rows = seedRows();
+  const one = (code, re) => rows.find((r) => r.equipment_code === code && re.test(r.name));
+  assert.equal(one('165/TB', /105/).upper_limit, 2, '165/TB ± 2 °C (câu 5)');
+  assert.equal(one('89/TB', /ngăn 1/).decision_rule, 'guarded');
+  assert.equal(one('177/TB', /ngăn 1/).upper_limit, 0.5, 'nhóm lão hoá có 177/TB (câu 3)');
+  assert.equal(rows.some((r) => r.equipment_code === '19/TB'), false, '19/TB không có trong D6.2');
+  assert.equal(one('29/TB', /Thời gian/).upper_limit, 0.2, 'thời gian ép ± 0,2 phút (câu 2)');
+  assert.equal(one('57/TB', /Mẫu chuẩn/).frequency, 'weekly', 'mẫu chuẩn 1 tuần (câu 4)');
+  assert.equal(rows.some((r) => ['73/TB', '158/TB', '141/TB', '98/TB'].includes(r.equipment_code)), false, 'không thêm COD, cân kỹ thuật (câu 6)');
+  assert.equal(one('150/TB', /Tốc độ/).decision_rule, 'guarded');
+  assert.equal(one('169/TB', /Khe hở/).limit_mode, 'absolute');
+  // QF 16-05 (giữa kỳ) chỉ gồm các dòng 1b, 2, 3, 4, 5, 6b, 7, 8b, 10 (D6.5)
+  const periodic = [...new Set(rows.filter((r) => r.category === 'periodic').map((r) => r.group_code))].sort();
+  assert.deepEqual(periodic, ['10', '1b', '2', '3', '4', '5', '6b', '7', '8b'].sort());
+  assert.equal(D6_CODES().length, 37);
+});

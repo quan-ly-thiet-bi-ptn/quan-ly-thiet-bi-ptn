@@ -1,0 +1,26 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <h1>Công cụ dữ liệu</h1>
+    <p class="muted">Sửa dữ liệu hàng loạt cho Đợt 2 (D4 – D6). Mỗi công cụ <strong>chạy thử trước</strong>, in toàn bộ danh sách thay đổi; chỉ khi anh/chị xác nhận mới áp dụng. Chạy lại nhiều lần không tạo dữ liệu trùng. Mọi thay đổi được ghi Nhật ký hệ thống.</p>
+  </div>
+</div>
+<div class="alert alert-warning" role="note"><%- icon('alert') %><span>Trước khi áp dụng trên bản chính: <a href="/backups">tải bản sao lưu toàn bộ</a> về máy.</span></div>
+
+<div class="grid-2 mt-3">
+  <section class="card">
+    <h2 class="card-title"><%- icon('list') %> 1. Chuyển bảng số hiệu chính sang số (C1)</h2>
+    <p class="small">Đọc các cột chữ "Điểm HC", "Số hiệu chính", "Độ KĐBĐ", "Độ chính xác yêu cầu" → lưu thêm giá trị số + đơn vị để phần mềm tự tính sai số và độ KĐBĐ khi kiểm tra. <strong>Cột chữ gốc giữ nguyên.</strong></p>
+    <% const a = last['datatool.cal_points']; %>
+    <p class="small muted"><%= a ? `Lần áp dụng gần nhất: ${h.fmtDateTime(a.updated_at)} – ${a.value.rows} dòng.` : 'Chưa áp dụng lần nào.' %></p>
+    <a class="btn btn-primary" href="/data-tools/cal-points"><%- icon('search') %> Chạy thử – xem danh sách</a>
+  </section>
+  <section class="card">
+    <h2 class="card-title"><%- icon('checklist') %> 2. Nạp cấu hình kiểm tra theo D6.2 (HD 16-02 lần 03)</h2>
+    <p class="small">Tạo các chỉ tiêu kiểm tra cho từng thiết bị (điểm, giới hạn, chuẩn, tần suất, mẫu phiếu, quy tắc) và bật/tắt "Yêu cầu kiểm tra giữa kỳ" theo D6.4. Sau khi nạp, mọi giá trị sửa được trên giao diện.</p>
+    <% const b = last['datatool.d6']; %>
+    <p class="small muted"><%= b ? `Lần áp dụng gần nhất: ${h.fmtDateTime(b.updated_at)} – ${b.value.items} chỉ tiêu, ${b.value.flags} cờ.` : 'Chưa áp dụng lần nào.' %></p>
+    <a class="btn btn-primary" href="/data-tools/d6"><%- icon('search') %> Chạy thử – xem danh sách</a>
+  </section>
+</div>
+<%- include('../partials/bottom') %>

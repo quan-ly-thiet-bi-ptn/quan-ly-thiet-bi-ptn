@@ -400,3 +400,12 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--tone-d
 .warn-banner ul { margin: var(--space-2) 0 0; padding-left: 1.4em; font-size: .92rem; }
 .stop-banner + .warn-banner, .warn-banner + .warn-banner { margin-top: var(--space-2); }
 .eq-use-status { margin-bottom: var(--space-4); }
+
+/* Đợt 2b: công cụ dữ liệu (chạy thử) */
+.table tr.row-bad td { background: var(--tone-danger-bg); }
+.table tr.row-warn td { background: var(--tone-warning-bg); }
+.table tr.row-muted td { color: var(--color-muted-fg); }
+ul.plain { list-style: none; margin: 4px 0 0; padding: 0; }
+.text-danger { color: var(--tone-danger-fg); }
+.mb-3 { margin-bottom: var(--space-3); }
+.table th.col-wide { min-width: 220px; white-space: normal; }

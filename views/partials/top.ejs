@@ -27,6 +27,7 @@
   if (can('audit.view')) nav.push({ href: '/audit', label: 'Nhật ký hệ thống', icon: 'shield', match: (p) => p.startsWith('/audit') });
   if (can('users.manage')) nav.push({ href: '/backups', label: 'Sao lưu dữ liệu', icon: 'database', match: (p) => p.startsWith('/backups') });
   if (can('users.manage')) nav.push({ href: '/settings', label: 'Cấu hình', icon: 'settings', match: (p) => p.startsWith('/settings') });
+  if (can('users.manage')) nav.push({ href: '/data-tools', label: 'Công cụ dữ liệu', icon: 'database', match: (p) => p.startsWith('/data-tools') });
 %>
 <div class="shell">
   <aside class="sidebar" id="sidebar" aria-label="Điều hướng chính">

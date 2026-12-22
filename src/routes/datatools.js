@@ -1,0 +1,47 @@
+// Đợt 2b – trang "Công cụ dữ liệu" (chỉ quản trị viên): chạy thử → xác nhận → áp dụng.
+const express = require('express');
+const { requirePerm, flash } = require('../middleware');
+const tools = require('../datatools');
+
+const router = express.Router();
+const admin = requirePerm('users.manage');
+
+router.get('/data-tools', admin, async (req, res) => {
+  const db = require('../db');
+  const last = Object.fromEntries((await db.many("SELECT key, value, updated_at FROM settings WHERE key LIKE 'datatool.%'")).map((r) => [r.key, r]));
+  res.render('admin/datatools', { title: 'Công cụ dữ liệu', last });
+});
+
+router.get('/data-tools/cal-points', admin, async (req, res) => {
+  res.render('admin/datatools-cal', { title: 'Chuyển bảng số hiệu chính sang số', pre: await tools.previewCalPoints(), only: req.query.only || 'todo' });
+});
+
+router.post('/data-tools/cal-points/apply', admin, async (req, res) => {
+  if (req.body.confirm !== 'on') { flash(req, 'error', 'Hãy đánh dấu ô xác nhận đã xem danh sách.'); return res.redirect('/data-tools/cal-points'); }
+  try {
+    const n = await tools.applyCalPoints(req.user.id, String(req.body.fp || ''));
+    flash(req, 'success', `Đã chuyển ${n} dòng bảng số hiệu chính sang dạng số (cột chữ gốc giữ nguyên).`);
+  } catch (e) {
+    if (e.status !== 409) throw e;
+    flash(req, 'error', e.message);
+  }
+  res.redirect('/data-tools/cal-points');
+});
+
+router.get('/data-tools/d6', admin, async (req, res) => {
+  res.render('admin/datatools-d6', { title: 'Nạp cấu hình kiểm tra D6.2', pre: await tools.previewD6() });
+});
+
+router.post('/data-tools/d6/apply', admin, async (req, res) => {
+  if (req.body.confirm !== 'on') { flash(req, 'error', 'Hãy đánh dấu ô xác nhận đã xem danh sách.'); return res.redirect('/data-tools/d6'); }
+  try {
+    const r = await tools.applyD6(req.user.id, String(req.body.fp || ''));
+    flash(req, 'success', `Đã nạp ${r.nItems} chỉ tiêu kiểm tra và đổi ${r.nFlags} cờ "yêu cầu kiểm tra giữa kỳ".`);
+  } catch (e) {
+    if (e.status !== 409) throw e;
+    flash(req, 'error', e.message);
+  }
+  res.redirect('/data-tools/d6');
+});
+
+module.exports = router;
