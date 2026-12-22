@@ -2,6 +2,33 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 2d – Nhiều GCN, kiểm thử E2, liên kết tài liệu, 2 đợt bảo trì ngoài (22/12/2026, nhánh `dot-2`)
+
+### Thay đổi CSDL
+- `attachments`: thêm cột `doc_type` (loại tài liệu) và `url` (đường link). Chỉ thêm cột, không đổi dữ liệu cũ. Rollback: `db/rollback/2026-12-22-dot-2d.sql`.
+
+### Chức năng
+- **C1 – nhiều giấy chứng nhận (Câu 14):** hồ sơ thiết bị (tab Thông tin) và trang QR hiện bảng số hiệu chính của **mọi GCN còn hiệu lực** = đã phê duyệt, chưa hết hạn, cùng đợt với GCN đã duyệt mới nhất (cách nhau ≤ 60 ngày). GCN của đợt cũ không hiện nữa (GCN mới thay GCN cũ). GCN mới chưa duyệt → vẫn dùng GCN đã duyệt và ghi chú "Có GCN mới … chưa được phê duyệt". Không có GCN hợp lệ → vẫn hiện đợt mới nhất kèm nhãn "chưa phê duyệt" / "đã hết hạn". Trên dữ liệu thật: 133/TB, 57/TB, 159/TB, 171/TB hiện 2 bảng.
+- **C3 – số tem:** bản ghi mới để trống số tem → tự lấy số GCN (đã có từ trước). Kiểm tra dữ liệu thật: **không còn bản ghi cũ nào thiếu số tem** → không cần chạy công cụ điền bổ sung (Câu 15).
+- **E2 – kiểm thử:** tách quy tắc đưa trở lại sử dụng thành module thuần `src/release-rule.js` + 4 test. Chạy kịch bản nghiệm thu trên bản sao dữ liệu thật: báo hư 08/TB → Hỏng; sửa hồ sơ về Đang sử dụng → **bị chặn** ("Chưa có kết quả kiểm tra hoặc hiệu chuẩn Đạt sau ngày …"); nút xác nhận QF 16-08 chưa hiện; ghi kiểm tra Đạt → nút hiện → đưa trở lại sử dụng thành công, ghi Nhật ký.
+- **B2 – tài liệu:** tab Tài liệu nhóm theo loại (Hướng dẫn sử dụng, Giấy chứng nhận hiệu chuẩn, Biên bản bảo trì, Phiếu bảo trì, Biên bản sửa chữa, Ảnh thiết bị, Khác). Chọn loại khi tải tệp; **thêm đường link** (Google Drive…) – chỉ nhận http/https; đổi loại tệp cũ ngay trên danh sách. Tệp cũ chưa phân loại tự xếp theo nơi gắn (bản ghi hiệu chuẩn → GCN, bảo trì → phiếu bảo trì). Sao lưu / khôi phục giữ cả đường link. Mỗi thao tác ghi Nhật ký.
+- **E3 – kế hoạch bảo trì QF 16-02:** **sửa lỗi** bảo trì bên ngoài chu kỳ 6 tháng chỉ hiện 1 đợt. Nay lặp theo chu kỳ từ tháng trong kế hoạch (hoặc hạn bảo trì kế tiếp): 46 thiết bị "Theo hợp đồng bảo trì – kế hoạch 2026: tháng 4", chu kỳ 6 tháng → **tháng 4 và tháng 10**. Văn bản ghi chu kỳ thì theo văn bản ("1 năm/lần" → 1 đợt, như 42/TB; "2 đợt/năm" → 6 tháng). Kế hoạch đã ghi đủ các tháng (VD "tháng 3 và 9") giữ nguyên.
+
+### Kiểm tra đã chạy
+- `npm test`: **96/96 đạt** (thêm 15: C1 ×5, E2 ×4, B2 ×2, E3 ×4).
+- Trên máy với bản sao dữ liệu thật: các luồng ở trên + trang QR; tải bản sao lưu khi đã có đường link → không lỗi. Khôi phục có xử lý dòng đường link nhưng **chưa chạy thử khôi phục**.
+
+### Làm khác / chưa làm
+- C1: định nghĩa "cùng đợt" = cách GCN đã duyệt mới nhất ≤ 60 ngày (sửa được trong `src/cal-current.js`, chưa đưa lên giao diện cấu hình).
+- B2: đường link chỉ gắn với thiết bị (chưa gắn vào từng bản ghi hiệu chuẩn / bảo trì). Phần mềm không kiểm tra người xem có quyền mở link Drive hay không.
+- E3: QF 16-02-1 (bảo trì bên ngoài thực hiện) không đổi.
+
+### Danh sách nghiệm thu 2d (trên staging)
+1. Hồ sơ 133/TB (hoặc 57/TB) → tab Thông tin: 2 bảng số hiệu chính (GCN NHDL… và DDDL…). Trang QR cũng hiện 2 bảng.
+2. Tab Tài liệu của một thiết bị: thêm đường link Google Drive loại "Hướng dẫn sử dụng" → hiện trong nhóm đó, bấm mở đúng link; thử link `abc` → báo lỗi. Đổi loại một tệp cũ → chuyển nhóm.
+3. Báo hư 1 thiết bị thử, chọn chuyển Hỏng → Sửa hồ sơ về "Đang sử dụng" → bị chặn. Ghi kiểm tra Đạt (sau đó ít nhất 1 phút) → mở phiếu sự cố → "Xác nhận đưa trở lại sử dụng" → thành công.
+4. Kế hoạch bảo trì năm 2027 (QF 16-02): cột B có "x" ở tháng 4 và tháng 10 cho các thiết bị bảo trì theo hợp đồng; 42/TB chỉ tháng 4.
+
 ## Đợt 2c – Phiếu kiểm tra tự tính theo D4 + cấu hình chỉ tiêu, chất chuẩn, QF 16-05 (22/12/2026, nhánh `dot-2`)
 
 ### Thay đổi CSDL

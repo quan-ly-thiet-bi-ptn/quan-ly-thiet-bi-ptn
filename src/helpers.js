@@ -18,6 +18,8 @@ const labels = {
   calResult: { pass: 'Đạt', conditional: 'Đạt có điều kiện', fail: 'Không đạt' },
   calResultTone: { pass: 'success', conditional: 'warning', fail: 'danger' },
   maintKind: { preventive: 'Bảo trì định kỳ', repair: 'Sửa chữa', incident: 'Sự cố / báo hư' },
+  // B2: phân loại tài liệu của thiết bị.
+  docType: { manual: 'Hướng dẫn sử dụng', certificate: 'Giấy chứng nhận hiệu chuẩn', maint_report: 'Biên bản bảo trì', maint_form: 'Phiếu bảo trì', repair_report: 'Biên bản sửa chữa', photo: 'Ảnh thiết bị', other: 'Khác' },
   provider: { internal: 'Bảo trì nội bộ', external: 'Bảo trì bên ngoài (hợp đồng)' },
   impact: { none: 'Không ảnh hưởng', affected: 'Có ảnh hưởng' },
   checkResult: { pass: 'Đạt', fail: 'Không đạt', inconclusive: 'Không kết luận được' },

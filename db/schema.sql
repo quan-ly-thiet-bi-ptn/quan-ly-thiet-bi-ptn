@@ -471,3 +471,8 @@ ALTER TABLE check_values ADD COLUMN IF NOT EXISTS params JSONB;
 -- ===== Đợt 2c (22/12/2026) – phiếu kiểm tra theo chỉ tiêu =====
 -- Nới cột kết quả để chứa 'inconclusive' (12 ký tự). Chỉ nới rộng kiểu VARCHAR – không ghi lại bảng, không đổi dữ liệu.
 ALTER TABLE checks ALTER COLUMN result TYPE VARCHAR(14);
+
+-- ===== Đợt 2d (22/12/2026) – B2: phân loại tài liệu và đường link =====
+-- Thêm cột, không đổi dữ liệu cũ. Đường link: store = 'link', data = NULL, size = 0, url = địa chỉ.
+ALTER TABLE attachments ADD COLUMN IF NOT EXISTS doc_type VARCHAR(30);
+ALTER TABLE attachments ADD COLUMN IF NOT EXISTS url TEXT;

@@ -1,4 +1,5 @@
 const express = require('express');
+const { DOC_TYPES, docTypeOf, safeUrl } = require('../docs');
 const QRCode = require('qrcode');
 const db = require('../db');
 const h = require('../helpers');
@@ -105,10 +106,13 @@ async function checkCatalog(e, errors, current = {}) {
 // E2: không cho chuyển Hỏng / Đang bảo trì → Đang sử dụng / Dự phòng nếu chưa có kết quả Đạt sau sửa chữa
 // và người thao tác không có quyền phê duyệt.
 async function releaseBlock(user, current, next) {
-  if (!['broken', 'maintenance'].includes(current.status) || !['in_use', 'standby'].includes(next)) return null;
-  if (!can(user, 'release.approve')) return 'Chỉ Trưởng phòng / Người phê duyệt mới được đưa thiết bị trở lại sử dụng (QF 16-08). Hãy dùng nút “Xác nhận đưa trở lại sử dụng” trên phiếu sửa chữa / sự cố.';
-  const ev = await releaseEvidence(current.id);
-  if (!ev.ok) return `Chưa có kết quả kiểm tra hoặc hiệu chuẩn Đạt sau ngày ${h.fmtDate(ev.since)}. Hãy ghi kết quả kiểm tra / hiệu chuẩn trước khi đưa thiết bị trở lại sử dụng.`;
+  const { releaseRule, needsRelease } = require('../release-rule');
+  if (!needsRelease(current.status, next)) return null;
+  const canApprove = can(user, 'release.approve');
+  const ev = canApprove ? await releaseEvidence(current.id) : { ok: false };
+  const rule = releaseRule({ current: current.status, next, canApprove, evidenceOk: ev.ok });
+  if (rule === 'perm') return 'Chỉ Trưởng phòng / Người phê duyệt mới được đưa thiết bị trở lại sử dụng (QF 16-08). Hãy dùng nút “Xác nhận đưa trở lại sử dụng” trên phiếu sửa chữa / sự cố.';
+  if (rule === 'evidence') return `Chưa có kết quả kiểm tra hoặc hiệu chuẩn Đạt sau ngày ${h.fmtDate(ev.since)}. Hãy ghi kết quả kiểm tra / hiệu chuẩn trước khi đưa thiết bị trở lại sử dụng.`;
   return null;
 }
 
@@ -323,14 +327,14 @@ router.get('/equipment/:id', async (req, res, next) => {
              WHERE m.equipment_id = $1 ORDER BY m.reported_date DESC, m.id DESC`, [e.id]),
     db.many(`SELECT l.*, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id
              WHERE l.equipment_id = $1 ORDER BY l.start_at DESC LIMIT 100`, [e.id]),
-    db.many(`SELECT a.id, a.filename, a.mime, a.size, a.created_at, a.calibration_id, a.maintenance_id, u.full_name AS uploaded_by_name
+    db.many(`SELECT a.id, a.filename, a.mime, a.size, a.created_at, a.calibration_id, a.maintenance_id, a.category, a.doc_type, a.store, a.url, u.full_name AS uploaded_by_name
              FROM attachments a LEFT JOIN users u ON u.id = a.uploaded_by WHERE a.equipment_id = $1 ORDER BY a.created_at DESC`, [e.id]),
     db.many(`SELECT l.*, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id
              WHERE l.equipment_id = $1 AND l.end_at IS NULL ORDER BY l.start_at`, [e.id]),
   ]);
   const latestCal = calibrations.find((c) => c.type !== 'intermediate_check') || null;
-  const [points, checks, template] = await Promise.all([
-    latestCal ? db.many('SELECT * FROM calibration_points WHERE calibration_id = $1 ORDER BY seq, id', [latestCal.id]) : [],
+  const [current, checks, template] = await Promise.all([
+    require('../cal-current').currentCertificates(db, e.id, h.todayVN()),
     db.many(`SELECT k.*, u.full_name AS performed_by_name, t.form_code AS tpl_code, t.title AS tpl_title FROM checks k
              LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id
              WHERE k.equipment_id = $1 ORDER BY k.performed_at DESC LIMIT 200`, [e.id]),
@@ -339,8 +343,8 @@ router.get('/equipment/:id', async (req, res, next) => {
   await attachCheckValues(checks);
   const logbook = await logbookEntries(e);
   const checkIssues = await require('./checks-items').openCheckIssues(e.id);
-  const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: points, checkIssues });
-  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, points, checks, template, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: current.points, checkIssues });
+  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------
@@ -426,11 +430,45 @@ router.post('/equipment/:id/attachments', requirePerm('attachment.write'), uploa
   if (!req.files || !req.files.length) {
     flash(req, 'error', 'Chưa chọn tệp nào.');
   } else {
-    await saveFiles(req.files, { equipmentId: e.id, userId: req.user.id });
-    await audit(req, 'upload', 'attachment', e.id, req.files.map((f) => f.originalname).join(', '));
+    const docType = h.oneOf(req.body.doc_type, DOC_TYPES, null);
+    await saveFiles(req.files, { equipmentId: e.id, userId: req.user.id, docType });
+    await audit(req, 'upload', 'attachment', e.id, `${docType ? '[' + h.labels.docType[docType] + '] ' : ''}${req.files.map((f) => f.originalname).join(', ')}`.slice(0, 500));
     flash(req, 'success', `Đã tải lên ${req.files.length} tệp.`);
   }
   res.redirect(`/equipment/${e.id}?tab=files`);
+});
+
+// B2: thêm đường link tài liệu (VD Google Drive) thay cho tải tệp.
+router.post('/equipment/:id/links', requirePerm('attachment.write'), async (req, res, next) => {
+  const e = await loadEquipment(req.params.id);
+  if (!e) return next();
+  const url = safeUrl(req.body.url);
+  const title = h.str(req.body.title, 255);
+  const docType = h.oneOf(req.body.doc_type, DOC_TYPES, 'other');
+  if (!url || !title) {
+    flash(req, 'error', !url ? 'Đường link không hợp lệ – phải bắt đầu bằng https:// hoặc http://.' : 'Vui lòng nhập tên tài liệu.');
+    return res.redirect(`/equipment/${e.id}?tab=files`);
+  }
+  const r = await db.one(
+    `INSERT INTO attachments (equipment_id, filename, mime, size, data, uploaded_by, store, url, doc_type)
+     VALUES ($1, $2, 'text/uri-list', 0, NULL, $3, 'link', $4, $5) RETURNING id`, [e.id, title, req.user.id, url, docType]);
+  await audit(req, 'create', 'attachment', e.id, `${e.code}: đường link #${r.id} [${h.labels.docType[docType]}] ${title} – ${url}`.slice(0, 500));
+  flash(req, 'success', `Đã thêm đường link “${title}”.`);
+  res.redirect(`/equipment/${e.id}?tab=files`);
+});
+
+// B2: đổi loại tài liệu (phân loại lại tệp cũ).
+router.post('/attachments/:id/type', requirePerm('attachment.write'), async (req, res, next) => {
+  if (!/^\d+$/.test(req.params.id)) return next();
+  const a = await db.one('SELECT id, equipment_id, filename, doc_type, calibration_id, maintenance_id, category FROM attachments WHERE id = $1', [req.params.id]);
+  if (!a) return next();
+  const docType = h.oneOf(req.body.doc_type, DOC_TYPES, null);
+  if (docType && docType !== a.doc_type) {
+    await db.query('UPDATE attachments SET doc_type = $2 WHERE id = $1', [a.id, docType]);
+    await audit(req, 'update', 'attachment', a.equipment_id, `${a.filename}: loại ${h.labels.docType[docTypeOf(a)]} → ${h.labels.docType[docType]}`);
+    flash(req, 'success', `Đã phân loại “${a.filename}”: ${h.labels.docType[docType]}.`);
+  }
+  res.redirect(`/equipment/${a.equipment_id}?tab=files`);
 });
 
 // B0: ảnh thiết bị (hiện trên hồ sơ và trang tra cứu QR).
@@ -457,8 +495,9 @@ router.post('/equipment/:id/photo', requirePerm('equipment.write'), photoUpload,
 
 router.get('/attachments/:id', async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
-  const a = await db.one('SELECT filename, mime, data, store, ext_id FROM attachments WHERE id = $1', [req.params.id]);
+  const a = await db.one('SELECT filename, mime, data, store, ext_id, url FROM attachments WHERE id = $1', [req.params.id]);
   if (!a) return next();
+  if (a.store === 'link') { const u = safeUrl(a.url); return u ? res.redirect(u) : next(); }
   let buf;
   try { buf = await filestore.read(a); } catch (e) { return next(e); }
   const inline = req.query.view === '1' && (a.mime === 'application/pdf' || a.mime.startsWith('image/'));

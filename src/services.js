@@ -56,15 +56,15 @@ function fixName(name) {
   }
 }
 
-async function saveFiles(files, { equipmentId, calibrationId = null, maintenanceId = null, userId }) {
+async function saveFiles(files, { equipmentId, calibrationId = null, maintenanceId = null, userId, docType = null }) {
   for (const f of files || []) {
     if (!f || !f.size) continue;
     const name = fixName(f.originalname).slice(0, 255);
     const st = await require('./filestore').put({ name, mime: f.mimetype, buffer: f.buffer });
     await db.query(
-      `INSERT INTO attachments (equipment_id, calibration_id, maintenance_id, filename, mime, size, data, uploaded_by, store, ext_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [equipmentId, calibrationId, maintenanceId, name, f.mimetype, f.size, st.data, userId, st.store, st.ext_id],
+      `INSERT INTO attachments (equipment_id, calibration_id, maintenance_id, filename, mime, size, data, uploaded_by, store, ext_id, doc_type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [equipmentId, calibrationId, maintenanceId, name, f.mimetype, f.size, st.data, userId, st.store, st.ext_id, docType],
     );
   }
 }

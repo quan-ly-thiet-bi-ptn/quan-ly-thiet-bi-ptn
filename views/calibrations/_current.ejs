@@ -1,0 +1,13 @@
+<%# C1: bảng số hiệu chính của mọi GCN còn hiệu lực (cùng đợt với GCN đã duyệt mới nhất). %>
+<% current.certs.forEach((c) => { %>
+<section class="card card-flush <%= cls %>">
+  <div class="card-head">
+    <h2 class="card-title">Số hiệu chính – <%= c.type === 'verification' ? 'kiểm định' : 'HC' %> ngày <%= h.fmtDate(c.performed_date) %><%= c.certificate_no ? ' · GCN ' + c.certificate_no : '' %><% if (c.due_date) { %> · hạn <%= h.fmtDate(c.due_date) %><% } %>
+      <% if (c.note) { %> <span class="badge tone-warning"><%= c.note %></span><% } %></h2>
+    <% if (printable) { %><a class="btn btn-sm" href="/calibrations/<%= c.id %>/print" target="_blank" rel="noopener"><%- icon('printer', 16) %> In QF 16-06</a><% } %>
+  </div>
+  <%- include('_points', { points: c.points }) %>
+</section>
+<% }) %>
+<% if (current.certs.length > 1) { %><p class="small muted">Thiết bị có <%= current.certs.length %> giấy chứng nhận còn hiệu lực trong cùng đợt hiệu chuẩn – hiện đủ các bảng.</p><% } %>
+<% if (current.newerPending) { %><p class="small warn-text">Có GCN mới (<%= current.newerPending.certificate_no || 'không số' %>, ngày <%= h.fmtDate(current.newerPending.performed_date) %>) chưa được phê duyệt – đang dùng GCN đã duyệt ở trên.</p><% } %>

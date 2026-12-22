@@ -37,6 +37,35 @@ function monthsFromText(text) {
   if (!m) return [];
   return [...new Set((m[1].match(/\d{1,2}/g) || []).map(Number).filter((x) => x >= 1 && x <= 12))];
 }
+// Chu kỳ bảo trì bên ngoài ghi trong văn bản: "1 năm/lần", "6 tháng/lần", "2 đợt/năm" → số tháng; không ghi → null.
+function cycleFromText(text) {
+  const t = String(text || '').toLowerCase();
+  let m = /(\d+)\s*năm\s*\/\s*lần/.exec(t); if (m) return 12 * Number(m[1]);
+  m = /(\d+)\s*tháng\s*\/\s*lần/.exec(t); if (m) return Number(m[1]);
+  m = /(\d+)\s*(?:đợt|lần)\s*\/\s*năm/.exec(t); if (m && Number(m[1]) > 0) return Math.round(12 / Number(m[1]));
+  return null;
+}
+
+// E3: các tháng bảo trì bên ngoài trong năm. Neo = tháng ghi trong kế hoạch (nếu đúng năm) hoặc hạn bảo trì kế tiếp;
+// lặp theo chu kỳ (văn bản ghi chu kỳ → dùng; không ghi → chu kỳ bảo trì của thiết bị) → chu kỳ 6 tháng hiện 2 đợt.
+function externalMonths(text, intervalMonths, nextDate, year) {
+  const ext = String(text || '');
+  if (!ext) return [];
+  const cycle = cycleFromText(ext) || (intervalMonths > 0 && intervalMonths < 12 ? intervalMonths : 12);
+  const yearInText = /\b(20\d{2})\b/.exec(ext);
+  const listed = monthsFromText(ext);
+  let anchor = null;
+  if (listed.length && (!yearInText || Number(yearInText[1]) === year)) {
+    if (listed.length >= 12 / cycle) return listed.sort((a, b) => a - b); // kế hoạch đã ghi đủ các đợt
+    anchor = `${year}-${String(listed[0]).padStart(2, '0')}`;
+  } else if (listed.length && yearInText) {
+    anchor = `${yearInText[1]}-${String(listed[0]).padStart(2, '0')}`; // kế hoạch năm khác → lặp tiếp theo chu kỳ
+  } else if (nextDate) {
+    anchor = String(nextDate).slice(0, 7);
+  }
+  return anchor ? plannedMonths(anchor, cycle, year) : [];
+}
+
 // "3 tháng/lần" / "hằng ngày" / "hằng tuần" trong nội dung bảo trì nội bộ.
 function internalCycle(text) {
   const s = String(text || '').toLowerCase();
@@ -109,10 +138,7 @@ router.get('/plans/:kind', async (req, res, next) => {
       const cyc = internalCycle(e.internal_maintenance);
       e.n = cyc === 'daily' || cyc === 'weekly' ? [] : plannedMonths(null, typeof cyc === 'number' ? cyc : null, year);
       e.n_note = cyc === 'daily' ? '(1)' : cyc === 'weekly' ? '(2)' : '';
-      const ext = e.external_maintenance_plan || '';
-      const yearInText = /\b(20\d{2})\b/.exec(ext);
-      e.b = !ext || (yearInText && Number(yearInText[1]) !== year) ? [] : monthsFromText(ext);
-      if (ext && !e.b.length && e.next_maintenance_date && e.next_maintenance_date.startsWith(String(year))) e.b = [Number(e.next_maintenance_date.slice(5, 7))];
+      e.b = externalMonths(e.external_maintenance_plan, e.maintenance_interval_months, e.next_maintenance_date, year);
       e.doneN = done.filter((d) => d.equipment_id === e.id && d.provider_type !== 'external').map((d) => d.m);
       e.doneB = done.filter((d) => d.equipment_id === e.id && d.provider_type === 'external').map((d) => d.m);
     });
@@ -168,4 +194,6 @@ module.exports = router;
 module.exports.plannedMonths = plannedMonths;
 module.exports.planRowsFromItems = planRowsFromItems;
 module.exports.monthsFromText = monthsFromText;
+module.exports.externalMonths = externalMonths;
+module.exports.cycleFromText = cycleFromText;
 module.exports.internalCycle = internalCycle;

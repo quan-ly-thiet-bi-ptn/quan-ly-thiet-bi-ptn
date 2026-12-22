@@ -1,0 +1,7 @@
+-- Rollback Đợt 2d (22/12/2026).
+-- 1) Deploy lại commit trước Đợt 2d. Hai cột mới (attachments.doc_type, attachments.url) bản cũ không đọc → để nguyên được.
+-- 2) Các dòng đường link (store = 'link') bản cũ sẽ hiện như tệp nhưng không mở được. Nếu muốn dọn hẳn
+--    (sao lưu trước – mất các đường link đã nhập):
+-- DELETE FROM attachments WHERE store = 'link';
+-- ALTER TABLE attachments DROP COLUMN IF EXISTS url;
+-- ALTER TABLE attachments DROP COLUMN IF EXISTS doc_type;

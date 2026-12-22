@@ -49,11 +49,8 @@
     </dl>
   </section>
 
-  <% if (lastCal && points.length) { %>
-  <section class="card card-flush">
-    <div class="card-head"><h2 class="card-title">Số hiệu chính – HC ngày <%= h.fmtDate(lastCal.performed_date) %><%= lastCal.certificate_no ? " · GCN " + lastCal.certificate_no : "" %></h2></div>
-    <%- include('../calibrations/_points', { points }) %>
-  </section>
+  <% if (current && current.points.length) { %>
+  <%- include('../calibrations/_current', { current, printable: false, cls: '' }) %>
   <% } %>
   <a class="btn btn-primary btn-lg btn-block" href="/q/<%= e.public_token %>/login"><%- icon('login') %> Đăng nhập để ghi kết quả kiểm tra / báo hư</a>
   <p class="small muted">Thông tin cập nhật lúc <%= h.fmtDateTime(new Date()) %>.</p>

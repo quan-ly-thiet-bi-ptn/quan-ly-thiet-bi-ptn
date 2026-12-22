@@ -164,14 +164,8 @@
 </div>
 <% } %>
 
-<% if (tab === 'info' && latestCal) { %>
-<section class="card card-flush mt-4">
-  <div class="card-head">
-    <h2 class="card-title">Số hiệu chính – lần hiệu chuẩn <%= h.fmtDate(latestCal.performed_date) %><%= latestCal.certificate_no ? ' · GCN ' + latestCal.certificate_no : '' %></h2>
-    <a class="btn btn-sm" href="/calibrations/<%= latestCal.id %>/print" target="_blank" rel="noopener"><%- icon('printer', 16) %> In QF 16-06</a>
-  </div>
-  <%- include('../calibrations/_points', { points }) %>
-</section>
+<% if (tab === 'info' && current.certs.length) { %>
+<%- include('../calibrations/_current', { current, printable: true, cls: 'mt-4' }) %>
 <% } %>
 
 <% if (tab === 'calibration') { %>
@@ -326,31 +320,74 @@
 <% } %>
 
 <% if (tab === 'files') { %>
+<% const { docTypeOf, DOC_TYPES } = docs;
+   const groups = {}; files.forEach((f) => { const t = docTypeOf(f); (groups[t] = groups[t] || []).push(f); });
+   const order = [...DOC_TYPES.filter((t) => t !== 'other'), 'photo', 'other']; %>
 <section class="card card-flush">
   <div class="card-head"><h2 class="card-title">Tài liệu & giấy chứng nhận</h2></div>
   <% if (can('attachment.write')) { %>
     <form class="filters" method="post" action="/equipment/<%= e.id %>/attachments" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="doc_type">Loại tài liệu</label>
+        <select id="doc_type" name="doc_type">
+          <% DOC_TYPES.forEach((t) => { %><option value="<%= t %>"<%= t === 'manual' ? ' selected' : '' %>><%= L.docType[t] %></option><% }) %>
+        </select>
+      </div>
       <div class="field field-grow">
-        <label for="files">Tải lên tài liệu (hướng dẫn vận hành, giấy CN, biên bản…)</label>
+        <label for="files">Tải lên tệp</label>
         <input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" aria-describedby="files-help">
         <small class="help" id="files-help">PDF, ảnh, Word, Excel · tối đa 10 MB/tệp, 5 tệp/lần.</small>
       </div>
       <button class="btn btn-primary" type="submit"><%- icon('upload') %> Tải lên</button>
     </form>
+    <form class="filters" method="post" action="/equipment/<%= e.id %>/links">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="link_type">Loại tài liệu</label>
+        <select id="link_type" name="doc_type">
+          <% DOC_TYPES.forEach((t) => { %><option value="<%= t %>"<%= t === 'manual' ? ' selected' : '' %>><%= L.docType[t] %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="link_title">Tên tài liệu</label>
+        <input id="link_title" name="title" maxlength="255" required placeholder="VD: HDSD tủ sấy (bản tiếng Việt)">
+      </div>
+      <div class="field field-grow">
+        <label for="link_url">Hoặc thêm đường link (Google Drive…)</label>
+        <input id="link_url" name="url" type="url" required placeholder="https://drive.google.com/…" aria-describedby="link-help">
+        <small class="help" id="link-help">Người xem phải có quyền mở link đó trên Google Drive.</small>
+      </div>
+      <button class="btn" type="submit"><%- icon('link') %> Thêm link</button>
+    </form>
   <% } %>
+  <% if (!files.length) { %><ul class="list"><li class="list-empty">Chưa có tài liệu.</li></ul><% } %>
+  <% order.filter((t) => groups[t]).forEach((t) => { %>
+  <h3 class="list-group-title"><%= L.docType[t] %> <span class="muted small">(<%= groups[t].length %>)</span></h3>
   <ul class="list">
-    <% if (!files.length) { %><li class="list-empty">Chưa có tài liệu.</li><% } %>
-    <% files.forEach((f) => { %>
+    <% groups[t].forEach((f) => { const isLink = f.store === 'link'; %>
       <li>
         <div class="list-main">
-          <a class="cell-title" href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%- icon('file', 16) %> <%= f.filename %></a>
-          <div class="cell-sub"><%= h.fmtSize(f.size) %> · <%= h.fmtDateTime(f.created_at) %> · <%= f.uploaded_by_name || '—' %><%= f.calibration_id ? ' · Giấy chứng nhận hiệu chuẩn' : '' %><%= f.maintenance_id ? ' · Hồ sơ bảo trì' : '' %></div>
+          <% if (isLink) { %>
+            <a class="cell-title" href="<%= f.url %>" target="_blank" rel="noopener noreferrer"><%- icon('link', 16) %> <%= f.filename %></a>
+          <% } else { %>
+            <a class="cell-title" href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%- icon('file', 16) %> <%= f.filename %></a>
+          <% } %>
+          <div class="cell-sub"><%= isLink ? 'Đường link' : h.fmtSize(f.size) %> · <%= h.fmtDateTime(f.created_at) %> · <%= f.uploaded_by_name || '—' %><%= f.calibration_id ? ' · gắn với bản ghi hiệu chuẩn' : '' %><%= f.maintenance_id ? ' · gắn với bản ghi bảo trì' : '' %></div>
         </div>
         <div class="row-actions">
-          <a class="btn btn-sm btn-ghost" href="/attachments/<%= f.id %>" aria-label="Tải xuống <%= f.filename %>"><%- icon('download', 16) %></a>
+          <% if (can('attachment.write') && t !== 'photo') { %>
+            <form method="post" action="/attachments/<%= f.id %>/type" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <select name="doc_type" class="select-sm" data-autosubmit aria-label="Đổi loại tài liệu của <%= f.filename %>">
+                <% DOC_TYPES.forEach((x) => { %><option value="<%= x %>"<%= x === t ? ' selected' : '' %>><%= L.docType[x] %></option><% }) %>
+              </select>
+              <noscript><button class="btn btn-sm" type="submit">Đổi</button></noscript>
+            </form>
+          <% } %>
+          <% if (!isLink) { %><a class="btn btn-sm btn-ghost" href="/attachments/<%= f.id %>" aria-label="Tải xuống <%= f.filename %>"><%- icon('download', 16) %></a><% } %>
           <% if (can('attachment.write')) { %>
-            <form method="post" action="/attachments/<%= f.id %>/delete" class="inline-form" data-confirm="Xoá tệp <%= f.filename %>?">
+            <form method="post" action="/attachments/<%= f.id %>/delete" class="inline-form" data-confirm="Xoá <%= isLink ? 'đường link' : 'tệp' %> <%= f.filename %>?">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= f.filename %>"><%- icon('trash', 16) %></button>
             </form>
@@ -359,6 +396,7 @@
       </li>
     <% }) %>
   </ul>
+  <% }) %>
 </section>
 <% } %>
 <%- include('../partials/bottom') %>

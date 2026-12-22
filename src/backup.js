@@ -49,7 +49,7 @@ async function createBackup({ withFiles = true, driveFiles = false } = {}) {
   if (withFiles && counts.attachments) {
     // Đọc từng tệp để tránh giữ quá nhiều dữ liệu cùng lúc trong 1 truy vấn.
     const filestore = require('./filestore');
-    const ids = await db.many(`SELECT id FROM attachments ${driveFiles ? '' : "WHERE store = 'db' "}ORDER BY id`);
+    const ids = await db.many(`SELECT id FROM attachments ${driveFiles ? "WHERE store <> 'link' " : "WHERE store = 'db' "}ORDER BY id`);
     for (const { id } of ids) {
       const a = await db.one('SELECT data, store, ext_id FROM attachments WHERE id = $1', [id]);
       if (!a) continue;
@@ -117,7 +117,9 @@ async function restoreBackup(buf) {
         const rec = { ...row };
         if (table === 'attachments') {
           const f = z[`attachments/${row.id}`];
-          if (row.store === 'gdrive' && row.ext_id) {
+          if (row.store === 'link') {
+            rec.data = null; // B2: đường link – không có nội dung tệp
+          } else if (row.store === 'gdrive' && row.ext_id) {
             rec.data = null; // tệp vẫn nằm trên Google Drive → giữ liên kết
           } else {
             if (!f) continue; // bản sao lưu "chỉ dữ liệu": không có nội dung tệp → bỏ qua tệp này
