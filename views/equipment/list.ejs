@@ -18,6 +18,7 @@
     <p class="muted"><%= items.length %> thiết bị<%= q.due ? ' · ' + (dueLabels[q.due] || '') : '' %></p>
   </div>
   <div class="actions">
+    <a class="btn" href="/reports/qf-16-01"><%- icon('printer') %> QF 16-01</a>
     <a class="btn" href="/equipment/export.xlsx<%= qs ? '?' + qs : '' %>"><%- icon('download') %> Xuất Excel</a>
     <a class="btn btn-ghost" href="/equipment/export.csv<%= qs ? '?' + qs : '' %>">CSV</a>
     <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/new"><%- icon('plus') %> Thêm thiết bị</a><% } %>

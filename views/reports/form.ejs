@@ -1,0 +1,32 @@
+<%
+  let extra = include('../print/_filter', { basePath, year, filter });
+  if (approvable && !filter.on && can('plan.approve')) {
+    extra += approval
+      ? `<form method="post" action="${basePath}/${year}/unapprove" class="inline-form" data-confirm="Huỷ phê duyệt kế hoạch năm ${year}?"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn" type="submit">Huỷ phê duyệt</button></form>`
+      : `<form method="post" action="${basePath}/${year}/approve" class="inline-form" data-confirm="Phê duyệt kế hoạch năm ${year}?"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-success" type="submit">Phê duyệt kế hoạch</button></form>`;
+  }
+  const hasSub = table.columns.some((c) => c.sub);
+  const list = (a) => a.map((x) => (typeof x === 'string' ? x : `${x.code} (hạn ${h.fmtDate(x.next)})`)).join(', ');
+%>
+<%- include('../print/_head', { docTitle: table.title, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: true, backHref, toolbarExtra: extra }) %>
+<div class="print-status no-print">
+  <% if (approvable) { %><div><%= filter.on ? 'Bản lọc – không phê duyệt được; bỏ lọc để xem kế hoạch đầy đủ.' : approval ? `Đã phê duyệt bởi ${approval.approved_by_name || '—'} ngày ${h.fmtDate(approval.approved_at)}.` : 'Chưa phê duyệt.' %></div><% } %>
+  <div><%= table.rows.length %> thiết bị. Lập tự động từ hồ sơ thiết bị – sửa nội dung ở từng thiết bị.</div>
+  <% if (table.notDue && table.notDue.length) { %><div>Có yêu cầu hiệu chuẩn nhưng chưa đến kỳ trong năm <%= year %>: <%= list(table.notDue) %>.</div><% } %>
+  <% if (table.noDate && table.noDate.length) { %><div class="text-danger">Chưa có hạn hiệu chuẩn: <%= list(table.noDate) %>.</div><% } %>
+  <% if (table.noAccuracy && table.noAccuracy.length) { %><div class="text-danger">Chưa có độ chính xác yêu cầu (nhập ở hồ sơ thiết bị, ô “Yêu cầu độ chính xác”): <%= list(table.noAccuracy) %>.</div><% } %>
+</div>
+<table class="print-table form-table">
+  <colgroup><% const tw = table.columns.reduce((s, c) => s + c.width, 0); table.columns.forEach((c) => { %><col width="<%= (c.width / tw * 100).toFixed(1) %>%"><% }) %></colgroup>
+  <thead>
+    <tr><% table.columns.forEach((c) => { %><th><%= c.header %></th><% }) %></tr>
+    <% if (hasSub) { %><tr class="sub"><% table.columns.forEach((c) => { %><th><%= c.sub %></th><% }) %></tr><% } %>
+  </thead>
+  <tbody>
+    <% if (!table.rows.length) { %><tr><td colspan="<%= table.columns.length %>">Không có thiết bị.</td></tr><% } %>
+    <% table.rows.forEach((r) => { %><tr><% r.forEach((v, i) => { %><td<%- table.columns[i].left ? ' class="left"' : '' %>><%= typeof v === 'number' ? h.fmtNum(v) : v %></td><% }) %></tr>
+    <% }) %>
+  </tbody>
+</table>
+<%- include('../print/_sign', { signs: [{ title: 'NGƯỜI LẬP', name: user.full_name }, { title: 'PHÊ DUYỆT', name: approval ? approval.approved_by_name : '', date: approval ? h.fmtDate(approval.approved_at) : '' }] }) %>
+<%- include('../print/_foot', { formCode: table.formCode }) %>

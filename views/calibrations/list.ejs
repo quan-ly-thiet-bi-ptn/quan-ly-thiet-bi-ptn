@@ -4,7 +4,10 @@
     <h1>Hiệu chuẩn / kiểm định</h1>
     <p class="muted">Theo dõi hạn hiệu chuẩn và lưu hồ sơ giấy chứng nhận. Cảnh báo trước <%= h.ALERT_DAYS %> ngày.</p>
   </div>
-  <% if (can('calibration.write')) { %><div class="actions"><a class="btn btn-primary" href="/calibrations/new"><%- icon('plus') %> Ghi nhận kết quả</a></div><% } %>
+  <div class="actions">
+    <a class="btn" href="/plans/calibration"><%- icon('calendar') %> Kế hoạch năm (QF 16-04)</a>
+    <% if (can('calibration.write')) { %><a class="btn btn-primary" href="/calibrations/new"><%- icon('plus') %> Ghi nhận kết quả</a><% } %>
+  </div>
 </div>
 <nav class="tabs" aria-label="Chế độ xem">
   <a href="?view=schedule" class="<%= view === 'schedule' ? 'is-active' : '' %>"<%- view === 'schedule' ? ' aria-current="page"' : '' %>><%- icon('clock', 16) %> Lịch đến hạn</a>

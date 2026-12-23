@@ -428,3 +428,17 @@ fieldset.check-item > legend { padding: 0 4px; }
 /* B2: nhóm tài liệu theo loại */
 .list-group-title { font-size: .95rem; font-weight: 600; margin: 0; padding: .75rem 1rem .25rem; border-top: 1px solid var(--border, #e5e7eb); }
 select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; width: auto; }
+
+/* Đợt 3: biểu mẫu báo cáo, bộ lọc trên thanh in, phụ lục lý lịch QF 16-03 */
+.print-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.print-filter select { min-height: 40px; max-width: 220px; }
+.print-filter label.check { white-space: nowrap; }
+.print-table td.pre, .print-table.form-table td { white-space: pre-line; }
+.form-table thead { display: table-header-group; }
+.form-table tr { break-inside: avoid; }
+.form-table thead .sub th { font-style: italic; font-weight: 400; }
+.lb-h { font-size: 13px; margin: 12px 0 4px; }
+.lb-profile { table-layout: fixed; }
+.lb-profile th { width: 18%; text-align: left; }
+.lb-profile td { text-align: left; }
+@media print { .logbook-profile { break-before: page; } }

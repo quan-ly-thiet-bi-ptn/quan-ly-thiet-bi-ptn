@@ -2,7 +2,7 @@
   // QF 16-03 – Sổ theo dõi thiết bị: trang bìa (khổ đứng) + các trang ghi chép (khổ ngang), giống biểu mẫu giấy TT 16.
   const MIN_ROWS = 24;
   const blanks = Math.max(0, MIN_ROWS - entries.length);
-  const q = (o) => { const p = new URLSearchParams(); const y = o.year === undefined ? year : o.year; const r = o.routine === undefined ? routine : o.routine; if (y) p.set('year', y); if (r) p.set('routine', '1'); const s = p.toString(); return `/equipment/${e.id}/logbook/print${s ? '?' + s : ''}`; };
+  const q = (o) => { const p = new URLSearchParams(); const y = o.year === undefined ? year : o.year; const r = o.routine === undefined ? routine : o.routine; if (y) p.set('year', y); if (r) p.set('routine', '1'); const pf = o.profile === undefined ? profile : o.profile; if (!pf) p.set('profile', '0'); const s = p.toString(); return `/equipment/${e.id}/logbook/print${s ? '?' + s : ''}`; };
   const thisYear = Number(h.todayVN().slice(0, 4));
 %>
 <!DOCTYPE html>
@@ -21,6 +21,7 @@
     <a class="btn<%= !year ? ' btn-primary' : '' %>" href="<%= q({ year: null }) %>">Toàn bộ</a>
     <% for (let y = thisYear; y >= thisYear - 2; y -= 1) { %><a class="btn<%= year === y ? ' btn-primary' : '' %>" href="<%= q({ year: y }) %>">Năm <%= y %></a><% } %>
     <a class="btn" href="<%= q({ routine: !routine }) %>"><%= routine ? 'Gộp kiểm tra hằng ngày theo tháng' : 'Ghi từng lần kiểm tra hằng ngày' %></a>
+    <a class="btn" href="<%= q({ profile: !profile }) %>"><%= profile ? 'Bỏ trang lý lịch' : 'Thêm trang lý lịch' %></a>
   </div>
 
   <!-- Trang bìa -->
@@ -67,5 +68,53 @@
     <p class="lb-legend">* KĐ : Kiểm định. &nbsp; HC : Hiệu chuẩn / Hiệu chỉnh. &nbsp; KT : Kiểm tra. &nbsp; BT : Bảo trì định kỳ. &nbsp; SC : Sửa chữa.</p>
     <div class="lb-foot"><span>QF 16-03</span><span></span></div>
   </div>
+<% if (profile) { const dash = (v) => (v === null || v === undefined || v === '' ? '—' : v); %>
+  <!-- G3: phụ lục lý lịch thiết bị -->
+  <div class="print-page logbook-profile">
+    <div class="lb-run-head">TT 16</div>
+    <h2 class="print-title">PHỤ LỤC – LÝ LỊCH THIẾT BỊ <%= e.code %></h2>
+    <h3 class="lb-h">1. Thông tin chung</h3>
+    <table class="print-table lb-profile">
+      <tr><th>Tên thiết bị</th><td colspan="3"><%= e.name %><%= e.name_en ? ' (' + e.name_en + ')' : '' %></td></tr>
+      <tr><th>Mã hiệu</th><td><%= e.code %></td><th>Loại thiết bị</th><td><%= dash(e.category) %></td></tr>
+      <tr><th>Model</th><td><%= dash(e.model) %></td><th>Số máy (S/N)</th><td><%= dash(e.serial_no) %></td></tr>
+      <tr><th>Hãng / Nước sản xuất</th><td><%= dash([e.manufacturer, e.country_of_origin].filter(Boolean).join(' – ')) %></td><th>Nhà cung cấp</th><td><%= dash(e.supplier) %></td></tr>
+      <tr><th>Ngày nhận</th><td><%= dash(h.fmtFlexDate(e.purchase_date)) %></td><th>Ngày đưa vào sử dụng</th><td><%= dash(h.fmtFlexDate(e.in_service_date)) %></td></tr>
+      <tr><th>Vị trí / Bộ phận</th><td><%= dash([e.location, e.department].filter(Boolean).join(' – ')) %></td><th>Trạng thái</th><td><%= L.status[e.status] %></td></tr>
+      <tr><th>Phiên bản phần mềm</th><td><%= dash(e.software_version) %></td><th>Người kiểm soát</th><td><%= dash([responsible, e.controller_title].filter(Boolean).join(' – ')) %></td></tr>
+      <tr><th>Mục đích sử dụng</th><td colspan="3" class="pre"><%= dash(e.purpose) %></td></tr>
+      <tr><th>Phạm vi đo</th><td><%= dash(e.measuring_range) %></td><th>Độ chính xác</th><td><%= dash(e.accuracy) %></td></tr>
+      <tr><th>Đặc tính kỹ thuật</th><td colspan="3" class="pre"><%= dash(e.specs && e.specs.trim()) %></td></tr>
+      <tr><th>Yêu cầu độ chính xác</th><td colspan="3" class="pre"><%= dash(accuracy) %></td></tr>
+    </table>
+    <h3 class="lb-h">2. Tần suất kiểm soát</h3>
+    <table class="print-table">
+      <thead><tr><th></th><th>Tần suất</th><th>Hạn kế tiếp</th></tr></thead>
+      <tbody>
+        <tr><td class="left">Hiệu chuẩn / kiểm định</td><td><%= e.requires_calibration ? dash(cyc.cal) : 'Không yêu cầu' %></td><td><%= e.requires_calibration ? dash(h.fmtDate(e.next_calibration_date)) : '—' %></td></tr>
+        <tr><td class="left">Kiểm tra (HD 16-02)</td><td><%= cyc.check || 'Không yêu cầu' %></td><td><%= e.requires_intermediate_check ? dash(h.fmtDate(e.next_intermediate_check_date)) : '—' %></td></tr>
+        <tr><td class="left">Bảo trì</td><td><%= e.requires_maintenance ? dash(cyc.maint) : 'Không yêu cầu' %></td><td><%= e.requires_maintenance ? dash(h.fmtDate(e.next_maintenance_date)) : '—' %></td></tr>
+      </tbody>
+    </table>
+    <h3 class="lb-h">3. Các lần hiệu chuẩn / kiểm định</h3>
+    <table class="print-table">
+      <thead><tr><th>Ngày thực hiện</th><th>Số GCN</th><th>Số tem</th><th>Đơn vị thực hiện</th><th>Hạn</th><th>Kết quả</th><th>Phê duyệt</th></tr></thead>
+      <tbody>
+        <% if (!cals.length) { %><tr><td colspan="7">Chưa có bản ghi.</td></tr><% } %>
+        <% cals.forEach((c) => { %><tr><td><%= h.fmtDate(c.performed_date) %></td><td><%= dash(c.certificate_no) %></td><td><%= dash(c.label_no) %></td><td class="left"><%= dash(c.provider) %></td><td><%= dash(h.fmtDate(c.due_date)) %></td><td><%= L.calResult[c.result] %></td><td><%= c.approved_at ? h.fmtDate(c.approved_at) : 'Chưa duyệt' %></td></tr><% }) %>
+      </tbody>
+    </table>
+    <h3 class="lb-h">4. Tài liệu kèm theo</h3>
+    <table class="print-table">
+      <thead><tr><th>Loại</th><th>Tên tài liệu</th><th>Ngày lưu</th></tr></thead>
+      <tbody>
+        <% if (!docs.length) { %><tr><td colspan="3">Chưa có tài liệu.</td></tr><% } %>
+        <% docs.forEach((d) => { %><tr><td><%= L.docType[d.type] || L.docType.other %></td><td class="left"><%= d.filename %><%= d.store === 'link' ? ' (đường link)' : '' %></td><td><%= h.fmtDate(d.created_at) %></td></tr><% }) %>
+      </tbody>
+    </table>
+    <p class="lb-legend">Lập tự động từ hồ sơ thiết bị ngày <%= h.fmtDate(h.todayVN()) %>. Nội dung bảo trì, sửa chữa, kiểm tra: xem các trang ghi chép ở trên.</p>
+    <div class="lb-foot"><span>QF 16-03 – Phụ lục</span><span></span></div>
+  </div>
+<% } %>
 </body>
 </html>

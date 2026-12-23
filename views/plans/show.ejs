@@ -6,9 +6,9 @@
     rarely_used: ['KẾ HOẠCH VẬN HÀNH THIẾT BỊ ÍT SỬ DỤNG CỦA PHÒNG KIỂM NGHIỆM NĂM ' + year, 'QF 16-21', '/equipment'],
   };
   const [docTitle, formCode, backHref] = titles[kind];
-  let extra = `<a class="btn" href="/plans/${urlKind}?year=${year - 1}">‹ ${year - 1}</a><a class="btn" href="/plans/${urlKind}?year=${year + 1}">${year + 1} ›</a>`;
+  let extra = include('../print/_filter', { basePath: '/plans/' + urlKind, year, filter });
   if (kind === 'maintenance') extra += `<a class="btn" href="/plans/maintenance-external?year=${year}">QF 16-02-1</a>`;
-  if (kind !== 'maintenance_external' && can('plan.approve')) {
+  if (kind !== 'maintenance_external' && !filter.on && can('plan.approve')) {
     extra += approval
       ? `<form method="post" action="/plans/${urlKind}/${year}/unapprove" class="inline-form" data-confirm="Huỷ phê duyệt kế hoạch năm ${year}?"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn" type="submit">Huỷ phê duyệt</button></form>`
       : `<form method="post" action="/plans/${urlKind}/${year}/approve" class="inline-form" data-confirm="Phê duyệt kế hoạch năm ${year}?"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-success" type="submit">Phê duyệt kế hoạch</button></form>`;
@@ -16,7 +16,7 @@
   const mark = (list, m) => list.includes(m);
 %>
 <%- include('../print/_head', { docTitle, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: kind === 'maintenance' || kind === 'check', backHref, toolbarExtra: extra }) %>
-<% if (kind !== 'maintenance_external') { %><p class="print-status no-print"><%= approval ? `Đã phê duyệt bởi ${approval.approved_by_name || '—'} ngày ${h.fmtDate(approval.approved_at)}.` : 'Chưa phê duyệt.' %> Kế hoạch lập tự động từ hồ sơ thiết bị – sửa tần suất / nội dung ở từng thiết bị.</p><% } %>
+<% if (kind !== 'maintenance_external') { %><p class="print-status no-print"><%= filter.on ? 'Bản lọc – không phê duyệt được; bỏ lọc để xem kế hoạch đầy đủ.' : approval ? `Đã phê duyệt bởi ${approval.approved_by_name || '—'} ngày ${h.fmtDate(approval.approved_at)}.` : 'Chưa phê duyệt.' %> Kế hoạch lập tự động từ hồ sơ thiết bị – sửa tần suất / nội dung ở từng thiết bị.</p><% } %>
 
 <% if (kind === 'check' && fromItems) { %>
 <% if (missingLimits.length) { %><p class="print-status no-print text-danger">Chưa quy định giới hạn: <%= missingLimits.join(', ') %> – bổ sung ở trang Chỉ tiêu kiểm tra của thiết bị trước khi phê duyệt.</p><% } %>

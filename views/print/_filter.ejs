@@ -1,0 +1,10 @@
+<% const lk = (o, p = basePath) => { const s = new URLSearchParams(); const v = { year, category: filter.category, location: filter.location, retired: filter.retired ? '1' : '', ...o }; Object.entries(v).forEach(([k, x]) => { if (x) s.set(k, x); }); return p + '?' + s.toString(); }; %>
+<a class="btn" href="<%= lk({ year: year - 1 }) %>">‹ <%= year - 1 %></a><a class="btn" href="<%= lk({ year: year + 1 }) %>"><%= year + 1 %> ›</a>
+<form class="print-filter" method="get" action="<%= basePath %>">
+  <input type="hidden" name="year" value="<%= year %>">
+  <select name="category" aria-label="Loại thiết bị" data-autosubmit><option value="">Mọi loại thiết bị</option><% filter.categories.forEach((c) => { %><option<%= c === filter.category ? ' selected' : '' %>><%= c %></option><% }) %></select>
+  <select name="location" aria-label="Vị trí" data-autosubmit><option value="">Mọi vị trí</option><% filter.locations.forEach((c) => { %><option<%= c === filter.location ? ' selected' : '' %>><%= c %></option><% }) %></select>
+  <% if (filter.retired !== undefined) { %><label class="check"><input type="checkbox" name="retired" value="1" data-autosubmit<%= filter.retired ? ' checked' : '' %>> Gồm thiết bị ngưng sử dụng</label><% } %>
+  <noscript><button class="btn" type="submit">Lọc</button></noscript>
+</form>
+<a class="btn" href="<%= lk({}, basePath + '.xlsx') %>">Xuất Excel</a>

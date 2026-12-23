@@ -78,6 +78,9 @@ function internalCycle(text) {
 }
 
 const CE = require('../check-eval');
+const R = require('../reports');
+const { pickCurrent } = require('../cal-current');
+const { sendFormXlsx } = require('../xlsx');
 
 // D5 #1, #2 / D6.1: QF 16-05 lập từ chỉ tiêu GIỮA KỲ đang dùng (không gồm kiểm tra hằng ngày / mỗi lần sử dụng).
 // Một dòng / thiết bị; thiếu giới hạn → "Chưa quy định" và không cho phê duyệt.
@@ -103,21 +106,66 @@ function planRowsFromItems(items, year) {
 const PER_YEAR = { daily: 'Hằng ngày', weekly: '52', '2w': '26', '1m': '12', '3m': '4', '6m': '2', '12m': '1' };
 const STEP = { '1m': 1, '3m': 3, '6m': 6, '12m': 12 };
 
+// Bộ lọc chung của báo cáo (PHẦN G): loại thiết bị / vị trí. Bản đã lọc chỉ để xem – không phê duyệt.
+async function readFilter(query) {
+  const f = { category: h.str(query.category, 100) || '', location: h.str(query.location, 160) || '' };
+  const cat = await db.many("SELECT kind, name FROM catalog_items WHERE kind IN ('category', 'location') ORDER BY lower(name)");
+  f.categories = cat.filter((x) => x.kind === 'category').map((x) => x.name);
+  f.locations = cat.filter((x) => x.kind === 'location').map((x) => x.name);
+  f.on = !!(f.category || f.location);
+  f.match = (e) => (!f.category || e.category === f.category) && (!f.location || e.location === f.location);
+  return f;
+}
+
+// G4 – QF 16-04: danh mục + kế hoạch hiệu chuẩn năm.
+async function calibrationPlan(year, filter) {
+  const today = h.todayVN();
+  const list = (await db.many(`SELECT * FROM equipment WHERE status <> 'retired' AND requires_calibration ORDER BY ${h.eqOrder('')}`)).filter(filter.match);
+  const ids = list.map((e) => e.id);
+  const cals = await db.many(
+    "SELECT id, equipment_id, performed_date, due_date, approved_at FROM calibrations WHERE equipment_id = ANY($1::int[]) AND type <> 'intermediate_check'", [ids]);
+  const done = new Map();
+  const current = new Map();
+  for (const e of list) {
+    const mine = cals.filter((c) => c.equipment_id === e.id);
+    done.set(e.id, mine.map((c) => String(c.performed_date).slice(0, 10)).filter((d) => d.startsWith(String(year))));
+    pickCurrent(mine, today).certs.forEach((c) => current.set(c.id, e.id));
+  }
+  const pts = await db.many('SELECT calibration_id, required_accuracy, accuracy_value, accuracy_unit FROM calibration_points WHERE calibration_id = ANY($1::int[]) ORDER BY calibration_id, seq, id', [[...current.keys()]]);
+  const points = new Map();
+  pts.forEach((p) => { const k = current.get(p.calibration_id); if (!points.has(k)) points.set(k, []); points.get(k).push(p); });
+  return R.calibrationPlanTable(list, { year, today, done, points });
+}
+
 router.get('/plans/:kind', async (req, res, next) => {
-  const kind = { check: 'check', maintenance: 'maintenance', 'maintenance-external': 'maintenance_external', 'rarely-used': 'rarely_used' }[req.params.kind];
+  const xlsx = /\.xlsx$/.test(req.params.kind);
+  const urlKind = req.params.kind.replace(/\.xlsx$/, '');
+  const kind = { check: 'check', maintenance: 'maintenance', 'maintenance-external': 'maintenance_external', 'rarely-used': 'rarely_used', calibration: 'calibration' }[urlKind];
   if (!kind) return next();
   const year = readYear(req.query.year);
   const today = h.todayVN();
+  const filter = await readFilter(req.query);
+  // Bản lọc không mang chữ phê duyệt của kế hoạch đầy đủ.
+  const approval = kind === 'maintenance_external' || filter.on ? null : await approvalOf(kind, year);
+  const sendTable = (table) => sendFormXlsx(res, `${table.formCode.replace(/\s+/g, '-')}-${year}.xlsx`, table, {
+    pr: res.locals.pr, dateText: approval ? h.fmtDate(approval.approved_at) : `……/……/${year}`,
+    signs: [{ title: 'NGƯỜI LẬP', name: req.user.full_name }, { title: 'PHÊ DUYỆT', name: approval ? approval.approved_by_name : '' }],
+  });
+  if (kind === 'calibration') {
+    const table = await calibrationPlan(year, filter);
+    if (xlsx) return sendTable(table);
+    return res.render('reports/form', { table, year, filter, approval, basePath: '/plans/calibration', approvable: true, backHref: '/calibrations', extraFilters: '' });
+  }
   let rows = [];
   let fromItems = false;
   if (kind === 'check') {
     const items = await db.many(
-      `SELECT i.*, e.code, e.name AS name_eq, e.next_intermediate_check_date, r.code AS ref_code, m.code AS material_code
+      `SELECT i.*, e.code, e.category AS eq_category, e.location AS eq_location, e.name AS name_eq, e.next_intermediate_check_date, r.code AS ref_code, m.code AS material_code
        FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id
        LEFT JOIN equipment r ON r.id = i.reference_equipment_id LEFT JOIN reference_materials m ON m.id = i.reference_material_id
        WHERE e.status <> 'retired' AND e.requires_intermediate_check AND i.active AND i.category = 'periodic'
        ORDER BY ${h.eqOrder('e')}, i.seq, i.id`);
-    if (items.length) { rows = planRowsFromItems(items, year); fromItems = true; }
+    if (items.length) { rows = planRowsFromItems(items.filter((x) => filter.match({ category: x.eq_category, location: x.eq_location })), year); fromItems = true; }
   }
   if (kind === 'check' && fromItems) {
     // đã lập từ chỉ tiêu ở trên
@@ -144,16 +192,16 @@ router.get('/plans/:kind', async (req, res, next) => {
     });
   } else if (kind === 'maintenance_external') {
     rows = await db.many(
-      `SELECT m.*, e.code, e.name, e.purpose, e.location FROM maintenance m JOIN equipment e ON e.id = m.equipment_id
+      `SELECT m.*, e.code, e.name, e.purpose, e.location, e.category FROM maintenance m JOIN equipment e ON e.id = m.equipment_id
        WHERE m.provider_type = 'external' AND m.kind <> 'incident' AND EXTRACT(YEAR FROM COALESCE(m.performed_date, m.reported_date)) = $1
        ORDER BY COALESCE(m.performed_date, m.reported_date), ${h.eqOrder('e')}`, [year]);
   } else {
     rows = await db.many(`SELECT * FROM equipment WHERE status <> 'retired' AND rarely_used ORDER BY ${h.eqOrder('')}`);
   }
-  const approvalKind = kind === 'maintenance_external' ? 'maintenance' : kind;
-  const approval = kind === 'maintenance_external' ? null : await approvalOf(approvalKind, year);
+  if (!fromItems) rows = rows.filter(filter.match);
+  if (xlsx) return sendTable(R.planTable(kind, year, rows, fromItems));
   const missingLimits = fromItems ? rows.filter((r) => r.lines.some((l) => !l.limit)).map((r) => r.code) : [];
-  res.render('plans/show', { kind, year, rows, approval, today, urlKind: req.params.kind, fromItems, missingLimits });
+  res.render('plans/show', { kind, year, rows, approval, today, urlKind, fromItems, missingLimits, filter });
 });
 
 router.post('/plans/:kind/:year/approve', requirePerm('plan.approve'), async (req, res, next) => {
@@ -188,6 +236,27 @@ router.post('/plans/:kind/:year/unapprove', requirePerm('plan.approve'), async (
   await audit(req, 'delete', 'plan', year, `Huỷ phê duyệt ${h.labels.planKind[kind].toLowerCase()} năm ${year}`);
   flash(req, 'info', 'Đã huỷ phê duyệt để chỉnh sửa kế hoạch.');
   res.redirect(`/plans/${req.params.kind}?year=${year}`);
+});
+
+// G1 – QF 16-01: danh sách thiết bị năm.
+router.get(['/reports/qf-16-01', '/reports/qf-16-01.xlsx'], async (req, res) => {
+  const year = readYear(req.query.year);
+  const filter = await readFilter(req.query);
+  const retired = req.query.retired === '1';
+  const list = (await db.many(`SELECT * FROM equipment ${retired ? '' : "WHERE status <> 'retired'"} ORDER BY ${h.eqOrder('')}`)).filter(filter.match);
+  const freqs = new Map();
+  (await db.many('SELECT equipment_id, frequency FROM equipment_check_items WHERE active')).forEach((x) => { if (!freqs.has(x.equipment_id)) freqs.set(x.equipment_id, []); freqs.get(x.equipment_id).push(x.frequency); });
+  const table = R.equipmentListTable(list, { year, freqs });
+  if (req.path.endsWith('.xlsx')) {
+    return sendFormXlsx(res, `QF-16-01-${year}.xlsx`, table, { pr: res.locals.pr, dateText: `……/……/${year}`, signs: [{ title: 'NGƯỜI LẬP', name: req.user.full_name }, { title: 'PHÊ DUYỆT', name: '' }] });
+  }
+  return res.render('reports/form', { table, year, filter: { ...filter, retired }, approval: null, basePath: '/reports/qf-16-01', approvable: false, backHref: '/reports' });
+});
+
+router.get('/reports', async (req, res) => {
+  const year = readYear(req.query.year);
+  const approvals = await db.many('SELECT p.kind, p.approved_at, u.full_name AS by_name FROM plan_approvals p LEFT JOIN users u ON u.id = p.approved_by WHERE p.year = $1', [year]);
+  res.render('reports/index', { title: 'Báo cáo & biểu mẫu', year, approvals: Object.fromEntries(approvals.map((a) => [a.kind, a])) });
 });
 
 module.exports = router;

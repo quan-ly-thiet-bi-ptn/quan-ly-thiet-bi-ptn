@@ -1,0 +1,32 @@
+<%- include('../partials/top') %>
+<%
+  const forms = [
+    ['QF 16-01', 'Danh sách thiết bị', '/reports/qf-16-01', null],
+    ['QF 16-02', 'Kế hoạch kiểm tra / bảo trì thiết bị', '/plans/maintenance', 'maintenance'],
+    ['QF 16-02-1', 'Tổng hợp kết quả sau bảo trì bên ngoài', '/plans/maintenance-external', null],
+    ['QF 16-04', 'Danh mục thiết bị cần hiệu chuẩn, kế hoạch hiệu chuẩn', '/plans/calibration', 'calibration'],
+    ['QF 16-05', 'Kế hoạch kiểm tra giữa hai kỳ hiệu chuẩn', '/plans/check', 'check'],
+    ['QF 16-21', 'Kế hoạch vận hành thiết bị ít sử dụng', '/plans/rarely-used', 'rarely_used'],
+  ];
+%>
+<div class="page-head">
+  <div>
+    <h1>Báo cáo & biểu mẫu</h1>
+    <p class="muted">Năm <%= year %>. Mỗi biểu mẫu lọc được theo loại thiết bị, vị trí; in / lưu PDF hoặc xuất Excel.</p>
+  </div>
+  <div class="actions"><a class="btn" href="/reports?year=<%= year - 1 %>">‹ <%= year - 1 %></a><a class="btn" href="/reports?year=<%= year + 1 %>"><%= year + 1 %> ›</a></div>
+</div>
+<section class="card card-flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Mã</th><th>Biểu mẫu</th><th>Phê duyệt</th><th></th></tr></thead>
+    <tbody>
+      <% forms.forEach(([code, name, href, kind]) => { const a = kind && approvals[kind]; %>
+      <tr><td class="mono"><%= code %></td><td><a href="<%= href %>?year=<%= year %>"><%= name %></a></td>
+        <td><% if (!kind) { %><span class="muted">—</span><% } else if (a) { %><span class="badge tone-success">Đã duyệt <%= h.fmtDate(a.approved_at) %></span><% } else { %><span class="badge tone-neutral">Chưa duyệt</span><% } %></td>
+        <td><a class="btn btn-sm" href="<%= href %>.xlsx?year=<%= year %>"><%- icon('download', 16) %> Excel</a></td></tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<p class="small muted mt-3">QF 16-03 (sổ theo dõi, kèm trang lý lịch): mở hồ sơ thiết bị → tab Sổ theo dõi. QF 16-06 (đánh giá hiệu chuẩn): mở bản ghi hiệu chuẩn → In.</p>
+<%- include('../partials/bottom') %>

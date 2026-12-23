@@ -2,6 +2,36 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 3a – Biểu mẫu QF 16-01, QF 16-04, lý lịch QF 16-03, xuất Excel (23/12/2026, nhánh `dot-3`)
+
+Trả lời Câu 16–21: giữ tắt nhật ký sử dụng (16); email gửi theo danh sách ở trang Cấu hình, qua Gmail API của qltb.qlcl, hẹn giờ bằng GitHub Actions (17 – làm ở 3c); QF 16-03 thêm trang lý lịch (19); QF 16-06 đã đạt (20); giữ quy trình sao lưu trước khi deploy (21).
+
+### Thay đổi CSDL
+- Không có.
+
+### Chức năng
+- **Trang "Báo cáo & biểu mẫu"** (menu trái): danh sách biểu mẫu theo năm, tình trạng phê duyệt, nút Excel.
+- **G1 – QF 16-01:** danh sách thiết bị năm đúng 11 cột biểu mẫu (2 dòng tiêu đề Việt / Anh). Tần suất kiểm tra lấy từ chỉ tiêu đang dùng; không có thì lấy ở hồ sơ. Tuỳ chọn gồm thiết bị ngưng sử dụng.
+- **G4 – QF 16-04:** danh mục thiết bị cần hiệu chuẩn + thời gian thực hiện (tháng theo hạn và chu kỳ; ghi thêm "Đã HC ngày…", "Quá hạn từ…"). Phê duyệt / huỷ phê duyệt như các kế hoạch khác, có ghi Nhật ký. Thiết bị chưa đến kỳ trong năm (chu kỳ 5 năm) không vào bảng nhưng được liệt kê ở phần ghi chú trên màn hình.
+- **G3 – QF 16-03:** thêm trang phụ lục lý lịch (thông tin chung, tần suất kiểm soát, các lần hiệu chuẩn, tài liệu kèm theo); bật / tắt được khi in. Bìa và bảng ghi chép giữ nguyên.
+- **Lọc theo loại thiết bị / vị trí và xuất Excel** cho QF 16-01, 16-02, 16-02-1, 16-04, 16-05, 16-21. Tệp Excel có tiêu đề đơn vị (trang Cấu hình), chỗ ký, mã biểu mẫu, in ngang A4, lặp hàng tiêu đề. PDF: nút In / Lưu PDF.
+
+### Kiểm tra đã chạy
+- `npm test`: **102/102 đạt** (thêm 6). Trên máy với bản sao dữ liệu thật: mọi trang và 6 tệp Excel; mở QF 16-01, 16-02, 16-04, 16-05 bằng Excel không báo lỗi; phê duyệt → huỷ phê duyệt QF 16-04; bản lọc không phê duyệt được và không hiện chữ người duyệt.
+
+### Làm khác / chưa làm
+- Cột "Độ chính xác yêu cầu" (QF 16-04): lấy ô "Yêu cầu độ chính xác" của hồ sơ; để trống thì lấy từ bảng số hiệu chính của GCN hiện hành.
+- Cột "Ghi chú" (QF 16-01) chỉ ghi trạng thái (Dự phòng, Hỏng, Ngưng sử dụng, Ít sử dụng); không in ô Ghi chú của hồ sơ vì đang chứa thông tin nội bộ ("Nguồn: CSDL…").
+- Danh sách của năm cũ lập từ hồ sơ hiện tại (phần mềm không lưu ảnh chụp danh sách từng năm).
+- Lần ban hành chưa in vì biểu mẫu giấy TT 16 cũng không ghi.
+- Còn lại của Đợt 3: G8 báo cáo định kỳ, G9 in tem (3b); F2 email (3c).
+
+### Danh sách nghiệm thu 3a (trên staging)
+1. Menu *Báo cáo & biểu mẫu* → QF 16-01: đối chiếu 5 thiết bị với danh sách 2026 đã lập; bấm Xuất Excel.
+2. QF 16-04 năm 2027: tháng thực hiện, độ chính xác yêu cầu; xem các dòng chữ đỏ cần bổ sung.
+3. Chọn lọc theo một loại thiết bị → nút phê duyệt biến mất.
+4. Hồ sơ 89/TB → Sổ theo dõi → In sổ QF 16-03: có trang lý lịch cuối; bấm "Bỏ trang lý lịch" → mất.
+
 ## Đợt 2d – Nhiều GCN, kiểm thử E2, liên kết tài liệu, 2 đợt bảo trì ngoài (22/12/2026, nhánh `dot-2`)
 
 ### Thay đổi CSDL

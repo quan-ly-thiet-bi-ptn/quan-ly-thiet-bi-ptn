@@ -353,11 +353,26 @@ router.get('/equipment/:id/logbook/print', async (req, res, next) => {
   if (!e) return next();
   const year = /^\d{4}$/.test(req.query.year || '') ? Number(req.query.year) : null;
   const routine = req.query.routine === '1';
-  const [entries, responsible] = await Promise.all([
+  const profile = req.query.profile !== '0'; // G3: phụ lục lý lịch (mặc định in kèm)
+  const [entries, responsible, cals, files, items] = await Promise.all([
     logbookEntries(e, { year, routine }),
     e.responsible_user_id ? db.one('SELECT full_name FROM users WHERE id = $1', [e.responsible_user_id]) : null,
+    profile ? db.many(
+      `SELECT performed_date, due_date, provider, certificate_no, label_no, result, approved_at FROM calibrations
+       WHERE equipment_id = $1 AND type <> 'intermediate_check' ORDER BY performed_date DESC, id DESC`, [e.id]) : [],
+    profile ? db.many(
+      `SELECT filename, category, doc_type, calibration_id, maintenance_id, store, created_at FROM attachments
+       WHERE equipment_id = $1 ORDER BY created_at DESC, id DESC`, [e.id]) : [],
+    profile ? db.many('SELECT frequency FROM equipment_check_items WHERE equipment_id = $1 AND active', [e.id]) : [],
   ]);
-  res.render('equipment/logbook-print', { e, entries, year, routine, responsible: responsible ? responsible.full_name : '' });
+  const R = require('../reports');
+  const cur = profile ? await require('../cal-current').currentCertificates(db, e.id, h.todayVN()) : { points: [] };
+  res.render('equipment/logbook-print', {
+    accuracy: R.requiredAccuracy(e, cur.points),
+    e, entries, year, routine, profile, cals, responsible: responsible ? responsible.full_name : '',
+    docs: files.map((f) => ({ ...f, type: docTypeOf(f) })).filter((f) => f.type !== 'photo'),
+    cyc: { check: R.checkFreqText(e, items.map((x) => x.frequency)), cal: e.requires_calibration ? R.cycleText(e.calibration_interval_months) : '', maint: e.requires_maintenance ? R.cycleText(e.maintenance_interval_months) : '' },
+  });
 });
 
 // ---------- Sửa ----------

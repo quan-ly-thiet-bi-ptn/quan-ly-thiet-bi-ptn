@@ -28,7 +28,7 @@ const labels = {
   icInterval: { daily: 'Hằng ngày', weekly: 'Hằng tuần', '2w': '2 tuần', '1m': '1 tháng', '3m': '3 tháng', '6m': '6 tháng', '12m': '12 tháng', samples: 'Theo số mẫu' },
   catalogKind: { category: 'Loại thiết bị', location: 'Vị trí', department: 'Bộ phận' },
   attCategory: { manual: 'Hướng dẫn sử dụng', certificate: 'Giấy chứng nhận HC', maintenance: 'Biên bản bảo trì', repair: 'Biên bản sửa chữa', photo: 'Ảnh thiết bị', other: 'Khác' },
-  planKind: { calibration: 'Kế hoạch hiệu chuẩn', check: 'Kế hoạch kiểm tra giữa 2 kỳ HC (QF 16-05)', maintenance: 'Kế hoạch bảo trì (QF 16-02)', rarely_used: 'Kế hoạch vận hành thiết bị ít sử dụng (QF 16-21)' },
+  planKind: { calibration: 'Kế hoạch hiệu chuẩn (QF 16-04)', check: 'Kế hoạch kiểm tra giữa 2 kỳ HC (QF 16-05)', maintenance: 'Kế hoạch bảo trì (QF 16-02)', rarely_used: 'Kế hoạch vận hành thiết bị ít sử dụng (QF 16-21)' },
   maintKindTone: { preventive: 'info', repair: 'warning', incident: 'danger' },
   maintStatus: { open: 'Chờ xử lý', in_progress: 'Đang xử lý', done: 'Hoàn thành' },
   maintStatusTone: { open: 'danger', in_progress: 'warning', done: 'success' },
