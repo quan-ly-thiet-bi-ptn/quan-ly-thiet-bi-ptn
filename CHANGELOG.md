@@ -23,6 +23,9 @@ Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/1
 4. Xem tem 08/TB (vàng – số hiệu chính), 140/TB (đỏ – hỏng), 06/TB (xanh – ĐẠT).
 5. **Tem dán lên máy phải in từ trang chính thức**: mã QR in từ trang thử trỏ về trang thử.
 
+### Sửa theo góp ý
+- Trang tra cứu QR và hồ sơ: thiết bị đã hiệu chuẩn, chỉ thiếu hạn kiểm tra giữa kỳ thì cảnh báo ghi "Chưa có hạn kiểm tra giữa kỳ – Hiệu chuẩn còn hạn đến …", không còn ghi chung "Chưa có thông tin hiệu chuẩn / kiểm tra".
+
 ### Làm khác / chưa làm
 - Báo cáo định kỳ không có mã biểu mẫu vì TT 16 chưa có biểu mẫu cho báo cáo này.
 - Thiết bị chỉ thiếu hạn kiểm tra giữa kỳ vẫn in ĐẠT trên tem; trang tra cứu QR vẫn cảnh báo vàng.

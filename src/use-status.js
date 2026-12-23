@@ -4,6 +4,8 @@
 //   warn: cảnh báo vàng – { title, items[] }
 //   level: 'stop' | 'warn' | 'ok'
 
+const fmtDate = (d) => String(d).slice(0, 10).split('-').reverse().join('/');
+
 function pointLabel(p) {
   const q = p.quantity ? String(p.quantity).trim() : '';
   const pt = p.point ? String(p.point).trim() : '';
@@ -24,7 +26,11 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   const missing = [];
   if (e.requires_calibration && !e.next_calibration_date) missing.push('Chưa có hạn hiệu chuẩn');
   if (e.requires_intermediate_check && !e.next_intermediate_check_date) missing.push('Chưa có hạn kiểm tra giữa kỳ');
-  if (missing.length) warn.push({ title: 'Chưa có thông tin hiệu chuẩn / kiểm tra', items: missing });
+  const calOk = e.requires_calibration && e.next_calibration_date && e.next_calibration_date >= today;
+  // Chỉ thiếu hạn kiểm tra giữa kỳ: nói rõ, tránh hiểu nhầm là thiếu cả hiệu chuẩn.
+  if (missing.length === 1 && missing[0] === 'Chưa có hạn kiểm tra giữa kỳ') {
+    warn.push({ title: 'Chưa có hạn kiểm tra giữa kỳ', items: [...(calOk ? [`Hiệu chuẩn còn hạn đến ${fmtDate(e.next_calibration_date)}`] : []), 'Cần ghi lần kiểm tra giữa kỳ gần nhất hoặc nhập hạn kiểm tra'] });
+  } else if (missing.length) warn.push({ title: 'Chưa có thông tin hiệu chuẩn / kiểm tra', items: missing });
   // (b) Lần hiệu chuẩn mới nhất có điểm Không đạt → chỉ dùng có điều kiện, bắt buộc áp dụng số hiệu chính.
   const failed = (calPoints || []).filter((p) => p.evaluation === 'fail');
   if (failed.length) {

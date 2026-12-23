@@ -22,7 +22,7 @@ test('0.2 #2 (a): yêu cầu hiệu chuẩn nhưng chưa có hạn → vàng "Ch
 test('0.2 #2 (a): yêu cầu kiểm tra giữa kỳ nhưng chưa có hạn → vàng', () => {
   const s = useStatus({ ...base, requires_intermediate_check: true, next_intermediate_check_date: null }, today);
   assert.equal(s.level, 'warn');
-  assert.deepEqual(s.warn[0].items, ['Chưa có hạn kiểm tra giữa kỳ']);
+  assert.deepEqual(s.warn[0].items, ['Hiệu chuẩn còn hạn đến 18/04/2027', 'Cần ghi lần kiểm tra giữa kỳ gần nhất hoặc nhập hạn kiểm tra']);
 });
 
 test('Không yêu cầu hiệu chuẩn, không có hạn → không cảnh báo', () => {
@@ -62,4 +62,14 @@ test('D4.3: kết quả kiểm tra Không kết luận được → vàng; Khôn
   assert.equal(useStatus(b, '2026-12-22', { checkIssues: [{ result: 'fail' }] }).level, 'stop');
   assert.equal(useStatus(b, '2026-12-22', { checkIssues: [{ result: 'inconclusive', decision: 'stop' }] }).level, 'stop');
   assert.equal(useStatus(b, '2026-12-22', { checkIssues: [] }).level, 'ok');
+});
+
+test('Đã hiệu chuẩn, chỉ thiếu hạn kiểm tra giữa kỳ → tiêu đề không nhắc "chưa có hiệu chuẩn"', () => {
+  const s = useStatus({ ...base, requires_intermediate_check: true, next_intermediate_check_date: null }, today);
+  assert.equal(s.level, 'warn');
+  assert.equal(s.warn[0].title, 'Chưa có hạn kiểm tra giữa kỳ');
+  assert.equal(s.warn[0].items[0], 'Hiệu chuẩn còn hạn đến 18/04/2027');
+  const both = useStatus({ ...base, next_calibration_date: null, requires_intermediate_check: true, next_intermediate_check_date: null }, today);
+  assert.equal(both.warn[0].title, 'Chưa có thông tin hiệu chuẩn / kiểm tra');
+  assert.equal(both.warn[0].items.length, 2);
 });
