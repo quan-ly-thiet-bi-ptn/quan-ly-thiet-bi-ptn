@@ -95,6 +95,7 @@ async function main() {
   app.use(require('./routes/checks-items'));
   app.use(require('./routes/catalogs'));
   app.use(require('./routes/plans'));
+  app.use(require('./routes/labels'));
   app.use(require('./routes/users'));
   app.use(require('./routes/admin'));
   app.use(require('./routes/datatools'));

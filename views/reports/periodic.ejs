@@ -1,0 +1,47 @@
+<%
+  const P = r.period;
+  const lk = (o, path = '/reports/periodic') => { const s = new URLSearchParams(); Object.entries({ type: P.type, year: P.year, n: P.n, category: filter.category, location: filter.location, ...o }).forEach(([k, v]) => { if (v) s.set(k, v); }); return path + '?' + s; };
+  const max = P.type === 'quarter' ? 4 : P.type === 'month' ? 12 : 1;
+  const step = (d) => { let n = P.n + d; let y = P.year; if (n < 1) { n = max; y -= 1; } if (n > max) { n = 1; y += 1; } return lk({ n, year: y }); };
+  const m0 = Number(P.from.slice(5, 7));
+  const extra = include('./_periodic-filter', { P, lk, step, m0, filter });
+  const scope = [filter.category, filter.location].filter(Boolean).join(' – ');
+  const dueTable = (rows) => rows.map((x) => `<tr><td>${h.esc(x.label)}</td><td>${h.esc(x.code)}</td><td class="left">${h.esc(x.name)}</td><td>${h.esc(x.location || '')}</td><td>${h.fmtDate(x.due)}</td><td>${Math.abs(x.days)}</td></tr>`).join('');
+%>
+<%- include('../print/_head', { docTitle: 'BÁO CÁO TÌNH HÌNH THIẾT BỊ ' + P.label, dateText: h.fmtDate(today), landscape: false, backHref: '/reports', toolbarExtra: extra }) %>
+<p class="print-period">Kỳ báo cáo: <%= h.fmtDate(P.from) %> – <%= h.fmtDate(P.to) %><%= scope ? ' · Phạm vi: ' + scope : '' %></p>
+<% if (P.from > today) { %><p class="print-status no-print text-danger">Kỳ này chưa bắt đầu.</p><% } else if (P.to > today) { %><p class="print-status no-print">Kỳ chưa kết thúc – số liệu tính đến hôm nay.</p><% } %>
+
+<h2 class="rp-h">1. Trạng thái thiết bị (tại ngày lập báo cáo)</h2>
+<table class="print-table"><thead><tr><th>Đang quản lý</th><% Object.entries(L.status).forEach(([, v]) => { %><th><%= v %></th><% }) %></tr></thead>
+  <tbody><tr><td><strong><%= r.total %></strong></td><% Object.keys(L.status).forEach((k) => { %><td><%= r.byStatus[k] || 0 %></td><% }) %></tr></tbody></table>
+
+<h2 class="rp-h">2. Hoạt động trong kỳ</h2>
+<table class="print-table rp-act"><thead><tr><th>Nội dung</th><th>Số lượng</th><th>Chi tiết</th></tr></thead><tbody>
+  <tr><td class="left">Hiệu chuẩn / kiểm định</td><td><%= r.cal.n %></td><td class="left">Đạt <%= r.cal.pass || 0 %> · Đạt có điều kiện <%= r.cal.conditional || 0 %> · Không đạt <%= r.cal.fail || 0 %></td></tr>
+  <tr><td class="left">Kiểm tra (HD 16-02)</td><td><%= r.check.n %></td><td class="left">Đạt <%= r.check.pass || 0 %> · Không đạt <%= r.check.fail || 0 %> · Không kết luận được <%= r.check.inconclusive || 0 %></td></tr>
+  <tr><td class="left">Bảo trì định kỳ hoàn thành</td><td><%= r.prev.n %></td><td class="left">Bên ngoài <%= r.prev.external %> · Nội bộ <%= r.prev.n - r.prev.external %></td></tr>
+  <tr><td class="left">Sự cố / báo hư phát sinh</td><td><%= r.incidents %></td><td class="left">Phiếu sự cố, sửa chữa còn mở tại ngày lập: <%= r.open %></td></tr>
+  <tr><td class="left">Sửa chữa phát sinh</td><td><%= r.repairs %></td><td class="left"></td></tr>
+  <tr><td class="left">Thời gian dừng máy (ước tính)</td><td><%= r.downTotal %> ngày</td><td class="left"><%= r.trouble.filter((x) => x.days).length %> thiết bị</td></tr>
+  <tr><td class="left">Chi phí sửa chữa</td><td><%= money(r.repairCost) %> đ</td><td class="left">Chi phí bảo trì định kỳ đã ghi: <%= money(r.prevCost) %> đ</td></tr>
+</tbody></table>
+
+<h2 class="rp-h">3. Quá hạn (tại ngày lập báo cáo): <%= r.due.overdue.length %> mục</h2>
+<% if (r.due.overdue.length) { %><table class="print-table form-table"><thead><tr><th>Nội dung</th><th>Mã hiệu</th><th>Tên thiết bị</th><th>Vị trí</th><th>Hạn</th><th>Quá (ngày)</th></tr></thead><tbody><%- dueTable(r.due.overdue) %></tbody></table><% } else { %><p>Không có.</p><% } %>
+<h2 class="rp-h">4. Đến hạn trong <%= h.ALERT_DAYS %> ngày tới: <%= r.due.soon.length %> mục</h2>
+<% if (r.due.soon.length) { %><table class="print-table form-table"><thead><tr><th>Nội dung</th><th>Mã hiệu</th><th>Tên thiết bị</th><th>Vị trí</th><th>Hạn</th><th>Còn (ngày)</th></tr></thead><tbody><%- dueTable(r.due.soon) %></tbody></table><% } else { %><p>Không có.</p><% } %>
+<% if (r.due.noDate.length) { %><p><strong>Chưa có hạn:</strong> <%= ['cal', 'check', 'maint'].map((k) => { const a = r.due.noDate.filter((x) => x.key === k); return a.length ? a[0].label + ': ' + a.map((x) => x.code).join(', ') : ''; }).filter(Boolean).join('. ') %>.</p><% } %>
+
+<h2 class="rp-h">5. Sự cố, sửa chữa, thời gian dừng máy</h2>
+<% if (r.trouble.length) { %>
+<table class="print-table form-table"><thead><tr><th>Thiết bị</th><th>Loại – Nội dung</th><th>Ngày báo</th><th>Ngày thực hiện</th><th>Đưa trở lại SD</th><th>Dừng máy trong kỳ (ngày)</th><th>Chi phí (đ)</th><th>Trạng thái</th></tr></thead><tbody>
+  <% r.trouble.forEach((e) => { e.records.forEach((m, i) => { %><tr><% if (i === 0) { %><td class="left" rowspan="<%= e.records.length %>"><%= e.code %> – <%= e.name %></td><% } %><td class="left"><%= L.maintKind[m.kind] %>: <%= m.title %></td><td><%= h.fmtDate(m.reported_date) %></td><td><%= h.fmtDate(m.performed_date) || '—' %></td><td><%= h.fmtDate(m.released_date) || '—' %></td><% if (i === 0) { %><td rowspan="<%= e.records.length %>"><%= e.days %></td><% } %><td><%= m.cost === null || m.cost === undefined ? '—' : money(m.cost) %></td><td><%= L.maintStatus[m.status] %></td></tr><% }); }) %>
+</tbody></table>
+<p class="small">Thời gian dừng máy ước tính từ ngày báo đến ngày đưa trở lại sử dụng (QF 16-08); chưa ghi QF 16-08 thì đến ngày sửa xong; phiếu còn mở tính đến hôm nay. Các phiếu trùng thời gian của một thiết bị chỉ tính một lần.</p>
+<% } else { %><p>Không có.</p><% } %>
+
+<h2 class="rp-h">6. Kết quả không đạt / có điều kiện / không kết luận được</h2>
+<% if (r.notPass.length) { %><table class="print-table form-table"><thead><tr><th>Ngày</th><th>Mã hiệu</th><th>Tên thiết bị</th><th>Loại</th><th>Kết quả</th></tr></thead><tbody><% r.notPass.forEach((x) => { %><tr><td><%= h.fmtDate(x.date) %></td><td><%= x.code %></td><td class="left"><%= x.name %></td><td><%= x.what %></td><td><%= x.result %></td></tr><% }) %></tbody></table><% } else { %><p>Không có.</p><% } %>
+<%- include('../print/_sign', { signs: [{ title: 'NGƯỜI LẬP', name: user.full_name }, { title: 'TRƯỞNG PHÒNG', name: '' }] }) %>
+<%- include('../print/_foot', { formCode: '' }) %>

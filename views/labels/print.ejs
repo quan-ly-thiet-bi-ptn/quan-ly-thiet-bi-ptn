@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tem thiết bị (<%= n %>)</title>
+  <link rel="stylesheet" href="<%= asset('css/app.css') %>">
+  <link rel="stylesheet" href="/labels/sheet.css?<%= css %>">
+  <script src="<%= asset('js/app.js') %>" defer></script>
+</head>
+<body class="tem-body">
+  <div class="print-toolbar">
+    <button type="button" class="btn btn-primary" data-print><%- icon('printer') %> In tem</button>
+    <a class="btn" href="<%= back %>"><%- icon('back') %> Quay lại</a>
+    <% presets.forEach((p) => { %><a class="btn<%= layout.size === p.key ? ' btn-primary' : '' %>" href="/labels/print?size=<%= p.key %>&ids=<%= ids %>"><%= p.name %></a><% }) %>
+    <span class="tem-hint"><%= n %> tem · <%= layout.cols %> × <%= layout.rows %> tem mỗi tờ A4 · khi in chọn tỉ lệ 100%, lề “Không”, bật “Đồ hoạ nền”.</span>
+  </div>
+  <% if (!n) { %><p class="tem-empty">Chưa chọn thiết bị nào. <a href="/labels">Chọn thiết bị để in tem</a>.</p><% } %>
+  <% pages.forEach((page) => { %>
+  <div class="tem-sheet">
+    <% page.forEach((x) => { if (!x) { %><div class="tem-blank"></div><% return; } const { e, st, current } = x; const c = current.certs[0]; %>
+    <div class="tem tem-<%= st.level %><%= layout.h < 32 ? ' tem-small' : '' %>">
+      <div class="tem-main">
+        <div class="tem-qr"><%- x.qr %></div>
+        <div class="tem-info">
+          <div class="tem-org"><%= pr.org_line2 %></div>
+          <div class="tem-code"><%= e.code %></div>
+          <div class="tem-name"><%= e.name %></div>
+          <% if (e.serial_no) { %><div class="tem-line tem-extra">S/N: <%= e.serial_no %></div><% } %>
+          <% if (e.requires_calibration) { %><div class="tem-line tem-extra">Ngày HC: <%= c ? h.fmtDate(c.performed_date) : '—' %></div>
+          <div class="tem-line">Hạn HC: <strong><%= h.fmtDate(e.next_calibration_date) || '—' %></strong></div><% } %>
+          <% if (e.requires_intermediate_check && e.next_intermediate_check_date) { %><div class="tem-line tem-extra">Hạn KT: <%= h.fmtDate(e.next_intermediate_check_date) %></div><% } %>
+        </div>
+      </div>
+      <div class="tem-band"><strong><%= st.title %></strong><% if (!(st.level === 'ok' && e.requires_calibration)) { %><span><%= st.note %></span><% } %><em>In <%= h.fmtDate(today) %></em></div>
+    </div>
+    <% }) %>
+  </div>
+  <% }) %>
+</body>
+</html>

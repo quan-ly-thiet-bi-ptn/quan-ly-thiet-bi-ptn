@@ -2,6 +2,32 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 3b – Báo cáo định kỳ (G8) và in tem hàng loạt (G9)
+
+**Không thay đổi cấu trúc CSDL.** Chỉ đọc dữ liệu; quay lại bản trước bằng cách deploy lại commit cũ.
+
+### Đã làm
+- **G8 – Báo cáo & biểu mẫu → Báo cáo định kỳ**: theo tháng / quý / năm; trạng thái thiết bị, hiệu chuẩn, kiểm tra, bảo trì trong kỳ, quá hạn, đến hạn 30 ngày, chưa có hạn, sự cố, sửa chữa, thời gian dừng máy, chi phí sửa chữa, kết quả không đạt. Lọc theo loại thiết bị và vị trí; in / lưu PDF; xuất Excel 4 trang tính.
+- **G9 – In tem**: chọn thiết bị theo bộ lọc hoặc đánh dấu từng máy; tem 90×45, 63×38, 48×25 mm hoặc tự nhập cỡ, khoảng cách, lề; bỏ qua các ô đã dùng trên tờ decal. Nút "In tem" ở danh sách thiết bị giữ nguyên bộ lọc đang chọn; tem của 1 thiết bị dùng chung mẫu này.
+- Trạng thái trên tem: **ĐẠT** + Hạn HC (xanh), **SỬ DỤNG CÓ ĐIỀU KIỆN** (vàng), **KHÔNG SỬ DỤNG** (đỏ), **ĐƯỢC SỬ DỤNG** cho thiết bị không yêu cầu hiệu chuẩn. Có ngày in tem.
+
+### Cách tính
+- Thời gian dừng máy (ước tính): từ ngày báo đến ngày đưa trở lại sử dụng (QF 16-08); chưa có QF 16-08 thì đến ngày sửa xong; phiếu còn mở tính đến hôm nay; tối thiểu 1 ngày; phiếu chồng nhau của một thiết bị chỉ tính một lần.
+- Chi phí tính vào kỳ theo ngày thực hiện.
+- Trạng thái thiết bị, quá hạn, đến hạn là tại ngày lập báo cáo, không phải cuối kỳ (phần mềm không lưu lịch sử trạng thái theo ngày).
+
+### Nghiệm thu
+1. Báo cáo năm 2026: có sửa chữa 06/TB, 27 ngày, 2.700.000 đ. Chuyển sang Quý II: vẫn có 06/TB nhưng chi phí 0 đ (hoàn thành ở Quý III).
+2. Lọc một loại thiết bị, xuất Excel: số liệu khớp trang in.
+3. In tem: lọc một vị trí, bỏ chọn vài máy, chọn cỡ 63×38, in thử giấy thường tỉ lệ 100%, đo lại kích thước tem.
+4. Xem tem 08/TB (vàng – số hiệu chính), 140/TB (đỏ – hỏng), 06/TB (xanh – ĐẠT).
+5. **Tem dán lên máy phải in từ trang chính thức**: mã QR in từ trang thử trỏ về trang thử.
+
+### Làm khác / chưa làm
+- Báo cáo định kỳ không có mã biểu mẫu vì TT 16 chưa có biểu mẫu cho báo cáo này.
+- Thiết bị chỉ thiếu hạn kiểm tra giữa kỳ vẫn in ĐẠT trên tem; trang tra cứu QR vẫn cảnh báo vàng.
+- F2 (email nhắc việc) làm ở đợt 3c.
+
 ## Đợt 3a – Biểu mẫu QF 16-01, QF 16-04, lý lịch QF 16-03, xuất Excel (23/12/2026, nhánh `dot-3`)
 
 Trả lời Câu 16–21: giữ tắt nhật ký sử dụng (16); email gửi theo danh sách ở trang Cấu hình, qua Gmail API của qltb.qlcl, hẹn giờ bằng GitHub Actions (17 – làm ở 3c); QF 16-03 thêm trang lý lịch (19); QF 16-06 đã đạt (20); giữ quy trình sao lưu trước khi deploy (21).

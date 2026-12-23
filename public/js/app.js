@@ -40,6 +40,14 @@
     b.addEventListener('click', function () { window.print(); });
   });
 
+  // Ô "chọn tất cả": data-check-all="tên ô"
+  document.querySelectorAll('[data-check-all]').forEach(function (all) {
+    var boxes = document.querySelectorAll('input[type=checkbox][name="' + all.getAttribute('data-check-all') + '"]');
+    var sync = function () { var c = 0; boxes.forEach(function (b) { if (b.checked) c += 1; }); all.checked = c > 0 && c === boxes.length; all.indeterminate = c > 0 && c < boxes.length; };
+    all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); });
+    boxes.forEach(function (b) { b.addEventListener('change', sync); });
+  });
+
   // Tự gửi bộ lọc khi đổi lựa chọn
   document.querySelectorAll('[data-autosubmit]').forEach(function (el) {
     el.addEventListener('change', function () { el.form && el.form.submit(); });

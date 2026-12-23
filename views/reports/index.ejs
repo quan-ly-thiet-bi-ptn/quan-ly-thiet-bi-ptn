@@ -14,7 +14,7 @@
     <h1>Báo cáo & biểu mẫu</h1>
     <p class="muted">Năm <%= year %>. Mỗi biểu mẫu lọc được theo loại thiết bị, vị trí; in / lưu PDF hoặc xuất Excel.</p>
   </div>
-  <div class="actions"><a class="btn" href="/reports?year=<%= year - 1 %>">‹ <%= year - 1 %></a><a class="btn" href="/reports?year=<%= year + 1 %>"><%= year + 1 %> ›</a></div>
+  <div class="actions"><a class="btn btn-primary" href="/reports/periodic"><%- icon('clipboard') %> Báo cáo định kỳ</a><a class="btn" href="/labels"><%- icon('printer') %> In tem</a><a class="btn" href="/reports?year=<%= year - 1 %>">‹ <%= year - 1 %></a><a class="btn" href="/reports?year=<%= year + 1 %>"><%= year + 1 %> ›</a></div>
 </div>
 <section class="card card-flush">
   <div class="table-wrap"><table class="table">

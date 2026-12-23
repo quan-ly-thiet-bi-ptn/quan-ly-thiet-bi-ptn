@@ -230,21 +230,6 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--tone-d
 .login-help { font-size: .82rem; text-align: center; }
 
 /* ---------- Label in tem QR ---------- */
-.label-page { background: #fff; padding: var(--space-5); }
-.label-toolbar { display: flex; gap: var(--space-2); margin-bottom: var(--space-5); }
-.label { width: 90mm; border: 1.5px solid #111; border-radius: 4px; padding: 4mm; display: grid; grid-template-columns: 28mm 1fr; gap: 3mm; color: #111; font-size: 9pt; line-height: 1.35; page-break-inside: avoid; }
-.label img { width: 28mm; height: 28mm; }
-.label .label-org { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .04em; }
-.label .label-code { font-family: var(--font-mono); font-weight: 600; font-size: 11pt; }
-.label .label-name { font-weight: 600; }
-.label table { border-collapse: collapse; width: 100%; }
-.label td { padding: 0; vertical-align: top; }
-.label td:first-child { padding-right: 2mm; white-space: nowrap; }
-@media print {
-  .label-toolbar { display: none; }
-  .label-page { padding: 0; }
-  @page { margin: 8mm; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
@@ -442,3 +427,37 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .lb-profile th { width: 18%; text-align: left; }
 .lb-profile td { text-align: left; }
 @media print { .logbook-profile { break-before: page; } }
+
+/* G8: báo cáo định kỳ */
+.rp-h { font-size: 14px; margin: 14px 0 4px; break-after: avoid; }
+.rp-act th:first-child { width: 34%; }
+/* G9: tem in hàng loạt – kích thước lấy từ /labels/sheet.css */
+.tem-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.tem-body { background: #e9ebf1; color: #000; margin: 0; }
+.tem-hint { font-size: 13px; color: #444; }
+.tem-empty { text-align: center; padding: 40px; }
+.tem-sheet { page: tem; display: grid; width: 210mm; height: 297mm; box-sizing: border-box; background: #fff; margin: 0 auto 20px; overflow: hidden; align-content: start; }
+.tem { box-sizing: border-box; border: .35mm solid #111; border-radius: 1mm; overflow: hidden; display: flex; flex-direction: column; line-height: 1.22; font-family: Arial, Helvetica, sans-serif; }
+.tem-main { flex: 1; min-height: 0; display: flex; gap: 2mm; padding: 1.5mm 1.5mm 1mm; overflow: hidden; }
+.tem-qr { flex: none; }
+.tem-qr svg { width: 100%; height: 100%; display: block; }
+.tem-info { min-width: 0; flex: 1; }
+.tem-org { font-size: .72em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tem-code { font-size: 1.5em; font-weight: 700; }
+.tem-name { font-weight: 700; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tem-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tem-band { flex: none; border-top: .35mm solid #111; padding: .7mm 1.5mm; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.tem-band strong { font-size: 1.12em; white-space: nowrap; }
+.tem-band span { order: 3; flex: 0 0 100%; font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tem-band em { font-size: .68em; margin-left: auto; white-space: nowrap; font-style: normal; }
+.tem-ok .tem-band { background: #c9efd3; }
+.tem-warn .tem-band { background: #ffe58a; }
+.tem-stop .tem-band { background: #c81e1e; color: #fff; }
+.tem-small .tem-org, .tem-small .tem-extra { display: none; }
+.tem-small .tem-name { font-size: 1.05em; }
+@page tem { size: A4 portrait; margin: 0; }
+@media print {
+  .tem-body { background: #fff; }
+  .tem-sheet { margin: 0; break-after: page; }
+  .tem-sheet:last-child { break-after: auto; }
+}

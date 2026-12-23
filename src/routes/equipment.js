@@ -435,7 +435,7 @@ router.get('/equipment/:id/qr.svg', async (req, res, next) => {
 router.get('/equipment/:id/label', async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
-  res.render('equipment/label', { e });
+  res.redirect(`/labels/print?size=90x45&from=eq&ids=${e.id}`); // G9: dùng chung mẫu tem có trạng thái
 });
 
 // ---------- Tệp đính kèm ----------
@@ -550,4 +550,5 @@ router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (r
 
 module.exports = router;
 module.exports.loadEquipment = loadEquipment;
+Object.assign(module.exports, { readListQuery, buildFilter, baseUrl, formOptions });
 module.exports.releaseEvidence = releaseEvidence;

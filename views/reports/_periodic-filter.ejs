@@ -1,0 +1,9 @@
+<% [['month', 'Tháng', m0], ['quarter', 'Quý', Math.ceil(m0 / 3)], ['year', 'Năm', 1]].forEach(([k, v, n]) => { %><a class="btn<%= P.type === k ? ' btn-primary' : '' %>" href="<%= lk({ type: k, n }) %>"><%= v %></a><% }) %>
+<a class="btn" href="<%= step(-1) %>">‹ Kỳ trước</a><a class="btn" href="<%= step(1) %>">Kỳ sau ›</a>
+<form class="print-filter" method="get" action="/reports/periodic">
+  <input type="hidden" name="type" value="<%= P.type %>"><input type="hidden" name="year" value="<%= P.year %>"><input type="hidden" name="n" value="<%= P.n %>">
+  <select name="category" aria-label="Loại thiết bị" data-autosubmit><option value="">Mọi loại thiết bị</option><% filter.categories.forEach((c) => { %><option<%= c === filter.category ? ' selected' : '' %>><%= c %></option><% }) %></select>
+  <select name="location" aria-label="Vị trí" data-autosubmit><option value="">Mọi vị trí</option><% filter.locations.forEach((c) => { %><option<%= c === filter.location ? ' selected' : '' %>><%= c %></option><% }) %></select>
+  <noscript><button class="btn" type="submit">Lọc</button></noscript>
+</form>
+<a class="btn" href="<%= lk({}, '/reports/periodic.xlsx') %>">Xuất Excel</a>

@@ -269,12 +269,24 @@ router.post('/checks/:id/decide', requirePerm('plan.approve'), async (req, res, 
 // Trạng thái sử dụng theo kết quả kiểm tra (D4.3): kết quả Không đạt / Không kết luận được còn mở
 // = chưa có quyết định "cho phép" và chưa có lần kiểm tra Đạt sau đó cho cùng chỉ tiêu.
 async function openCheckIssues(equipmentId) {
-  const rows = await db.many(
-    `SELECT k.id, k.result, k.decision, k.followup, k.performed_at,
+  return (await openCheckIssuesMany([equipmentId])).get(equipmentId) || [];
+}
+
+// Nhiều thiết bị trong 1 truy vấn (in tem hàng loạt): Map(equipment_id → [phiếu còn mở]).
+async function openCheckIssuesMany(ids) {
+  const all = await db.many(
+    `SELECT k.equipment_id, k.id, k.result, k.decision, k.followup, k.performed_at,
             COALESCE(array_agg(v.check_item_id) FILTER (WHERE v.verdict IN ('fail', 'inconclusive') AND v.check_item_id IS NOT NULL), '{}') AS bad_items,
             COALESCE(array_agg(v.check_item_id) FILTER (WHERE v.verdict = 'pass' AND v.check_item_id IS NOT NULL), '{}') AS ok_items
      FROM checks k LEFT JOIN check_values v ON v.check_id = k.id
-     WHERE k.equipment_id = $1 GROUP BY k.id ORDER BY k.performed_at DESC, k.id DESC LIMIT 30`, [equipmentId]);
+     WHERE k.equipment_id = ANY($1::int[]) GROUP BY k.id ORDER BY k.performed_at DESC, k.id DESC`, [ids]);
+  const by = new Map();
+  all.forEach((r) => { if (!by.has(r.equipment_id)) by.set(r.equipment_id, []); const a = by.get(r.equipment_id); if (a.length < 30) a.push(r); });
+  return new Map([...by].map(([id, rows]) => [id, openFromRows(rows)]));
+}
+
+// rows: các lần kiểm tra của 1 thiết bị, mới → cũ.
+function openFromRows(rows) {
   const cleared = new Set();
   const open = [];
   rows.forEach((r, i) => { // mới → cũ
@@ -290,4 +302,4 @@ async function openCheckIssues(equipmentId) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { newForm, save, hasItems, openCheckIssues, loadCheck, FOLLOWUP, DECISION });
+Object.assign(module.exports, { newForm, save, hasItems, openCheckIssues, openCheckIssuesMany, openFromRows, loadCheck, FOLLOWUP, DECISION });
