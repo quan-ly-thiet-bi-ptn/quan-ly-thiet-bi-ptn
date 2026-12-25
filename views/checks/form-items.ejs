@@ -19,13 +19,14 @@
     <a class="btn btn-sm btn-ghost" href="/checks/new?equipment_id=<%= eq.id %>&legacy=1">Phiếu cũ (mẫu phiếu)</a>
   </div>
 </div>
-<% if (hasPer && hasRou) { %>
+<% if ((hasPer && hasRou) || qc.length) { %>
 <nav class="tabs mb-3" aria-label="Loại kiểm tra">
-  <a href="?equipment_id=<%= eq.id %>&scope=routine" class="<%= scope === 'routine' ? 'is-active' : '' %>"<%- scope === 'routine' ? ' aria-current="page"' : '' %>><%- icon('clock', 16) %> Hằng ngày / mỗi lần sử dụng</a>
-  <a href="?equipment_id=<%= eq.id %>&scope=periodic" class="<%= scope === 'periodic' ? 'is-active' : '' %>"<%- scope === 'periodic' ? ' aria-current="page"' : '' %>><%- icon('calendar', 16) %> Giữa hai kỳ hiệu chuẩn</a>
+  <% qc.forEach((q) => { %><a href="/qc/<%= q.id %>"><%- icon('gauge', 16) %> <%= q.name %></a><% }) %>
+  <% if (hasRou) { %>  <a href="?equipment_id=<%= eq.id %>&scope=routine" class="<%= scope === 'routine' ? 'is-active' : '' %>"<%- scope === 'routine' ? ' aria-current="page"' : '' %>><%- icon('clock', 16) %> Hằng ngày / mỗi lần sử dụng</a><% } %>
+  <% if (hasPer) { %>  <a href="?equipment_id=<%= eq.id %>&scope=periodic" class="<%= scope === 'periodic' ? 'is-active' : '' %>"<%- scope === 'periodic' ? ' aria-current="page"' : '' %>><%- icon('calendar', 16) %> Giữa hai kỳ hiệu chuẩn</a><% } %>
 </nav>
 <% } %>
-<% if (errors.items) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.items %></span></div><% } else if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.followup || errors.followup_note || errors.performed_local || 'Vui lòng kiểm tra lại.' %></span></div><% } %>
+<% if (errors.items) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.items %></span></div><% } else if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.followup || errors.followup_note || errors.en_action || errors.performed_local || 'Vui lòng kiểm tra lại.' %></span></div><% } %>
 
 <form class="card" method="post" action="/checks" novalidate data-items-form>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -56,13 +57,17 @@
         <% } else if (qualitative) { %>
           <div class="field"><label for="<%= p %>qual">Đánh giá</label><select id="<%= p %>qual" name="<%= p %>qual"><option value="">— Chưa kiểm tra —</option><option value="pass"<%= e.qualitative === 'pass' ? ' selected' : '' %>>Đạt</option><option value="fail"<%= e.qualitative === 'fail' ? ' selected' : '' %>>Không đạt</option></select></div>
         <% } else { %>
+          <% if (it.n_readings > 1) { const vals = String(e.readings || '').split(';').map((x) => x.trim()); for (let j = 0; j < Math.max(it.n_readings, vals.length); j += 1) { %>
+          <div class="field"><label for="<%= p %>readings_<%= j %>">Lần đo <%= j + 1 %><%= unit %></label><input id="<%= p %>readings_<%= j %>" name="<%= p %>readings" value="<%= vals[j] || '' %>" inputmode="decimal" class="mono check-measured" autocomplete="off"<%= i === 0 && j === 0 ? ' autofocus' : '' %>></div>
+          <% } } else { %>
           <div class="field"><label for="<%= p %>readings"><%= it.method === 'monitor' ? 'Giá trị đọc' : 'Kết quả đo' %><%= unit %></label><input id="<%= p %>readings" name="<%= p %>readings" value="<%= e.readings || '' %>" inputmode="decimal" class="mono check-measured" autocomplete="off"<%= i === 0 ? ' autofocus' : '' %>></div>
+          <% } %>
         <% } %>
         <% if (usesRef && !it.reference_material_id) { %>
           <div class="field"><label for="<%= p %>ref">Thiết bị chuẩn</label><select id="<%= p %>ref" name="<%= p %>ref"><option value="">— Chọn —</option><% refs.forEach((r) => { const sel = e.ref_id ? e.ref_id === r.id : it.reference_equipment_id === r.id; const over = r.next_calibration_date && String(r.next_calibration_date).slice(0, 10) < today; %><option value="<%= r.id %>"<%= sel ? ' selected' : '' %>><%= r.code %> – <%= r.name %><%= over ? ' (QUÁ HẠN HC)' : '' %></option><% }) %></select></div>
         <% } %>
         <% if (usesMat) { %>
-          <div class="field"><label for="<%= p %>mat"><%= it.method === 'control_limits' ? 'Lô mẫu QC' : it.method === 'en' ? 'Mẫu chuẩn' : (it.reference_material_id ? 'Chất chuẩn' : 'Hoặc chất chuẩn / dung dịch chuẩn') %></label><select id="<%= p %>mat" name="<%= p %>mat"><option value="">— Chọn —</option><% mats.forEach((m) => { const sel = e.material_id ? e.material_id === m.id : it.reference_material_id === m.id; const over = m.expiry_date && String(m.expiry_date).slice(0, 10) < today; %><option value="<%= m.id %>"<%= sel ? ' selected' : '' %>><%= m.code %> – <%= m.name %><%= m.lot_no ? ' lô ' + m.lot_no : '' %><%= over ? ' (HẾT HẠN)' : '' %></option><% }) %></select>
+          <div class="field"><label for="<%= p %>mat"><%= it.method === 'control_limits' ? 'Lô mẫu QC' : it.method === 'en' ? 'Mẫu chuẩn' : (it.reference_material_id ? 'Chất chuẩn' : 'Hoặc chất chuẩn / dung dịch chuẩn') %></label><select id="<%= p %>mat" name="<%= p %>mat"><option value="">— Chọn —</option><% mats.filter((m) => it.method === 'en' ? m.kind === 'crm' : it.method === 'control_limits' ? m.kind === 'qc_lot' : true).forEach((m) => { const sel = e.material_id ? e.material_id === m.id : it.reference_material_id === m.id; const over = m.expiry_date && String(m.expiry_date).slice(0, 10) < today; %><option value="<%= m.id %>"<%= sel ? ' selected' : '' %><%= over ? ' disabled' : '' %>><%= m.code %> – <%= m.name %><%= m.lot_no ? ' lô ' + m.lot_no : '' %><%= over ? ' (HẾT HẠN)' : '' %></option><% }) %></select>
             <% if (!mats.length) { %><span class="help">Chưa có – <a href="/reference-materials/new">thêm vào danh mục chất chuẩn</a>.</span><% } %></div>
         <% } %>
         <% if (noLim && !qualitative && !['en', 'control_limits'].includes(it.method)) { %>
@@ -86,6 +91,12 @@
       <div class="field"><label for="followup_note">Lý do / ghi chú</label><input id="followup_note" name="followup_note" value="<%= k.followup_note || '' %>" maxlength="500"<%- inv('followup_note') %>><%- err('followup_note') %></div>
     </div>
     <p class="help">Trong thời gian chờ, trang QR của thiết bị hiện “Sử dụng có điều kiện” (vàng). Hạn kiểm tra không được cập nhật.</p>
+  </fieldset>
+  <% const enBad = evald && Object.values(evald.byId).some((r) => r.En !== null && r.verdict === 'fail'); %>
+  <fieldset class="form-section mt-3" data-en-action<%= enBad || errors.en_action ? '' : ' hidden' %>>
+    <legend>En &gt; 1: hướng xử lý</legend>
+    <div class="field"><label for="en_action">Chọn <span class="req">*</span></label><select id="en_action" name="en_action"<%- inv('en_action') %>><option value="">— Chọn —</option><% Object.entries(EN_ACTION).forEach(([kk, l]) => { %><option value="<%= kk %>"<%= k.en_action === kk ? ' selected' : '' %>><%= l %></option><% }) %></select><%- err('en_action') %></div>
+    <p class="help">Trang QR báo đỏ tới khi mẫu chuẩn này có kết quả En ≤ 1.</p>
   </fieldset>
   <div class="form-grid mt-3">
     <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= k.notes || '' %>" maxlength="3000"></div>

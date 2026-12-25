@@ -129,7 +129,7 @@ async function releaseEvidence(equipmentId) {
        AND performed_date >= $2 AND created_at > $3
      ORDER BY performed_date DESC LIMIT 1`, [equipmentId, since, after]);
   const chk = await db.one(
-    `SELECT id, performed_at FROM checks WHERE equipment_id = $1 AND result = 'pass'
+    `SELECT id, performed_at FROM checks WHERE equipment_id = $1 AND result = 'pass' AND cancelled_at IS NULL
        AND (performed_at AT TIME ZONE '${h.TZ}')::date >= $2 AND performed_at >= date_trunc('minute', $3::timestamptz) AND created_at > $3
      ORDER BY performed_at DESC LIMIT 1`, [equipmentId, since, after]);
   return { ok: !!(cal || chk), since, cal, chk };
@@ -344,7 +344,8 @@ router.get('/equipment/:id', async (req, res, next) => {
   const logbook = await logbookEntries(e);
   const checkIssues = await require('./checks-items').openCheckIssues(e.id);
   const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: current.points, checkIssues });
-  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  const hasQc = !!(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active LIMIT 1", [e.id]));
+  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, hasQc, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------
@@ -538,13 +539,20 @@ router.post('/equipment/:id/photo/delete', requirePerm('equipment.write'), async
 
 router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
-  const a = await db.one('SELECT id, equipment_id, filename, store, ext_id FROM attachments WHERE id = $1', [req.params.id]);
+  const a = await db.one('SELECT id, equipment_id, filename, store, ext_id, check_id, reference_material_id FROM attachments WHERE id = $1', [req.params.id]);
   if (!a) return next();
+  // Phiếu hành động khắc phục là hồ sơ của kết quả QC: không xoá khi đã gửi / đã duyệt.
+  if (a.check_id && (await db.one('SELECT ca_submitted_at FROM checks WHERE id = $1', [a.check_id])).ca_submitted_at) {
+    flash(req, 'error', 'Tệp này thuộc phiếu hành động khắc phục đã gửi duyệt, không xoá được.');
+    return res.redirect(`/qc/results/${a.check_id}`);
+  }
   await db.query('DELETE FROM attachments WHERE id = $1', [a.id]);
   await filestore.remove(a);
   await db.query('UPDATE equipment SET photo_attachment_id = NULL WHERE photo_attachment_id = $1', [a.id]);
   await audit(req, 'delete', 'attachment', a.equipment_id, a.filename);
   flash(req, 'success', `Đã xoá tệp ${a.filename}.`);
+  if (a.check_id) return res.redirect(`/qc/results/${a.check_id}`);
+  if (a.reference_material_id) return res.redirect(`/reference-materials/${a.reference_material_id}/edit`);
   res.redirect(`/equipment/${a.equipment_id}?tab=files`);
 });
 

@@ -1,0 +1,8 @@
+<section class="card card-flush mb-3">
+  <div class="card-head"><h2 class="card-title"><%- icon('alert') %> Mẫu QC: việc cần làm</h2><% if (locals.more) { %><a class="btn btn-sm btn-ghost" href="/qc">Xem mẫu QC</a><% } %></div>
+  <ul class="list">
+    <% todo.forEach((t) => { %>
+      <li><div class="list-main"><a class="cell-title mono" href="<%= t.url %>"><%= t.code %></a> <span><%= t.what %></span><div class="cell-sub"><%= t.name %></div></div><span class="badge no-dot tone-neutral"><%= t.who %></span></li>
+    <% }) %>
+  </ul>
+</section>

@@ -1,0 +1,14 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div>
+  <div class="breadcrumb"><a href="/qc">Mẫu QC</a> / <a class="mono" href="/qc/<%= item.id %>"><%= item.code %></a></div>
+  <h1>Lập giới hạn lô mới – <span class="mono"><%= item.code %></span></h1>
+  <p class="muted">Đo <%= R.init_n %> kết quả ban đầu của lô trên máy này, gửi PT.TB duyệt. Trong lúc lập, lô cũ vẫn dùng bình thường.</p>
+</div></div>
+<% if (open.length) { %><div class="alert alert-info"><%- icon('clipboard') %><span>Đang làm dở: <% open.forEach((l, i) => { %><%= i ? ', ' : '' %><a href="/qc/limits/<%= l.id %>">lô <%= l.lot_code %> (<%= Q.STATE[l.state] %>)</a><% }) %></span></div><% } %>
+<form class="card" method="post" action="/qc/<%= item.id %>/limits">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% if (!lots.length) { %><p>Chưa có lô mẫu QC còn hạn. <% if (can('catalog.manage')) { %><a href="/reference-materials/new?kind=qc_lot">Thêm lô mẫu QC</a><% } else { %>Nhờ PT.TB thêm lô ở danh mục chất chuẩn.<% } %></p><% } else { %>
+  <div class="form-grid"><div class="field"><label for="lot_id">Lô mẫu QC <span class="req">*</span></label><select id="lot_id" name="lot_id" required><option value="">— Chọn —</option><% lots.forEach((m) => { %><option value="<%= m.id %>"><%= m.code %><%= m.lot_no ? ' – lô ' + m.lot_no : '' %><%= m.expiry_date ? ' (HSD ' + h.fmtDate(m.expiry_date) + ')' : '' %><%= m.has ? ' – đã có giới hạn, lập lại' : '' %></option><% }) %></select></div></div>
+  <div class="form-actions"><a class="btn" href="/qc/<%= item.id %>">Huỷ</a><button class="btn btn-primary" type="submit">Tiếp tục</button></div><% } %>
+</form>
+<%- include('../partials/bottom') %>

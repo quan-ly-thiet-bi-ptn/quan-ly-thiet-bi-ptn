@@ -33,7 +33,8 @@ router.get('/', async (req, res) => {
   const byStatus = Object.fromEntries(recent.map((r) => [r.status, r.n]));
   const st = require('../storage');
   const storage = req.user && req.user.role === 'admin' ? await st.storageUsage().catch(() => null) : null;
-  res.render('dashboard', { title: 'Tổng quan', counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today, storage, fmtBytes: st.fmtBytes });
+  const qcTodo = (await require('../qc').overview(today)).todo;
+  res.render('dashboard', { title: 'Tổng quan', qcTodo, counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today, storage, fmtBytes: st.fmtBytes });
 });
 
 module.exports = router;

@@ -22,5 +22,12 @@
     <p class="small muted"><%= b ? `Lần áp dụng gần nhất: ${h.fmtDateTime(b.updated_at)} – ${b.value.items} chỉ tiêu, ${b.value.flags} cờ.` : 'Chưa áp dụng lần nào.' %></p>
     <a class="btn btn-primary" href="/data-tools/d6"><%- icon('search') %> Chạy thử – xem danh sách</a>
   </section>
+  <section class="card">
+    <h2 class="card-title"><%- icon('gauge') %> 3. Máy Mooney: mẫu QC X-chart và mẫu chuẩn En (D7.9)</h2>
+    <p class="small">Chỉ 5 máy 57, 133, 148, 159, 171/TB. Chuyển mẫu QC hằng ngày sang X-chart, thêm 2 mẫu chuẩn E&amp;G/6-26 và F&amp;H/6-26. Máy P0/PRI không đổi. Kết quả đã ghi không đổi.</p>
+    <% const d7 = last['datatool.d7a']; %>
+    <p class="small muted"><%= d7 ? `Lần áp dụng gần nhất: ${h.fmtDateTime(d7.updated_at)} – ${d7.value.mats} mẫu chuẩn, ${d7.value.items} chỉ tiêu.` : 'Chưa áp dụng lần nào.' %></p>
+    <a class="btn btn-primary" href="/data-tools/d7"><%- icon('search') %> Chạy thử – xem danh sách</a>
+  </section>
 </div>
 <%- include('../partials/bottom') %>

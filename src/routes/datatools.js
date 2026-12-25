@@ -44,4 +44,20 @@ router.post('/data-tools/d6/apply', admin, async (req, res) => {
   res.redirect('/data-tools/d6');
 });
 
+// D7.9 – nạp theo từng phần; phần 4a: mẫu QC X-chart và mẫu chuẩn En.
+router.get('/data-tools/d7', admin, async (req, res) => {
+  res.render('admin/datatools-d7', { title: 'Nạp cấu hình máy Mooney (D7.9)', pre: await tools.previewD7(), CE: require('../check-eval') });
+});
+router.post('/data-tools/d7/apply', admin, async (req, res) => {
+  if (req.body.confirm !== 'on') { flash(req, 'error', 'Hãy đánh dấu ô xác nhận đã xem danh sách.'); return res.redirect('/data-tools/d7'); }
+  try {
+    const r = await tools.applyD7(req.user.id, String(req.body.fp || ''));
+    flash(req, 'success', `Đã nạp ${r.mats} mẫu chuẩn và ${r.items} chỉ tiêu kiểm tra.`);
+  } catch (e) {
+    if (e.status !== 409) throw e;
+    flash(req, 'error', e.message);
+  }
+  res.redirect('/data-tools/d7');
+});
+
 module.exports = router;

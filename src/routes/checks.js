@@ -29,7 +29,7 @@ router.get('/checks', async (req, res) => {
   if (view === 'due') {
     due = await db.many(
       `SELECT ${eqCols}, t.form_code AS tpl_code, t.title AS tpl_title,
-         (SELECT MAX(k.performed_at) FROM checks k WHERE k.equipment_id = e.id) AS last_at
+         (SELECT MAX(k.performed_at) FROM checks k WHERE k.equipment_id = e.id AND k.cancelled_at IS NULL) AS last_at
        FROM equipment e LEFT JOIN check_templates t ON t.id = e.check_template_id
        WHERE e.status <> 'retired' AND e.requires_intermediate_check AND ($1 = '' OR e.code ILIKE $2 OR e.name ILIKE $2)
        ORDER BY e.next_intermediate_check_date ASC NULLS LAST, ${h.eqOrder('e')}`, [q, like]);
@@ -208,6 +208,7 @@ router.post('/checks/:id/delete', requirePerm('check.manage'), async (req, res, 
   if (!/^\d+$/.test(req.params.id)) return next();
   const k = await db.one('SELECT k.*, e.code FROM checks k JOIN equipment e ON e.id = k.equipment_id WHERE k.id = $1', [req.params.id]);
   if (!k) return next();
+  if (k.qc_grade) { flash(req, 'error', 'Kết quả mẫu QC không xoá được. Nhập nhầm thì Trưởng phòng huỷ kết quả, có ghi lý do.'); return res.redirect(`/qc/results/${k.id}`); }
   await db.query('DELETE FROM checks WHERE id = $1', [k.id]);
   await audit(req, 'delete', 'check', k.id, `${k.code}: ${h.fmtDateTime(k.performed_at)} – ${h.labels.checkResult[k.result]}`);
   flash(req, 'success', 'Đã xoá kết quả kiểm tra.');
@@ -248,7 +249,7 @@ async function printData(req) {
   const checks = await db.many(
     `SELECT k.*, u.full_name AS performed_by_name, t.title AS tpl_title FROM checks k
      LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id
-     WHERE k.equipment_id = $1 AND to_char(k.performed_at AT TIME ZONE '${h.TZ}', '${per.fmt}') = $2
+     WHERE k.equipment_id = $1 AND k.cancelled_at IS NULL AND to_char(k.performed_at AT TIME ZONE '${h.TZ}', '${per.fmt}') = $2
      ORDER BY k.performed_at, k.id`, [eq.id, per.key]);
   await attachCheckValues(checks);
   const tplId = h.intOrNull(req.query.template_id) || eq.check_template_id || (checks[0] && checks[0].template_id);
@@ -270,6 +271,7 @@ router.get('/checks/:id/print', async (req, res, next) => {
     `SELECT k.*, u.full_name AS performed_by_name, t.title AS tpl_title FROM checks k
      LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id WHERE k.id = $1`, [req.params.id]);
   if (!k) return next();
+  if (k.qc_grade) return res.redirect(`/qc/results/${k.id}`); // bản in QF 16-10 làm ở phần 4b
   const byItems = await db.one('SELECT 1 AS x FROM check_values WHERE check_id = $1 AND check_item_id IS NOT NULL LIMIT 1', [k.id]);
   if (byItems) {
     const full = await itemsForm.loadCheck(k.id);

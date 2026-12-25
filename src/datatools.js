@@ -148,4 +148,53 @@ async function applyD6(userId, fp) {
   return { nItems, nFlags };
 }
 
-module.exports = { convertPoint, previewCalPoints, applyCalPoints, previewD6, applyD6 };
+// ---------- 3. D7.9 phần 4a: mẫu QC X-chart + mẫu chuẩn En cho 5 máy Mooney ----------
+async function previewD7(q = db) {
+  const all = async (sql) => (q === db ? db.many(sql) : (await q.query(sql)).rows);
+  const equipment = await all('SELECT id, code, name, status FROM equipment');
+  const items = (await all("SELECT * FROM equipment_check_items WHERE active AND group_code IN ('6a', '6b', '6c') ORDER BY id"))
+    .map((i) => ({ ...i, resolution: i.resolution === null ? null : Number(i.resolution), u_lab: i.u_lab === null ? null : Number(i.u_lab) }));
+  const plan = require('./d7-seed').planD7({ equipment, items, materials: await all('SELECT id, code FROM reference_materials') });
+  const count = (s) => plan.rows.filter((r) => r.status === s).length;
+  return { ...plan, summary: { mats: plan.materials.filter((m) => m.status === 'new').length, new: count('new'), update: count('update'), exists: count('exists'), missing: count('missing') },
+    fp: fingerprint([plan.materials.map((m) => [m.code, m.status]), plan.rows.map((r) => [r.code, r.group, r.status, r.changes])]) };
+}
+
+async function applyD7(userId, fp) {
+  return db.tx(async (t) => {
+    const pre = await previewD7(t);
+    if (pre.fp !== fp) throw Object.assign(new Error('Dữ liệu đã thay đổi so với lúc chạy thử – hãy xem lại danh sách rồi áp dụng.'), { status: 409 });
+    const log = (action, entity, id, details) => t.query('INSERT INTO audit_log (user_id, action, entity, entity_id, details) VALUES ($1, $2, $3, $4, $5)', [userId, action, entity, id, details]);
+    const M = ['code', 'name', 'kind', 'unit', 'assigned_value', 'uncertainty', 'coverage_k', 'lot_no', 'certificate_no', 'expiry_date'];
+    let mats = 0, items = 0;
+    for (const m of pre.materials) {
+      if (m.status !== 'new') continue;
+      const r = await t.query(`INSERT INTO reference_materials (${M.join(', ')}) VALUES (${M.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING id`, M.map((c) => m[c]));
+      await log('create', 'reference_material', r.rows[0].id, `Nạp D7.9 – ${m.code}: ${nf(m.assigned_value)} ± ${nf(m.uncertainty)} ${m.unit} (k = ${m.coverage_k}), HSD ${m.expiry_date.split('-').reverse().join('/')}`);
+      mats += 1;
+    }
+    const matId = new Map((await t.query('SELECT id, lower(code) AS code FROM reference_materials')).rows.map((m) => [m.code, m.id]));
+    for (const r of pre.rows) {
+      if (!['new', 'update'].includes(r.status)) continue;
+      const { material, ...v } = r.values;
+      if (material) v.reference_material_id = matId.get(material.toLowerCase());
+      let id;
+      if (r.status === 'update') {
+        const cols = Object.keys(v);
+        await t.query(`UPDATE equipment_check_items SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = now() WHERE id = $1`, [r.item.id, ...cols.map((c) => v[c])]);
+        id = r.item.id;
+      } else {
+        v.seq = (await t.query('SELECT COALESCE(MAX(seq), 0)::int + 1 AS s FROM equipment_check_items WHERE equipment_id = $1', [r.equipment.id])).rows[0].s;
+        const cols = Object.keys(v);
+        id = (await t.query(`INSERT INTO equipment_check_items (equipment_id, source, ${cols.join(', ')}) VALUES ($1, 'D7.9', ${cols.map((_, i) => '$' + (i + 2)).join(', ')}) RETURNING id`, [r.equipment.id, ...cols.map((c) => v[c])])).rows[0].id;
+      }
+      items += 1;
+      await log(r.status === 'update' ? 'update' : 'create', 'equipment_check_item', id, `Nạp D7.9 dòng ${r.group} – ${r.code}: ${r.name}; ${r.changes.map((c) => `${c.label}: ${c.from ?? '—'} → ${c.to ?? '—'}`).join('; ')}`.slice(0, 1000));
+    }
+    await t.query(`INSERT INTO settings (key, value, updated_at) VALUES ('datatool.d7a', $1, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify({ at: new Date().toISOString(), by: userId, mats, items })]);
+    return { mats, items };
+  });
+}
+
+module.exports = { previewD7, applyD7, convertPoint, previewCalPoints, applyCalPoints, previewD6, applyD6 };

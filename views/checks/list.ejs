@@ -9,6 +9,7 @@
     <a class="btn" href="/plans/rarely-used"><%- icon('calendar') %> Thiết bị ít sử dụng (QF 16-21)</a>
     <a class="btn" href="/reference-materials"><%- icon('flask') %> Chất chuẩn</a>
     <% if (can('template.manage')) { %><a class="btn" href="/check-templates"><%- icon('list') %> Mẫu phiếu</a><% } %>
+    <a class="btn" href="/qc"><%- icon('gauge') %> Mẫu QC</a>
     <% if (can('check.create')) { %><a class="btn btn-primary" href="/checks/new"><%- icon('plus') %> Ghi kết quả</a><% } %>
   </div>
 </div>

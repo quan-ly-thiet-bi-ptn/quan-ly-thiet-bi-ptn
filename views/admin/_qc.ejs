@@ -1,0 +1,11 @@
+<section class="card mt-4" id="qc">
+  <h2 class="card-title"><%- icon('gauge') %> Quy tắc mẫu QC (X-chart, HD 19-01)</h2>
+  <p class="small muted">Thay đổi chỉ áp dụng cho kết quả nhập sau đó. Kết quả cũ giữ quy tắc lúc đánh giá.</p>
+  <form method="post" action="/settings/qc" class="mt-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-grid"><% QC_FIELDS.forEach(([k, label]) => { %>
+      <div class="field"><label for="qc_<%= k %>"><%= label %></label><input id="qc_<%= k %>" name="<%= k %>" value="<%= h.fmtNum(qr[k]) %>" inputmode="decimal" class="mono"></div>
+    <% }) %></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu quy tắc QC</button></div>
+  </form>
+</section>

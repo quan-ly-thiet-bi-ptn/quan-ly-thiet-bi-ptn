@@ -9,8 +9,8 @@ const n = (v) => (v === null || v === undefined || v === '' ? null : (Number.isF
 const fmt = (v) => (isNum(v) ? String(Math.round(v * 1e6) / 1e6).replace('.', ',') : '—');
 
 const FREQ_LABEL = { each_use: 'Mỗi lần sử dụng', daily: 'Hằng ngày', weekly: '1 tuần', monthly: '1 tháng', '3m': '3 tháng', '6m': '6 tháng', '12m': '12 tháng', procedure: 'Theo HD' };
-const METHOD_LABEL = { indication: 'Sai số chỉ thị (E = x_chỉ thị − x_ref)', setpoint: 'Điểm cài đặt (E = x_ref − cài đặt)', monitor: 'Theo dõi (không tính U)', en: 'Mẫu chuẩn – En', control_limits: 'Mẫu QC – giới hạn kiểm soát' };
-const RULE_LABEL = { simple: 'Đơn giản (w = 0)', guarded: 'Dải bảo vệ (w = U)', monitor: 'Theo dõi', en: 'En ≤ 1', control_limits: 'Giới hạn kiểm soát' };
+const METHOD_LABEL = { indication: 'Sai số chỉ thị (E = x_chỉ thị − x_ref)', setpoint: 'Điểm cài đặt (E = x_ref − cài đặt)', monitor: 'Theo dõi (không tính U)', en: 'Mẫu chuẩn – En', control_limits: 'Mẫu QC – giới hạn kiểm soát Lmin–Lmax', xchart: 'Mẫu QC – X-chart (HD 19-01)' };
+const RULE_LABEL = { simple: 'Đơn giản (w = 0)', guarded: 'Dải bảo vệ (w = U)', monitor: 'Theo dõi', en: 'En ≤ 1', control_limits: 'Giới hạn kiểm soát', xchart: 'X-chart (CL ± 2σ, ± 3σ)', reading_simple: 'Theo giá trị đọc (HD 16-02 mục 8.3)' };
 
 // Số ngày / tháng tới lần kế tiếp của 1 chỉ tiêu giữa kỳ (hằng ngày / mỗi lần dùng / theo HD → không có hạn).
 const FREQ_STEP = { weekly: { days: 7 }, monthly: { months: 1 }, '3m': { months: 3 }, '6m': { months: 6 }, '12m': { months: 12 } };
@@ -78,6 +78,9 @@ function evaluateItem(item, entry = {}, ctx = {}) {
     material: ctx.material ? { id: ctx.material.id, code: ctx.material.code, lot_no: ctx.material.lot_no, expiry_date: ctx.material.expiry_date, assigned_value: n(ctx.material.assigned_value), uncertainty: n(ctx.material.uncertainty), qc_min: n(ctx.material.qc_min), qc_max: n(ctx.material.qc_max), qc_mean: n(ctx.material.qc_mean), qc_sd: n(ctx.material.qc_sd) } : null,
     raw: { readings: entry.readings || '', refReadings: entry.refReadings || '', setpoint: entry.setpoint || '', qualitative },
   };
+  // D7.2: số lần đo bắt buộc (VD mẫu chuẩn đo 2 lần).
+  const need = Number(item.n_readings) || 0;
+  if (need > 1 && rd.values.length && rd.values.length < need) errors.push(`cần đủ ${need} lần đo (đang có ${rd.values.length})`);
   const inputErrors = errors.slice();
   const blank = { filled, verdict: null, label: '', result: null, errors, warnings, inputErrors, row: null, params: { meta } };
   if (!filled) return blank;
@@ -136,7 +139,8 @@ function evaluateItem(item, entry = {}, ctx = {}) {
         kind: method === 'setpoint' ? 'setpoint' : 'indication',
         indication: rd.values, setpoint, refReading, ref,
         resolution: n(item.resolution), refResolution: n(item.ref_resolution), uOther: n(item.u_other),
-        LL, UL, rule: item.decision_rule === 'guarded' ? 'guarded' : 'simple', approvedLowTur: !!ctx.approvedLowTur,
+        LL, UL, rule: ['guarded', 'reading_simple'].includes(item.decision_rule) ? item.decision_rule : 'simple',
+        approvedLowTur: !!ctx.approvedLowTur, approved83: !!item.sec83_approved_at,
       };
       if (method === 'setpoint' && !rr.values.length) errors.push('Thiếu số đọc trên chuẩn');
       r = D.evaluate(input);
@@ -282,14 +286,35 @@ async function evaluateEntries(db, items, entries, { checkDate, approvedLowTur =
     res.blockers = [];
     if (res.filled && ref && !ref.usable.ok) res.blockers.push(`Chuẩn ${ref.equipment.code}: ${ref.usable.reason}`);
     if (res.filled && mc.material && mc.usable && !mc.usable.ok) res.blockers.push(`${mc.material.code}: ${mc.usable.reason}`);
+    // D7.8: chưa đủ điều kiện mục 8.3 → chặn ghi (quy tắc này không có "Không kết luận được").
+    if (res.filled && item.decision_rule === 'reading_simple') res.blockers.push(...res.errors.filter((x) => x.startsWith('Mục 8.3')).map((x) => `${item.name}: ${x}`));
     res.item = item; res.refId = refId; res.matId = matId; res.entry = e;
     results.push(res);
   }
   return { results, overall: overallVerdict(results), blockers: results.flatMap((r) => r.blockers) };
 }
 
+// D7.8: điều kiện áp dụng mục 8.3 của 1 chỉ tiêu theo cấu hình hiện tại → { ok, U0, T, errors }.
+async function section83(db, item, date) {
+  const LL = n(item.lower_limit), UL = n(item.upper_limit);
+  const T = isNum(LL) && isNum(UL) ? (UL - LL) / 2 : null;
+  let U = null, k = 2, reason = 'chưa gắn chuẩn và chưa nhập u_khác';
+  if (item.reference_equipment_id) {
+    const ctx = await refContext(db, item.reference_equipment_id, date);
+    const at = n(item.nominal);
+    const c = !ctx.usable.ok ? { ok: false, reason: ctx.usable.reason } : D.refCorrectionAt(refPointsInUnit(ctx.points, item.unit || '').points, at, { mode: item.reference_mode || 'interpolate' });
+    if (c.ok) { U = c.U; k = c.k || 2; } else reason = c.reason;
+  } else if (item.reference_material_id) {
+    const m = await db.one('SELECT uncertainty, coverage_k FROM reference_materials WHERE id = $1', [item.reference_material_id]);
+    if (m && isNum(n(m.uncertainty))) { U = n(m.uncertainty); k = n(m.coverage_k) || 2; } else reason = 'chất chuẩn chưa có độ KĐBĐ';
+  } else if (n(item.u_other) > 0) U = 0;
+  if (U === null) return { ok: false, U0: null, T, errors: [`Mục 8.3: chưa tính được U₀ (${reason})`] };
+  const U0 = D.u0({ U, k, refResolution: n(item.ref_resolution), uOther: n(item.u_other) });
+  return { U0, T, ...D.readingSimpleAllowed({ U0, T, approved: true }) };
+}
+
 module.exports = {
-  FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
+  section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
   parseReadings, refPointsInUnit, evaluateItem, overallVerdict, reevaluateApproved, nextDueOf, limitText, nominalText,
   loadItems, refContext, materialContext, controlHistory, evaluateEntries, normUnit,
 };

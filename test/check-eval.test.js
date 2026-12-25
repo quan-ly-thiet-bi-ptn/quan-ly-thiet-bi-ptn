@@ -142,3 +142,23 @@ test('D6.5 MST 150/TB ± 200 v/ph, d_TB = 100 v/ph (U ≈ 58 → chấp nhận �
   near(r.row.accept_high, 200 - r.row.expanded_u);
   assert.equal(r.verdict, 'inconclusive');
 });
+
+test('D7.1: K còn mở tới khi phiếu khắc phục được duyệt VÀ có QC đạt sau đó; không giới hạn 30 lần', () => {
+  const { openFromRows } = require('../src/routes/checks-items');
+  const pass = { id: 9, result: 'pass', qc_grade: 'D', bad_items: [], ok_items: [1] };
+  const K = (x) => ({ id: 1, result: 'fail', qc_grade: 'K', bad_items: [1], ok_items: [], ...x });
+  assert.equal(openFromRows([K({ ca_approved_at: 'x' })]).length, 1);
+  assert.equal(openFromRows([pass, K({})]).length, 1);
+  assert.equal(openFromRows([...Array(200).fill(pass), K({})]).length, 1);
+  assert.equal(openFromRows([pass, K({ ca_approved_at: 'x' })]).length, 0);
+});
+
+test('D7.2: mẫu chuẩn phải đủ số lần đo', () => {
+  const CE = require('../src/check-eval');
+  const item = { id: 1, name: 'E&G', unit: 'MU', method: 'en', decision_rule: 'en', u_lab: 0.9129, n_readings: 2 };
+  const ctx = { material: { id: 1, code: 'E&G/6-26', assigned_value: 42.5, uncertainty: 1.4 }, materialUsable: { ok: true } };
+  assert.equal(CE.evaluateItem(item, { readings: '43,2' }, ctx).inputErrors.length, 1);
+  const ok = CE.evaluateItem(item, { readings: '43,2; 43,6' }, ctx);
+  assert.deepEqual([ok.verdict, ok.inputErrors.length], ['pass', 0]);
+  assert.ok(Math.abs(ok.result.En - 0.538) < 1e-3);
+});

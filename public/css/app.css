@@ -463,3 +463,26 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 }
 /* F2 */
 .mail-preview { white-space: pre-wrap; font-family: inherit; font-size: .9rem; margin: 12px 0 0; }
+
+/* Đợt 4a – mẫu QC, X-chart */
+.card-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.qc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-3); }
+.xchart-wrap { overflow-x: auto; margin-top: var(--space-3); }
+.xchart { display: block; width: 100%; min-width: 680px; height: auto; font-family: inherit; }
+.xchart text { font-size: 12px; fill: #475569; }
+.xchart .xc-mid { text-anchor: middle; }
+.xchart .xc-end { text-anchor: end; }
+.xchart .xc-tam { fill: #92400e; font-weight: 700; }
+.xchart .xc-g { text-anchor: middle; font-weight: 700; fill: #1e1b3a; }
+.xchart line { stroke-width: 1; }
+.xchart .xc-cl { stroke: #475569; stroke-width: 1.5; }
+.xchart .xc-warn { stroke: #94a3b8; stroke-dasharray: 6 4; }
+.xchart .xc-act { stroke: #64748b; }
+.xchart .xc-lot { stroke: #1e1b3a; stroke-dasharray: 2 3; stroke-width: 1.5; }
+.xchart .xc-line { fill: none; stroke: #4f46e5; stroke-width: 2; stroke-linejoin: round; }
+.xchart .xc-d { fill: #4f46e5; stroke: #fff; stroke-width: 2; }
+.xchart .xc-c { fill: #d97706; stroke: #fff; stroke-width: 2; }
+.xchart .xc-k { fill: #b91c1c; stroke: #fff; stroke-width: 2; }
+.xchart .xc-hit { fill: transparent; }
+.xchart a:focus-visible .xc-hit { stroke: #1e1b3a; stroke-width: 2; }
+@media print { .xchart { min-width: 0; } }

@@ -73,3 +73,17 @@ test('Đã hiệu chuẩn, chỉ thiếu hạn kiểm tra giữa kỳ → tiêu 
   assert.equal(both.warn[0].title, 'Chưa có thông tin hiệu chuẩn / kiểm tra');
   assert.equal(both.warn[0].items.length, 2);
 });
+
+test('D7.1: mẫu QC = K → đỏ, ghi rõ bước còn thiếu; C chưa xử lý → vàng', () => {
+  const e = { status: 'in_use' };
+  const k = (x) => useStatus(e, '2026-12-25', { checkIssues: [{ result: 'fail', qc_grade: 'K', date: '2026-12-24', ...x }] });
+  assert.equal(k({}).level, 'stop');
+  assert.match(k({}).stop[0], /24\/12\/2026 – chờ ghi hướng xử lý/);
+  assert.match(k({ handling: true }).stop[0], /chờ gửi phiếu/);
+  assert.match(k({ handling: true, ca_submitted_at: 'x' }).stop[0], /chờ Trưởng phòng duyệt/);
+  assert.match(k({ handling: true, ca_submitted_at: 'x', ca_approved_at: 'y' }).stop[0], /chờ kết quả QC đạt/);
+  const c = useStatus(e, '2026-12-25', { checkIssues: [{ result: 'inconclusive', qc_grade: 'C' }] });
+  assert.equal(c.level, 'warn');
+  assert.match(c.warn[0].title, /Mẫu QC cảnh báo/);
+  assert.match(useStatus(e, '2026-12-25', { checkIssues: [{ result: 'fail', en_action: 'torque_cal' }] }).stop[0], /En > 1 – hiệu chuẩn mômen/);
+});

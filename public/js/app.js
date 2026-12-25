@@ -309,6 +309,8 @@
           }
           var fu = form.querySelector('[data-followup]');
           if (fu) fu.hidden = d.overall !== 'inconclusive';
+          var ea = form.querySelector('[data-en-action]');
+          if (ea) ea.hidden = !d.items.some(function (r) { return r.En !== null && r.verdict === 'fail'; });
         })
         .catch(function () {});
     }

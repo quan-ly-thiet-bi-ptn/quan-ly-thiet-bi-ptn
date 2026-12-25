@@ -1,0 +1,114 @@
+<%- include('../partials/top') %>
+<% const u = item.unit ? ' ' + item.unit : ''; const G = (g) => (g === 'D' ? 'Đ' : g); const canEnter = can('check.create') && item.active && item.eq_status !== 'retired'; %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/qc">Mẫu QC</a> / <a href="/equipment/<%= item.equipment_id %>?tab=checks" class="mono"><%= item.code %></a></div>
+    <h1><%= item.name %> – <span class="mono"><%= item.code %></span></h1>
+    <p class="muted"><%= item.eq_name %><%= item.form_code ? ' · ' + item.form_code : '' %></p>
+  </div>
+  <div class="actions"><% if (canEnter) { %><a class="btn" href="/qc/<%= item.id %>/limits/new"><%- icon('plus') %> Lập giới hạn lô mới</a><% } %></div>
+</div>
+<% if (siblings.length > 1 || hasPeriodic) { %>
+<nav class="tabs mb-3" aria-label="Loại kiểm tra">
+  <% siblings.forEach((s) => { %><a href="/qc/<%= s.id %>" class="<%= s.id === item.id ? 'is-active' : '' %>"<%- s.id === item.id ? ' aria-current="page"' : '' %>><%- icon('gauge', 16) %> <%= s.name %></a><% }) %>
+  <% if (hasPeriodic) { %><a href="/checks/new?equipment_id=<%= item.equipment_id %>&scope=periodic"><%- icon('calendar', 16) %> Mẫu chuẩn và kiểm tra khác</a><% } %>
+</nav>
+<% } %>
+<% if (open.length) { const o = open[open.length - 1]; %>
+<div class="stop-banner" role="alert"><strong>KHÔNG SỬ DỤNG</strong><ul><li>Mẫu QC Không đạt (K) ngày <%= h.fmtDate(o.date) %>: <%= f(o.value) %><%= u %>. <%= !o.handling ? 'Chờ ghi hướng xử lý.' : o.needCA ? (o.submitted ? 'Chờ Trưởng phòng duyệt phiếu hành động khắc phục.' : 'Chờ gửi phiếu hành động khắc phục.') : 'Phiếu đã duyệt, chờ kết quả QC đạt.' %> <a href="/qc/results/<%= o.id %>">Mở kết quả</a></li></ul></div>
+<% } %>
+<% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+
+<% if (canEnter) { %>
+  <% if (blocking) { %>
+  <div class="alert alert-warning" role="status"><%- icon('alert') %><span>Kết quả <strong><%= f(blocking.value) %><%= u %></strong> (<%= G(blocking.qc_grade) %>, <%= h.fmtDateTime(blocking.performed_at) %>) <%= blocking.pending === 'extra' ? `chưa đo thêm ${R.extra_n} mẫu` : 'chưa ghi hướng xử lý' %>. <a href="/qc/results/<%= blocking.id %>">Hoàn tất để nhập kết quả mới</a></span></div>
+  <% } else if (!cur.length) { %>
+  <div class="alert alert-info" role="status"><%- icon('alert') %><span>Máy này chưa có lô mẫu QC nào được duyệt giới hạn. <a href="/qc/<%= item.id %>/limits/new">Lập giới hạn lô mới</a></span></div>
+  <% } else { %>
+  <form class="card" method="post" action="/qc/<%= item.id %>" novalidate>
+    <h2 class="card-title"><%- icon('checklist') %> Nhập kết quả</h2>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-grid">
+      <div class="field"><label for="value">Giá trị đo<%= u ? ` (${item.unit})` : '' %> <span class="req">*</span></label><input id="value" name="value" value="<%= k.value %>" inputmode="decimal" class="mono check-measured" autocomplete="off" required autofocus><% if (item.resolution) { %><span class="help">Máy đọc theo bậc <%= h.fmtNum(item.resolution) %><%= u %></span><% } %></div>
+      <div class="field"><label for="session">Buổi</label><select id="session" name="session"><% Object.entries(Q.SESSION).forEach(([a, b]) => { %><option value="<%= a %>"<%= k.session === a ? ' selected' : '' %>><%= b %></option><% }) %></select></div>
+      <div class="field"><label for="lot_id">Lô mẫu QC</label><select id="lot_id" name="lot_id"><% cur.forEach((l) => { %><option value="<%= l.lot_id %>"<%= k.lot_id === l.lot_id ? ' selected' : '' %>><%= l.lot_code %><%= l.expiry_date ? ' (HSD ' + h.fmtDate(l.expiry_date) + ')' : '' %></option><% }) %></select></div>
+      <div class="field"><label for="performed_local">Thời gian</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= k.performed_local %>" required></div>
+      <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= k.notes %>" maxlength="1000"></div>
+    </div>
+    <p class="help mt-2">Giá trị đã lưu không sửa được. Kiểm tra lại số trước khi lưu.</p>
+    <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu kết quả</button></div>
+  </form>
+  <% } %>
+<% } %>
+
+<section class="card mt-3">
+  <div class="card-row"><h2 class="card-title">Biểu đồ X-chart</h2>
+    <form method="get" class="inline-form"><label for="month" class="small muted">Tháng</label> <input id="month" type="month" name="month" value="<%= month %>" data-autosubmit></form></div>
+  <% if (svg) { %><div class="xchart-wrap" tabindex="0" role="group" aria-label="Biểu đồ, cuộn ngang để xem hết"><%- svg %></div>
+  <p class="small muted"><%= month ? 'Tháng ' + month.split('-').reverse().join('/') : '60 kết quả gần nhất' %>. Ô vuông đỏ K = Không đạt, hình thoi cam C = Cảnh báo. Đường nét đứt: ± <%= R.warn_k %>σ; đường liền ngoài cùng: ± <%= R.action_k %>σ; vạch đứng: chuyển lô.</p>
+  <% } else { %><p class="muted">Chưa có kết quả<%= month ? ' trong tháng này' : '' %>.</p><% } %>
+</section>
+
+<section class="card card-flush mt-3">
+  <div class="card-head"><h2 class="card-title">Kết quả</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Thời gian</th><th>Buổi</th><th>Lô</th><th>Giá trị</th><th>x − CL</th><th>Đánh giá</th><th>Người đo</th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr class="empty-row"><td colspan="7">Chưa có kết quả.</td></tr><% } %>
+    <% rows.forEach((r) => { %>
+      <tr class="<%= r.cancelled_at ? 'row-muted' : r.qc_grade === 'K' ? 'row-bad' : '' %>">
+        <td class="nowrap"><a href="/qc/results/<%= r.id %>"><%= h.fmtDateTime(r.performed_at) %></a></td><td><%= Q.SESSION[r.qc_session] %></td><td><%= r.lot_code %></td>
+        <td class="mono"><%= f(r.value) %><% if (r.qc_extra) { %><div class="cell-sub">thêm: <%= r.qc_extra.values.map((v) => f(v)).join('; ') %></div><% } %></td>
+        <td class="mono"><%= f(r.value - r.qc.CL, 2) %></td>
+        <td><% if (r.cancelled_at) { %><span class="badge no-dot tone-neutral">Đã huỷ</span><% } else { %><span class="badge no-dot tone-<%= GRADE_TONE[r.qc_grade] %>"><%= G(r.qc_grade) %></span><% if (r.pending) { %> <span class="small warn-text"><%= r.pending === 'extra' ? 'chờ đo thêm' : 'chờ xử lý' %></span><% } else if (r.qc_grade === 'C') { %> <span class="small">đã xử lý</span><% } %><% } %>
+          <% if ((r.qc.reasons || []).length) { %><div class="cell-sub"><%= r.qc.reasons.join('; ') %></div><% } %></td>
+        <td><%= r.performed_by_name || '—' %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+
+<% if (sp) { %>
+<section class="card mt-3" id="sigma">
+  <h2 class="card-title"><%- icon('stamp') %> σ chính thức của máy</h2>
+  <% if (sp.kind === 'first') { %>
+    <% if (!sp.s.ready) { %><p>Đang dùng σ tạm. Có <strong><%= sp.s.n %>/<%= R.sigma_n %></strong> ngày có kết quả hợp lệ<%= sp.s.need ? `, còn thiếu ${sp.s.need} ngày` : '' %>.</p>
+    <% } else { %><p>Đã đủ <%= sp.s.n %> ngày có kết quả. Đề nghị PT.TB duyệt σ chính thức.</p><% } %>
+  <% } else { %>
+    <p>σ đang dùng: <strong><%= f(sp.last.sigma) %><%= u %></strong> (MR̄/1,128, n = <%= sp.last.n %>), xem xét ngày <%= h.fmtDate(Q.vnDay(sp.last.approved_at)) %>.</p>
+    <% if (sp.due) { %><div class="alert alert-warning"><%- icon('alert') %><span>Cần xem xét lại σ: <%= sp.reasons.join('; ') %>.</span></div><% } %>
+    <% if (!sp.s.ready) { %><p class="small muted">Từ lần xem xét đó mới có <%= sp.s.n %>/<%= R.sigma_n %> ngày có kết quả, chưa đủ để tính σ mới.</p><% } %>
+  <% } %>
+  <% if (sp.s.ready) { %>
+  <dl class="dl"><dt>MR̄ (<%= sp.s.pairs %> cặp)</dt><dd class="mono"><%= f(sp.s.mrBar) %></dd><dt>σ = MR̄/1,128</dt><dd class="mono"><strong><%= f(sp.s.sigma) %></strong></dd>
+    <% sp.lots.forEach((l) => { const b = X.bands({ CL: l.cl, sigma: sp.s.sigma }, R); %><dt>Lô <%= l.lot_code %> sau khi duyệt</dt><dd class="mono">CL <%= f(l.cl, 2) %>; ± <%= R.warn_k %>σ: <%= f(b.warnLow, 2) %> – <%= f(b.warnHigh, 2) %>; ± <%= R.action_k %>σ: <%= f(b.actLow, 2) %> – <%= f(b.actHigh, 2) %></dd><% }) %></dl>
+  <% if (X.sigmaBelowResolution(sp.s.sigma, item.resolution)) { %><p class="warn-text small">σ nhỏ hơn d/√12 = <%= f(item.resolution / Math.sqrt(12)) %>: giới hạn hẹp hơn khả năng đọc của máy.</p><% } %>
+  <% } %>
+  <% if (can('check.manage') && (sp.s.ready || sp.last)) { %>
+  <form method="post" action="/qc/<%= item.id %>/sigma" class="stack mt-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="sigma" value="<%= sp.s.sigma %>">
+    <div class="field"><label for="reason">Ghi chú / lý do<%= sp.last ? ' (bắt buộc khi giữ nguyên)' : '' %></label><input id="reason" name="reason" maxlength="500"></div>
+    <div class="actions"><% if (sp.s.ready) { %><button class="btn btn-primary" type="submit" name="action" value="approve">Duyệt σ = <%= f(sp.s.sigma) %></button><% } %><% if (sp.last) { %><button class="btn" type="submit" name="action" value="keep">Đã xem xét, giữ nguyên</button><% } %></div>
+    <p class="help">CL giữ nguyên. Kết quả cũ không bị đánh giá lại.</p>
+  </form><% } %>
+</section>
+<% } %>
+
+<section class="card card-flush mt-3">
+  <div class="card-head"><h2 class="card-title">Lịch sử giới hạn</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Lô</th><th>CL</th><th>σ</th><th>± <%= R.warn_k %>σ</th><th>± <%= R.action_k %>σ</th><th>Nguồn σ</th><th>Trạng thái</th><th>Người duyệt</th></tr></thead>
+    <tbody>
+    <% if (!limits.length) { %><tr class="empty-row"><td colspan="8">Chưa có.</td></tr><% } %>
+    <% limits.slice().reverse().forEach((l) => { const b = l.sigma ? X.bands({ CL: l.cl, sigma: l.sigma }, l.rules || R) : null; %>
+      <tr class="<%= l.state === 'rejected' ? 'row-muted' : '' %>"><td><a href="/qc/limits/<%= l.id %>"><%= l.lot_code %></a></td><td class="mono"><%= f(l.cl, 2) %></td><td class="mono"><%= f(l.sigma) %></td>
+        <td class="mono nowrap"><%= b ? `${f(b.warnLow, 2)} – ${f(b.warnHigh, 2)}` : '—' %></td><td class="mono nowrap"><%= b ? `${f(b.actLow, 2)} – ${f(b.actHigh, 2)}` : '—' %></td>
+        <td class="small"><%= l.sigma_source ? X.sigmaSourceText(l) : '—' %></td>
+        <td><span class="badge no-dot tone-<%= { approved: 'success', proposed: 'warning', rejected: 'danger', draft: 'neutral' }[l.state] %>"><%= Q.STATE[l.state] %></span> <%= l.state === 'approved' ? Q.STATUS[l.status] : '' %></td>
+        <td><%= l.approved_by_name || '—' %><% if (l.approved_at) { %><div class="cell-sub"><%= h.fmtDate(Q.vnDay(l.approved_at)) %></div><% } %><% if (l.reason) { %><div class="cell-sub"><%= l.reason %></div><% } %></td></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

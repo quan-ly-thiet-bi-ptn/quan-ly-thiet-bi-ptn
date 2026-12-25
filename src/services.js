@@ -56,15 +56,15 @@ function fixName(name) {
   }
 }
 
-async function saveFiles(files, { equipmentId, calibrationId = null, maintenanceId = null, userId, docType = null }) {
+async function saveFiles(files, { equipmentId, calibrationId = null, maintenanceId = null, materialId = null, checkId = null, userId, docType = null }) {
   for (const f of files || []) {
     if (!f || !f.size) continue;
     const name = fixName(f.originalname).slice(0, 255);
     const st = await require('./filestore').put({ name, mime: f.mimetype, buffer: f.buffer });
     await db.query(
-      `INSERT INTO attachments (equipment_id, calibration_id, maintenance_id, filename, mime, size, data, uploaded_by, store, ext_id, doc_type)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [equipmentId, calibrationId, maintenanceId, name, f.mimetype, f.size, st.data, userId, st.store, st.ext_id, docType],
+      `INSERT INTO attachments (equipment_id, calibration_id, maintenance_id, filename, mime, size, data, uploaded_by, store, ext_id, doc_type, reference_material_id, check_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [equipmentId || null, calibrationId, maintenanceId, name, f.mimetype, f.size, st.data, userId, st.store, st.ext_id, docType, materialId, checkId],
     );
   }
 }
@@ -127,7 +127,7 @@ async function logbookEntries(eq, { year = null, routine = false } = {}) {
     db.many(`SELECT * FROM calibrations WHERE equipment_id = $1${yf('performed_date')} ORDER BY performed_date, id`, [eq.id]),
     db.many(`SELECT k.*, (k.performed_at AT TIME ZONE '${h.TZ}')::date AS d, u.full_name AS by_name, t.form_code AS tpl_code
       FROM checks k LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id
-      WHERE k.equipment_id = $1${yf(`(k.performed_at AT TIME ZONE '${h.TZ}')`)} ORDER BY k.performed_at, k.id`, [eq.id]),
+      WHERE k.equipment_id = $1 AND k.cancelled_at IS NULL${yf(`(k.performed_at AT TIME ZONE '${h.TZ}')`)} ORDER BY k.performed_at, k.id`, [eq.id]),
     db.many(`SELECT m.*, r.full_name AS reporter, a.full_name AS releaser FROM maintenance m
       LEFT JOIN users r ON r.id = m.reported_by LEFT JOIN users a ON a.id = m.released_by
       WHERE m.equipment_id = $1${yf('COALESCE(m.performed_date, m.reported_date)')} ORDER BY COALESCE(m.performed_date, m.reported_date), m.id`, [eq.id]),
@@ -148,7 +148,7 @@ async function logbookEntries(eq, { year = null, routine = false } = {}) {
   const monthly = new Map();
   checks.forEach((k) => {
     const d = typeof k.d === 'string' ? k.d.slice(0, 10) : h.tsToLocalInput(k.performed_at).slice(0, 10);
-    if (!routine && ROUTINE.includes(eq.intermediate_check_interval) && k.result === 'pass') {
+    if (!routine && (ROUTINE.includes(eq.intermediate_check_interval) || k.qc_grade) && k.result === 'pass') {
       const key = d.slice(0, 7);
       const g = monthly.get(key) || { n: 0, last: d, by: new Set(), form: k.form_code || k.tpl_code || eq.intermediate_check_form || '' };
       g.n += 1; g.last = d; g.ts = k.performed_at; if (k.by_name) g.by.add(k.by_name);

@@ -4,6 +4,7 @@ const h = require('../helpers');
 const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
 const { upload, saveFiles, recomputeNextCalibration, sendRecordFiles, removeFiles } = require('../services');
 const { storageGuard } = require('../storage');
+const { convertPoint } = require('../datatools');
 
 const router = express.Router();
 const TYPES = Object.keys(h.labels.calType);
@@ -87,18 +88,38 @@ function evaluatePoint(p) {
   return p;
 }
 
+// Mỗi lần lưu, bảng số hiệu chính được chuyển luôn sang dạng số (C1) để dùng làm chuẩn khi kiểm tra.
+// Dòng không đổi chữ → giữ nguyên giá trị số đã xác nhận trước đó (kể cả hệ số phủ k); dòng mới / đã sửa → chuyển lại.
+const NUM_COLS = ['point_value', 'point_unit', 'correction_value', 'correction_unit', 'uncertainty_value', 'uncertainty_unit', 'coverage_k', 'accuracy_value', 'accuracy_unit', 'numeric_note', 'numeric_at'];
+const TEXT_COLS = ['point', 'correction', 'uncertainty', 'required_accuracy'];
+const textKey = (p) => JSON.stringify(TEXT_COLS.map((c) => String(p[c] ?? '').trim()));
+function numericColumns(p, oldRows = []) {
+  const i = oldRows.findIndex((o) => o.numeric_at && textKey(o) === textKey(p));
+  if (i >= 0) { const [o] = oldRows.splice(i, 1); return Object.fromEntries(NUM_COLS.map((c) => [c, o[c]])); }
+  const conv = convertPoint(p);
+  if (!conv.ok) return { ...Object.fromEntries(NUM_COLS.map((c) => [c, null])), failed: conv.errors };
+  return { coverage_k: null, ...conv.values, numeric_note: conv.notes.join('; ').slice(0, 300) || null, numeric_at: new Date().toISOString() };
+}
+
+// Trả về các dòng chưa chuyển được sang số để báo người dùng.
 async function savePoints(t, calId, points) {
+  const old = (await t.query('SELECT * FROM calibration_points WHERE calibration_id = $1 ORDER BY seq, id', [calId])).rows;
   await t.query('DELETE FROM calibration_points WHERE calibration_id = $1', [calId]);
+  const failed = [];
   let seq = 0;
   for (const p of points) {
     seq += 1;
+    const num = numericColumns(p, old);
+    if (num.failed) failed.push(`dòng ${seq}${p.point ? ` (${p.point})` : ''}: ${num.failed.join(', ')}`);
     await t.query(
-      `INSERT INTO calibration_points (calibration_id, seq, quantity, point, correction, uncertainty, total_error, required_accuracy, evaluation, used_for, mandatory)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [calId, seq, p.quantity, p.point, p.correction, p.uncertainty, p.total_error, p.required_accuracy, p.evaluation, p.used_for, p.mandatory],
+      `INSERT INTO calibration_points (calibration_id, seq, quantity, point, correction, uncertainty, total_error, required_accuracy, evaluation, used_for, mandatory, ${NUM_COLS.join(', ')})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ${NUM_COLS.map((_, i) => '$' + (i + 12)).join(', ')})`,
+      [calId, seq, p.quantity, p.point, p.correction, p.uncertainty, p.total_error, p.required_accuracy, p.evaluation, p.used_for, p.mandatory, ...NUM_COLS.map((c) => num[c])],
     );
   }
+  return failed;
 }
+const failedText = (failed) => (failed.length ? ` Lưu ý: chưa đọc được dạng số của ${failed.join('; ')} – các điểm này không dùng làm chuẩn được, hãy sửa cách ghi (VD "+0,5 g").` : '');
 
 function validate(c, equipment, points) {
   const errors = {};
@@ -153,13 +174,14 @@ router.post('/calibrations', requirePerm('calibration.write'), upload.array('fil
   if (!c.due_date && c.type !== 'intermediate_check' && eq.calibration_interval_months) {
     c.due_date = h.addMonths(c.performed_date, eq.calibration_interval_months);
   }
+  let failed = [];
   const id = await db.tx(async (t) => {
     const r = await t.query(
       `INSERT INTO calibrations (equipment_id, type, performed_date, due_date, provider, certificate_no, label_no, issue_date, method, result, evaluated_by, evaluated_date, notes, created_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
       [eq.id, c.type, c.performed_date, c.due_date, c.provider, c.certificate_no, c.label_no, c.issue_date, c.method, c.result, c.evaluated_by, c.evaluated_date, c.notes, req.user.id],
     );
-    await savePoints(t, r.rows[0].id, points);
+    failed = await savePoints(t, r.rows[0].id, points);
     return r.rows[0].id;
   });
   await saveFiles(req.files, { equipmentId: eq.id, calibrationId: id, userId: req.user.id });
@@ -171,7 +193,7 @@ router.post('/calibrations', requirePerm('calibration.write'), upload.array('fil
     return res.redirect(`/maintenance/${mid}/edit`);
   }
   await syncEquipmentStatus(eq, c);
-  flash(req, 'success', `Đã ghi nhận ${h.labels.calType[c.type].toLowerCase()} cho ${eq.code}${c.due_date ? '. Hạn kế tiếp: ' + h.fmtDate(c.due_date) : ''}. Chờ Trưởng phòng phê duyệt đánh giá.`);
+  flash(req, failed.length ? 'warning' : 'success', `Đã ghi nhận ${h.labels.calType[c.type].toLowerCase()} cho ${eq.code}${c.due_date ? '. Hạn kế tiếp: ' + h.fmtDate(c.due_date) : ''}. Chờ Trưởng phòng phê duyệt đánh giá.${failedText(failed)}`);
   res.redirect(`/equipment/${eq.id}?tab=calibration`);
 });
 
@@ -205,6 +227,7 @@ router.post('/calibrations/:id', requirePerm('calibration.write'), upload.array(
   if (!c.due_date && c.type !== 'intermediate_check' && eq.calibration_interval_months) {
     c.due_date = h.addMonths(c.performed_date, eq.calibration_interval_months);
   }
+  let failed = [];
   await db.tx(async (t) => {
     // Sửa sau khi đã phê duyệt → huỷ phê duyệt, cần duyệt lại.
     await t.query(
@@ -212,7 +235,7 @@ router.post('/calibrations/:id', requirePerm('calibration.write'), upload.array(
          method = $9, result = $10, evaluated_by = $11, evaluated_date = $12, notes = $13, approved_by = NULL, approved_at = NULL WHERE id = $1`,
       [current.id, c.type, c.performed_date, c.due_date, c.provider, c.certificate_no, c.label_no, c.issue_date, c.method, c.result, c.evaluated_by, c.evaluated_date, c.notes],
     );
-    await savePoints(t, current.id, points);
+    failed = await savePoints(t, current.id, points);
   });
   const removed = await removeFiles(req.body.remove_files, 'calibration_id', current.id);
   if (removed.length) await audit(req, 'delete', 'attachment', eq.id, removed.join(', '));
@@ -224,7 +247,7 @@ router.post('/calibrations/:id', requirePerm('calibration.write'), upload.array(
     flash(req, 'warning', `Kết quả Không đạt: ${eq.code} đã chuyển sang “Hỏng / chờ sửa” và mở phiếu sự cố.`);
     return res.redirect(`/maintenance/${mid}/edit`);
   }
-  flash(req, 'success', current.approved_at ? 'Đã cập nhật. Bản ghi cần được phê duyệt lại.' : 'Đã cập nhật bản ghi hiệu chuẩn.');
+  flash(req, failed.length ? 'warning' : 'success', (current.approved_at ? 'Đã cập nhật. Bản ghi cần được phê duyệt lại.' : 'Đã cập nhật bản ghi hiệu chuẩn.') + failedText(failed));
   res.redirect(`/equipment/${eq.id}?tab=calibration`);
 });
 
@@ -276,4 +299,5 @@ router.post('/calibrations/:id/delete', requirePerm('calibration.write'), async 
 
 module.exports = router;
 module.exports.evaluatePoint = evaluatePoint;
+module.exports.numericColumns = numericColumns;
 module.exports.labelOrCertificate = labelOrCertificate;

@@ -7,6 +7,7 @@ const { requirePerm, flash, audit } = require('../middleware');
 
 const vnDate = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: h.TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts));
 const CE = require('../check-eval');
+const { EN_ACTION } = require('../use-status');
 
 const router = express.Router();
 const FOLLOWUP = { repeat: 'Đo lặp lại (≥ 3 lần, lấy trung bình)', better_ref: 'Kiểm tra lại bằng chuẩn có U nhỏ hơn', manager_decision: 'PT.TB + Trưởng phòng quyết định' };
@@ -39,7 +40,8 @@ function readEntries(body, items) {
   for (const it of items) {
     const g = (k) => h.str(body[`x_${it.id}_${k}`], 200) || '';
     out[it.id] = {
-      readings: g('readings'), refReadings: g('ref_readings'), setpoint: g('setpoint'), nominal: g('nominal'), LL: g('ll'), UL: g('ul'),
+      // Chỉ tiêu có số lần đo quy định: mỗi lần 1 ô (bàn phím số trên điện thoại không có dấu ;).
+      readings: h.str(h.arr(body[`x_${it.id}_readings`]).map((v) => String(v).trim()).filter(Boolean).join('; '), 200) || '', refReadings: g('ref_readings'), setpoint: g('setpoint'), nominal: g('nominal'), LL: g('ll'), UL: g('ul'),
       qualitative: h.oneOf(body[`x_${it.id}_qual`], ['pass', 'fail'], ''), ref_id: h.intOrNull(body[`x_${it.id}_ref`]), material_id: h.intOrNull(body[`x_${it.id}_mat`]),
     };
   }
@@ -47,15 +49,16 @@ function readEntries(body, items) {
 }
 
 async function formItems(eqId, scope) {
-  const all = await CE.loadItems(db, eqId);
+  const every = await CE.loadItems(db, eqId);
+  const all = every.filter((x) => x.method !== 'xchart'); // mẫu QC X-chart nhập ở trang /qc
   const sc = scopeOf(scope, all);
-  return { all, scope: sc, items: all.filter((x) => x.category === sc) };
+  return { all, scope: sc, items: all.filter((x) => x.category === sc), qc: every.filter((x) => x.method === 'xchart') };
 }
 
 async function renderItemsForm(req, res, status, eq, k, extra = {}) {
   const [refs, mats, f] = await Promise.all([referenceStandards(), activeMaterials(), formItems(eq.id, k.scope)]);
   res.status(status).render('checks/form-items', {
-    title: 'Ghi kết quả kiểm tra', eq, k, refs, mats, items: f.items, all: f.all, scope: f.scope, CE, FOLLOWUP,
+    title: 'Ghi kết quả kiểm tra', eq, k, refs, mats, items: f.items, all: f.all, scope: f.scope, qc: f.qc, CE, FOLLOWUP, EN_ACTION,
     errors: extra.errors || {}, today: h.todayVN(),
     evald: extra.evald ? { overall: extra.evald.overall, blockers: extra.evald.blockers, byId: Object.fromEntries(extra.evald.results.map((r) => [r.item.id, publicResult(r)])) } : null,
   });
@@ -63,6 +66,9 @@ async function renderItemsForm(req, res, status, eq, k, extra = {}) {
 
 // GET /checks/new khi thiết bị có cấu hình chỉ tiêu (gọi từ routes/checks.js).
 async function newForm(req, res, eq) {
+  // D7.1 mục 6: máy có mẫu QC X-chart → mở thẳng trang nhập mẫu QC (còn chỉ tiêu khác thì vào theo tab).
+  const f = await formItems(eq.id, req.query.scope);
+  if (f.qc.length && (!f.all.length || !['periodic', 'routine'].includes(req.query.scope))) return res.redirect(`/qc/${f.qc[0].id}`);
   const k = { scope: req.query.scope, performed_local: h.nowLocalInput(), entries: {}, notes: '', followup: '', followup_note: '' };
   await renderItemsForm(req, res, 200, eq, k);
 }
@@ -80,7 +86,7 @@ function publicResult(r) {
 
 async function evaluateRequest(body, eq) {
   const ids = h.arr(body.item_ids).map(Number).filter((x) => Number.isInteger(x) && x > 0);
-  const items = (await CE.loadItems(db, eq.id)).filter((x) => ids.includes(x.id));
+  const items = (await CE.loadItems(db, eq.id)).filter((x) => ids.includes(x.id) && x.method !== 'xchart');
   const performed = h.str(body.performed_local, 20) || '';
   const checkDate = /^\d{4}-\d{2}-\d{2}/.test(performed) ? performed.slice(0, 10) : h.todayVN();
   const entries = readEntries(body, items);
@@ -103,7 +109,7 @@ async function recomputeNextDue(t, eq, checkDate) {
      FROM equipment_check_items i
      JOIN check_values v ON v.check_item_id = i.id
      JOIN checks k ON k.id = v.check_id
-     WHERE i.equipment_id = $1 AND i.active AND i.category = 'periodic' AND (v.verdict = 'pass' OR k.decision = 'allow')
+     WHERE i.equipment_id = $1 AND i.active AND k.cancelled_at IS NULL AND i.category = 'periodic' AND (v.verdict = 'pass' OR k.decision = 'allow')
      GROUP BY i.id, i.frequency`, [eq.id])).rows;
   const dues = rows.map((r) => CE.nextDueOf(r.frequency, r.last, h)).filter(Boolean).sort();
   let next = dues[0] || null;
@@ -129,6 +135,7 @@ async function save(req, res) {
   const k = {
     scope: h.oneOf(req.body.scope, ['periodic', 'routine'], ''), performed_local: h.str(req.body.performed_local, 20),
     notes: h.str(req.body.notes, 3000), followup: h.oneOf(req.body.followup, Object.keys(FOLLOWUP), ''), followup_note: h.str(req.body.followup_note, 500),
+    en_action: h.oneOf(req.body.en_action, Object.keys(EN_ACTION), ''),
   };
   const ts = h.localInputToTs(k.performed_local);
   const { items, entries, checkDate, ev } = await evaluateRequest(req.body, eq);
@@ -142,6 +149,8 @@ async function save(req, res) {
   if (ev.blockers.length) errors.items = `Không ghi được kết quả (D4.4): ${[...new Set(ev.blockers)].join('; ')}.`;
   if (!errors.items && ev.overall === 'inconclusive' && !k.followup) errors.followup = 'Kết quả "Không kết luận được" – chọn hướng xử lý (HD 16-02 mục 9).';
   if (k.followup === 'manager_decision' && !k.followup_note && ev.overall === 'inconclusive') errors.followup_note = 'Ghi lý do / nội dung cần Trưởng phòng quyết định.';
+  const enFail = filled.some((r) => r.item.method === 'en' && r.verdict === 'fail');
+  if (enFail && !k.en_action) errors.en_action = 'En > 1 – chọn hướng xử lý (D7.2).';
   if (Object.keys(errors).length) return renderItemsForm(req, res, 400, eq, k, { errors, evald: ev });
 
   const result = ev.overall;
@@ -153,11 +162,11 @@ async function save(req, res) {
   let nextDue = null;
   const id = await db.tx(async (t) => {
     const ins = await t.query(
-      `INSERT INTO checks (equipment_id, template_id, form_code, performed_at, performed_by, reference_equipment, reference_ids, reference_note, result, notes, followup, followup_note)
-       VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+      `INSERT INTO checks (equipment_id, template_id, form_code, performed_at, performed_by, reference_equipment, reference_ids, reference_note, result, notes, followup, followup_note, en_action)
+       VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
       [eq.id, formCodes, ts, req.user.id, refLine(refCtx) || null, [...usedRefs.keys()],
         [...new Set(filled.map((r) => r.params.meta.material && `${r.params.meta.material.code}${r.params.meta.material.lot_no ? ' lô ' + r.params.meta.material.lot_no : ''}`).filter(Boolean))].join('; ') || null,
-        result, k.notes, result === 'inconclusive' ? k.followup : null, result === 'inconclusive' ? k.followup_note : null]);
+        result, k.notes, result === 'inconclusive' ? k.followup : null, result === 'inconclusive' ? k.followup_note : null, enFail ? k.en_action : null]);
     const checkId = ins.rows[0].id;
     let seq = 0;
     for (const r of filled) {
@@ -175,9 +184,13 @@ async function save(req, res) {
     return checkId;
   });
   const summary = filled.map((r) => `${r.item.name}: ${r.label}${r.row.error_value !== null ? ` (${r.item.method === 'en' ? 'En' : 'E'} = ${h.fmtNum(r.row.error_value)}${r.row.expanded_u !== null ? `, U = ${h.fmtNum(r.row.expanded_u)}` : ''})` : ''}`).join('; ');
-  await audit(req, 'create', 'check', id, `${eq.code}: ${h.labels.checkResult[result]} – ${summary}${nextDue ? ` · hạn kế tiếp ${h.fmtDate(nextDue)}` : ''}`.slice(0, 2000));
+  await audit(req, 'create', 'check', id, `${eq.code}: ${h.labels.checkResult[result]} – ${summary}${enFail ? ` · En > 1: ${EN_ACTION[k.en_action]}` : ''}${nextDue ? ` · hạn kế tiếp ${h.fmtDate(nextDue)}` : ''}`.slice(0, 2000));
   if (result === 'fail') {
     require('../notify').checkFail(req, id);
+    if (enFail && k.en_action !== 'stop' && !filled.some((r) => r.item.method !== 'en' && r.verdict === 'fail')) {
+      flash(req, 'error', `${eq.code}: En > 1 – KHÔNG ĐẠT. Hướng xử lý: ${EN_ACTION[k.en_action]}. Máy bị khoá tới khi mẫu chuẩn này có kết quả En ≤ 1.`);
+      return res.redirect(`/checks/${id}`);
+    }
     flash(req, 'error', `${eq.code}: kết quả kiểm tra KHÔNG ĐẠT. Ngừng sử dụng thiết bị, lập phiếu báo hư và đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra Đạt gần nhất (ISO 17025 mục 7.10).`);
     const failed = filled.filter((r) => r.verdict === 'fail').map((r) => r.item.name).join(', ');
     return res.redirect(`/maintenance/new?equipment_id=${eq.id}&kind=incident&from_check=${id}${failed ? '&hint=' + encodeURIComponent(failed) : ''}`);
@@ -205,7 +218,8 @@ async function loadCheck(id) {
 router.get('/checks/:id', async (req, res, next) => {
   const k = await loadCheck(req.params.id);
   if (!k) return next();
-  res.render('checks/show', { title: `Kiểm tra ${k.code} – ${h.fmtDateTime(k.performed_at)}`, k, CE, FOLLOWUP, DECISION });
+  if (k.qc_grade) return res.redirect(`/qc/results/${k.id}`);
+  res.render('checks/show', { title: `Kiểm tra ${k.code} – ${h.fmtDateTime(k.performed_at)}`, k, CE, FOLLOWUP, DECISION, EN_ACTION });
 });
 
 // D6.3: TUR < 2 → Trưởng phòng phê duyệt (người duyệt, ngày, lý do) → tính lại từ ảnh chụp với w = U.
@@ -250,6 +264,7 @@ router.post('/checks/:id/decide', requirePerm('plan.approve'), async (req, res, 
   if (!k) return next();
   const decision = h.oneOf(req.body.decision, Object.keys(DECISION), '');
   const note = h.str(req.body.note, 500);
+  if (k.qc_grade) return res.redirect(`/qc/results/${k.id}`); // mẫu QC xử lý theo D7.1
   if (k.result !== 'inconclusive') { flash(req, 'info', 'Chỉ quyết định cho kết quả "Không kết luận được".'); return res.redirect(`/checks/${k.id}`); }
   if (!decision || !note) { flash(req, 'error', 'Chọn quyết định và ghi lý do.'); return res.redirect(`/checks/${k.id}`); }
   const eq = await db.one('SELECT * FROM equipment WHERE id = $1', [k.equipment_id]);
@@ -277,13 +292,14 @@ async function openCheckIssues(equipmentId) {
 // Nhiều thiết bị trong 1 truy vấn (in tem hàng loạt): Map(equipment_id → [phiếu còn mở]).
 async function openCheckIssuesMany(ids) {
   const all = await db.many(
-    `SELECT k.equipment_id, k.id, k.result, k.decision, k.followup, k.performed_at,
+    `SELECT k.equipment_id, k.id, k.result, k.decision, k.followup, k.performed_at, k.qc_grade, k.en_action, k.handling, k.ca_submitted_at, k.ca_approved_at,
+            to_char(k.performed_at AT TIME ZONE '${h.TZ}', 'YYYY-MM-DD') AS date,
             COALESCE(array_agg(v.check_item_id) FILTER (WHERE v.verdict IN ('fail', 'inconclusive') AND v.check_item_id IS NOT NULL), '{}') AS bad_items,
             COALESCE(array_agg(v.check_item_id) FILTER (WHERE v.verdict = 'pass' AND v.check_item_id IS NOT NULL), '{}') AS ok_items
      FROM checks k LEFT JOIN check_values v ON v.check_id = k.id
-     WHERE k.equipment_id = ANY($1::int[]) GROUP BY k.id ORDER BY k.performed_at DESC, k.id DESC`, [ids]);
+     WHERE k.equipment_id = ANY($1::int[]) AND k.cancelled_at IS NULL GROUP BY k.id ORDER BY k.performed_at DESC, k.id DESC`, [ids]);
   const by = new Map();
-  all.forEach((r) => { if (!by.has(r.equipment_id)) by.set(r.equipment_id, []); const a = by.get(r.equipment_id); if (a.length < 30) a.push(r); });
+  all.forEach((r) => { if (!by.has(r.equipment_id)) by.set(r.equipment_id, []); by.get(r.equipment_id).push(r); });
   return new Map([...by].map(([id, rows]) => [id, openFromRows(rows)]));
 }
 
@@ -295,12 +311,14 @@ function openFromRows(rows) {
     const bad = r.bad_items || [];
     if (r.result !== 'pass' && r.decision !== 'allow') {
       // Phiếu theo chỉ tiêu: còn mở nếu có chỉ tiêu chưa được kiểm tra Đạt lại. Phiếu cũ: chỉ xét lần mới nhất.
-      if (bad.length ? bad.some((x) => !cleared.has(x)) : i === 0) open.push(r);
+      // Mẫu QC = K: có QC đạt sau đó vẫn chưa đủ, phải có phiếu hành động khắc phục đã duyệt (D7.1 – số 4).
+      if ((r.qc_grade === 'K' && !r.ca_approved_at) || (bad.length ? bad.some((x) => !cleared.has(x)) : i === 0)) open.push(r);
     }
     (r.ok_items || []).forEach((x) => cleared.add(x));
     if (r.decision === 'allow') bad.forEach((x) => cleared.add(x));
   });
-  return open.map((r) => ({ id: r.id, result: r.result, decision: r.decision, followup: r.followup, performed_at: r.performed_at }));
+  return open.map((r) => ({ id: r.id, result: r.result, decision: r.decision, followup: r.followup, performed_at: r.performed_at,
+    ...(r.qc_grade ? { qc_grade: r.qc_grade, date: r.date, handling: !!r.handling, ca_submitted_at: r.ca_submitted_at, ca_approved_at: r.ca_approved_at } : {}), ...(r.en_action ? { en_action: r.en_action } : {}) }));
 }
 
 module.exports = router;

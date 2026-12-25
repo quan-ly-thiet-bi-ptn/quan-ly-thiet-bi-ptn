@@ -3,7 +3,10 @@
 const express = require('express');
 const db = require('../db');
 const h = require('../helpers');
-const { requirePerm, flash, audit } = require('../middleware');
+const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
+const { upload, saveFiles } = require('../services');
+const { storageGuard } = require('../storage');
+const { getSetting } = require('../settings');
 const CE = require('../check-eval');
 
 const router = express.Router();
@@ -31,7 +34,7 @@ async function materials(includeId) {
 // ================= Chỉ tiêu kiểm tra của thiết bị =================
 const ITEM_FIELDS = ['seq', 'group_code', 'name', 'category', 'frequency', 'form_code', 'method', 'decision_rule', 'unit', 'nominal', 'nominal_text',
   'lower_limit', 'upper_limit', 'limit_mode', 'limit_text', 'reference_equipment_id', 'reference_material_id', 'reference_mode',
-  'resolution', 'ref_resolution', 'u_other', 'u_lab', 'plan_months', 'active', 'notes'];
+  'resolution', 'ref_resolution', 'u_other', 'u_lab', 'n_readings', 'plan_months', 'active', 'notes'];
 const NUM_FIELDS = ['nominal', 'lower_limit', 'upper_limit', 'resolution', 'ref_resolution', 'u_other', 'u_lab'];
 
 function readItem(b) {
@@ -51,6 +54,7 @@ function readItem(b) {
     reference_equipment_id: h.intOrNull(b.reference_equipment_id),
     reference_material_id: h.intOrNull(b.reference_material_id),
     reference_mode: h.oneOf(b.reference_mode, ['interpolate', 'exact'], 'interpolate'),
+    n_readings: h.intOrNull(b.n_readings),
     plan_months: h.str(b.plan_months, 40),
     active: b.active === 'on' || b.active === '1' || b.active === true,
     notes: h.str(b.notes, 2000),
@@ -70,8 +74,11 @@ function validateItem(x) {
   if (x.plan_months && !/^\s*(1[0-2]|[1-9])(\s*,\s*(1[0-2]|[1-9]))*\s*$/.test(x.plan_months)) e.plan_months = 'Dạng "2, 5, 8, 11" (tháng 1–12).';
   if (x.method === 'en' && x.decision_rule !== 'en') e.decision_rule = 'Mẫu chuẩn – En dùng quy tắc En ≤ 1.';
   if (x.method === 'control_limits' && x.decision_rule !== 'control_limits') e.decision_rule = 'Mẫu QC dùng quy tắc giới hạn kiểm soát.';
+  if ((x.method === 'xchart') !== (x.decision_rule === 'xchart')) e.decision_rule = 'Cách tính X-chart và quy tắc X-chart phải chọn cùng nhau.';
+  if (x.method === 'xchart' && x.category !== 'routine') e.category = 'Mẫu QC X-chart là kiểm tra hằng ngày / mỗi lần sử dụng.';
+  if (x.n_readings !== null && (x.n_readings < 1 || x.n_readings > 20)) e.n_readings = 'Từ 1 đến 20.';
   if (x.method === 'monitor' && x.decision_rule !== 'monitor') e.decision_rule = 'Chỉ tiêu theo dõi dùng quy tắc "Theo dõi".';
-  if (['indication', 'setpoint'].includes(x.method) && !['simple', 'guarded'].includes(x.decision_rule)) e.decision_rule = 'Chọn quy tắc Đơn giản hoặc Dải bảo vệ (phần mềm vẫn áp quy tắc chặt hơn theo TUR – D6.3).';
+  if (['indication', 'setpoint'].includes(x.method) && !['simple', 'guarded', 'reading_simple'].includes(x.decision_rule)) e.decision_rule = 'Chọn quy tắc Đơn giản, Dải bảo vệ hoặc Theo giá trị đọc (phần mềm vẫn áp quy tắc chặt hơn theo TUR – D6.3).';
   if (x.limit_mode === 'absolute' && x.method === 'indication') e.limit_mode = 'Giới hạn tuyệt đối chỉ dùng cho "Điểm cài đặt" hoặc "Theo dõi".';
   return e;
 }
@@ -91,7 +98,7 @@ async function itemLastDone(equipmentId) {
   const rows = await db.many(
     `SELECT v.check_item_id AS id, MAX((k.performed_at AT TIME ZONE '${h.TZ}')::date)::text AS last
      FROM check_values v JOIN checks k ON k.id = v.check_id
-     WHERE k.equipment_id = $1 AND v.check_item_id IS NOT NULL AND (v.verdict = 'pass' OR k.decision = 'allow')
+     WHERE k.equipment_id = $1 AND k.cancelled_at IS NULL AND v.check_item_id IS NOT NULL AND (v.verdict = 'pass' OR k.decision = 'allow')
      GROUP BY v.check_item_id`, [equipmentId]);
   return new Map(rows.map((r) => [r.id, r.last]));
 }
@@ -101,6 +108,11 @@ router.get('/equipment/:id/check-items', async (req, res, next) => {
   if (!e) return next();
   const [items, last] = await Promise.all([CE.loadItems(db, e.id, { activeOnly: false }), itemLastDone(e.id)]);
   items.forEach((it) => { it.last = last.get(it.id) || null; it.next = CE.nextDueOf(it.frequency, it.last, h); });
+  for (const it of items) {
+    if (it.decision_rule !== 'reading_simple') continue;
+    it.s83 = await CE.section83(db, it, h.todayVN());
+    if (it.sec83_approved_by) it.sec83_by = (await db.one('SELECT full_name FROM users WHERE id = $1', [it.sec83_approved_by])).full_name;
+  }
   res.render('checks/items', { title: `Chỉ tiêu kiểm tra – ${e.code}`, e, items, CE, today: h.todayVN() });
 });
 
@@ -161,21 +173,46 @@ router.post('/check-items/:id', requirePerm('equipment.write'), async (req, res,
   await db.query(
     `UPDATE equipment_check_items SET ${ITEM_FIELDS.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = now() WHERE id = $1`,
     [it.id, ...ITEM_FIELDS.map((c) => x[c])]);
+  // Đổi giới hạn / chuẩn / độ phân giải… → phê duyệt mục 8.3 không còn giá trị.
+  const reset83 = it.sec83_approved_at && S83_FIELDS.some((c) => String(before[c] ?? '') !== String(x[c] ?? ''));
+  if (reset83) { await db.query('UPDATE equipment_check_items SET sec83_approved_by = NULL, sec83_approved_at = NULL, sec83_note = NULL WHERE id = $1', [it.id]); changes.push('HUỶ phê duyệt mục 8.3 do đổi cấu hình'); }
   await audit(req, 'update', 'equipment_check_item', it.id, `${e.code}: ${x.name}${changes.length ? ' – ' + changes.join('; ') : ' (không đổi)'}`.slice(0, 2000));
-  flash(req, 'success', 'Đã lưu chỉ tiêu kiểm tra.');
+  flash(req, reset83 ? 'warning' : 'success', `Đã lưu chỉ tiêu kiểm tra.${reset83 ? ' Phê duyệt mục 8.3 đã bị huỷ vì cấu hình thay đổi, cần Trưởng phòng duyệt lại.' : ''}`);
   res.redirect(`/equipment/${e.id}/check-items`);
+});
+
+// D7.8: Trưởng phòng phê duyệt / huỷ áp dụng HD 16-02 mục 8.3 cho 1 chỉ tiêu.
+const S83_FIELDS = ['method', 'decision_rule', 'unit', 'nominal', 'lower_limit', 'upper_limit', 'limit_mode', 'reference_equipment_id', 'reference_material_id', 'reference_mode', 'resolution', 'ref_resolution', 'u_other'];
+router.post('/check-items/:id/sec83', requirePerm('plan.approve'), async (req, res, next) => {
+  const it = await loadItem(req.params.id);
+  if (!it || it.decision_rule !== 'reading_simple') return next();
+  const e = await loadEq(it.equipment_id);
+  const back = `/equipment/${e.id}/check-items`;
+  if (req.body.action === 'revoke') {
+    await db.query('UPDATE equipment_check_items SET sec83_approved_by = NULL, sec83_approved_at = NULL, sec83_note = NULL WHERE id = $1', [it.id]);
+    await audit(req, 'update', 'equipment_check_item', it.id, `${e.code}: ${it.name} – HUỶ phê duyệt áp dụng HD 16-02 mục 8.3`);
+    flash(req, 'warning', 'Đã huỷ phê duyệt mục 8.3.');
+    return res.redirect(back);
+  }
+  const c = await CE.section83(db, it, h.todayVN());
+  if (!c.ok) { flash(req, 'error', c.errors.join('; ')); return res.redirect(back); }
+  const note = h.str(req.body.note, 300);
+  await db.query('UPDATE equipment_check_items SET sec83_approved_by = $2, sec83_approved_at = now(), sec83_note = $3 WHERE id = $1', [it.id, req.user.id, note]);
+  await audit(req, 'approve', 'equipment_check_item', it.id, `${e.code}: ${it.name} – phê duyệt áp dụng HD 16-02 mục 8.3 (U₀ = ${h.fmtNum(Math.round(c.U0 * 1000) / 1000)} ≤ T/2 = ${h.fmtNum(c.T / 2)})${note ? ` – ${note}` : ''}`);
+  flash(req, 'success', 'Đã phê duyệt áp dụng mục 8.3.');
+  res.redirect(back);
 });
 
 router.post('/check-items/:id/delete', requirePerm('equipment.write'), async (req, res, next) => {
   const it = await loadItem(req.params.id);
   if (!it) return next();
   const e = await loadEq(it.equipment_id);
-  const used = await db.one('SELECT COUNT(*)::int AS n FROM check_values WHERE check_item_id = $1', [it.id]);
+  const used = await db.one('SELECT ((SELECT COUNT(*) FROM check_values WHERE check_item_id = $1) + (SELECT COUNT(*) FROM qc_limits WHERE check_item_id = $1))::int AS n', [it.id]);
   if (used.n) {
     // Đã có kết quả → chỉ ngừng dùng để giữ liên kết hồ sơ (ảnh chụp tham số vẫn còn trong kết quả).
     await db.query('UPDATE equipment_check_items SET active = FALSE, updated_at = now() WHERE id = $1', [it.id]);
-    await audit(req, 'update', 'equipment_check_item', it.id, `${e.code}: ${it.name} – ngừng dùng (đã có ${used.n} kết quả nên không xoá)`);
-    flash(req, 'info', `Chỉ tiêu đã có ${used.n} kết quả nên được chuyển sang "ngừng dùng" thay vì xoá.`);
+    await audit(req, 'update', 'equipment_check_item', it.id, `${e.code}: ${it.name} – ngừng dùng (đã có ${used.n} kết quả / giới hạn QC nên không xoá)`);
+    flash(req, 'info', `Chỉ tiêu đã có ${used.n} kết quả / giới hạn QC nên được chuyển sang "ngừng dùng" thay vì xoá.`);
   } else {
     await db.query('DELETE FROM equipment_check_items WHERE id = $1', [it.id]);
     await audit(req, 'delete', 'equipment_check_item', it.id, `${e.code}: ${describeItem(toForm(it))}`);
@@ -186,13 +223,16 @@ router.post('/check-items/:id/delete', requirePerm('equipment.write'), async (re
 
 // ================= Danh mục chất chuẩn / mẫu kiểm soát =================
 const MAT_NUM = ['assigned_value', 'uncertainty', 'coverage_k', 'qc_mean', 'qc_sd', 'qc_min', 'qc_max'];
-const MAT_FIELDS = ['code', 'name', 'kind', 'unit', ...MAT_NUM, 'lot_no', 'certificate_no', 'expiry_date', 'active', 'notes'];
+const MAT_FIELDS = ['code', 'name', 'kind', 'unit', ...MAT_NUM, 'lot_no', 'certificate_no', 'expiry_date', 'active', 'notes',
+  'prepared_date', 'prepared_by', 'source_material', 'quantity_text', 'start_date', 'test_condition'];
 
 function readMat(b) {
   const x = {
     code: h.str(b.code, 60), name: h.str(b.name, 200), kind: h.oneOf(b.kind, Object.keys(MAT_KINDS), 'solution'),
     unit: h.str(b.unit, 30), lot_no: h.str(b.lot_no, 80), certificate_no: h.str(b.certificate_no, 120),
     expiry_date: h.dateOrNull(b.expiry_date), active: b.active === 'on' || b.active === '1' || b.active === true, notes: h.str(b.notes, 2000), raw: {},
+    prepared_date: h.dateOrNull(b.prepared_date), prepared_by: h.str(b.prepared_by, 120), source_material: h.str(b.source_material, 200),
+    quantity_text: h.str(b.quantity_text, 80), start_date: h.dateOrNull(b.start_date), test_condition: h.str(b.test_condition, 200),
   };
   for (const f of MAT_NUM) { x.raw[f] = h.str(b[f], 40) || ''; x[f] = strictNum(b[f]); }
   if (x.unit) x.unit = CE.normUnit(x.unit) || x.unit;
@@ -203,7 +243,8 @@ async function validateMat(x, id = 0) {
   if (!x.code) e.code = 'Nhập mã.';
   if (!x.name) e.name = 'Nhập tên.';
   for (const f of MAT_NUM) if (Number.isNaN(x[f])) e[f] = 'Phải là số.';
-  if (x.kind === 'qc_lot' && !e.qc_min && !e.qc_max && (x.qc_min === null || x.qc_max === null)) e.qc_min = 'Lô mẫu QC cần Lmin và Lmax.';
+  // D7.1: lô dùng X-chart không cần Lmin–Lmax; máy còn dùng cách cũ (P0/PRI) thì vẫn nhập.
+  if ((x.qc_min === null) !== (x.qc_max === null) && !e.qc_min && !e.qc_max) e.qc_min = 'Nhập cả Lmin và Lmax (hoặc để trống cả hai).';
   if (x.qc_min !== null && x.qc_max !== null && x.qc_min > x.qc_max) e.qc_max = 'Lmax phải ≥ Lmin.';
   if (x.code && !e.code) {
     const dup = await db.one('SELECT id FROM reference_materials WHERE lower(code) = lower($1) AND id <> $2', [x.code, id]);
@@ -222,12 +263,15 @@ router.get('/reference-materials', async (req, res) => {
   res.render('checks/materials', { title: 'Chất chuẩn / mẫu kiểm soát', rows, MAT_KINDS, today: h.todayVN() });
 });
 
-function renderMat(res, status, x, errors) {
-  res.status(status).render('checks/material-form', { title: x.id ? 'Sửa chất chuẩn' : 'Thêm chất chuẩn', x, errors, MAT_KINDS });
+async function renderMat(res, status, x, errors) {
+  const files = x.id ? await db.many('SELECT id, filename FROM attachments WHERE reference_material_id = $1 ORDER BY id', [x.id]) : [];
+  res.status(status).render('checks/material-form', { title: x.id ? 'Sửa chất chuẩn' : 'Thêm chất chuẩn', x, errors, MAT_KINDS, files, lotMonths: (await getSetting('qc_rules')).lot_months });
 }
 router.get('/reference-materials/new', requirePerm('catalog.manage'), (req, res) => renderMat(res, 200, readMat({ active: 'on', kind: req.query.kind }), {}));
 router.post('/reference-materials', requirePerm('catalog.manage'), async (req, res) => {
   const x = readMat(req.body);
+  // D7.1 mục 1: hạn dùng mặc định của lô QC = ngày chuẩn bị + 3 tháng (cấu hình được).
+  if (x.kind === 'qc_lot' && x.prepared_date && !x.expiry_date) x.expiry_date = h.addMonths(x.prepared_date, (await getSetting('qc_rules')).lot_months);
   const errors = await validateMat(x);
   if (Object.keys(errors).length) return renderMat(res, 400, x, errors);
   const r = await db.one(
@@ -238,7 +282,7 @@ router.post('/reference-materials', requirePerm('catalog.manage'), async (req, r
   res.redirect('/reference-materials');
 });
 async function loadMat(id) { return /^\d+$/.test(String(id)) ? db.one('SELECT * FROM reference_materials WHERE id = $1', [id]) : null; }
-const matForm = (row) => { const x = { ...row, raw: {} }; for (const f of MAT_NUM) { x[f] = row[f] === null ? null : Number(row[f]); x.raw[f] = x[f] === null ? '' : h.fmtNum(x[f]); } x.expiry_date = row.expiry_date ? String(row.expiry_date).slice(0, 10) : null; return x; };
+const matForm = (row) => { const x = { ...row, raw: {} }; for (const f of MAT_NUM) { x[f] = row[f] === null ? null : Number(row[f]); x.raw[f] = x[f] === null ? '' : h.fmtNum(x[f]); } for (const c of ['expiry_date', 'prepared_date', 'start_date']) x[c] = row[c] ? String(row[c]).slice(0, 10) : null; return x; };
 
 router.get('/reference-materials/:id/edit', requirePerm('catalog.manage'), async (req, res, next) => {
   const m = await loadMat(req.params.id);
@@ -259,11 +303,24 @@ router.post('/reference-materials/:id', requirePerm('catalog.manage'), async (re
   flash(req, 'success', `Đã lưu ${x.code}.`);
   res.redirect('/reference-materials');
 });
+// GCN của mẫu chuẩn (PDF / ảnh).
+router.post('/reference-materials/:id/files', requirePerm('catalog.manage'), upload.array('files', 5), csrfAfterUpload, storageGuard, async (req, res, next) => {
+  const m = await loadMat(req.params.id);
+  if (!m) return next();
+  const files = (req.files || []).filter((f) => f && f.size);
+  if (files.length) {
+    await saveFiles(files, { materialId: m.id, userId: req.user.id, docType: 'certificate' });
+    await audit(req, 'upload', 'reference_material', m.id, `${m.code}: ${files.length} tệp giấy chứng nhận`);
+    flash(req, 'success', `Đã lưu ${files.length} tệp.`);
+  } else flash(req, 'error', 'Chọn tệp cần tải lên.');
+  res.redirect(`/reference-materials/${m.id}/edit`);
+});
 router.post('/reference-materials/:id/delete', requirePerm('catalog.manage'), async (req, res, next) => {
   const m = await loadMat(req.params.id);
   if (!m) return next();
   const used = await db.one(
     `SELECT (SELECT COUNT(*) FROM equipment_check_items WHERE reference_material_id = $1)::int
+          + (SELECT COUNT(*) FROM qc_limits WHERE lot_id = $1)::int + (SELECT COUNT(*) FROM checks WHERE qc_lot_id = $1)::int
           + (SELECT COUNT(*) FROM check_values WHERE (params -> 'meta' -> 'material' ->> 'id')::int = $1)::int AS n`, [m.id]);
   if (used.n) {
     await db.query('UPDATE reference_materials SET active = FALSE, updated_at = now() WHERE id = $1', [m.id]);

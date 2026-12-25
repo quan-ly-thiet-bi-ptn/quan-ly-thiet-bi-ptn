@@ -267,7 +267,7 @@ router.get(['/reports/periodic', '/reports/periodic.xlsx'], async (req, res) => 
     db.many(`SELECT c.equipment_id, c.performed_date, c.result, e.code, e.name FROM calibrations c JOIN equipment e ON e.id = c.equipment_id
              WHERE c.equipment_id = ANY($1::int[]) AND c.type <> 'intermediate_check' AND c.performed_date BETWEEN $2 AND $3`, [ids, period.from, period.to]),
     db.many(`SELECT k.equipment_id, to_char(k.performed_at AT TIME ZONE '${h.TZ}', 'YYYY-MM-DD') AS performed_date, k.result, e.code, e.name FROM checks k JOIN equipment e ON e.id = k.equipment_id
-             WHERE k.equipment_id = ANY($1::int[]) AND (k.performed_at AT TIME ZONE '${h.TZ}')::date BETWEEN $2 AND $3`, [ids, period.from, period.to]),
+             WHERE k.equipment_id = ANY($1::int[]) AND k.cancelled_at IS NULL AND (k.performed_at AT TIME ZONE '${h.TZ}')::date BETWEEN $2 AND $3`, [ids, period.from, period.to]),
     db.many(`SELECT m.id, m.equipment_id, m.kind, m.title, m.status, m.reported_date, m.performed_date, m.cost, m.provider_type,
                to_char(m.released_at AT TIME ZONE '${h.TZ}', 'YYYY-MM-DD') AS released_date
              FROM maintenance m WHERE m.equipment_id = ANY($1::int[])`, [ids]),

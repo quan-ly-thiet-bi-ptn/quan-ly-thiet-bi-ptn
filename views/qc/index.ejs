@@ -1,0 +1,29 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/checks">Kiểm tra thiết bị</a> / Mẫu QC</div>
+    <h1>Mẫu QC – biểu đồ X-chart</h1>
+    <p class="muted">Giới hạn theo lô × máy × chỉ tiêu (HD 19-01). Lô mới phải được PT.TB duyệt giới hạn trước khi nhập hằng ngày.</p>
+  </div>
+  <div class="actions"><a class="btn" href="/reference-materials"><%- icon('flask') %> Lô mẫu</a></div>
+</div>
+<% if (todo.length) { %><%- include('_todo', { todo }) %><% } %>
+<section class="card card-flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Máy</th><th>Chỉ tiêu</th><th>Lô đang dùng</th><th>Kết quả gần nhất</th><th>Hôm nay</th><th></th></tr></thead>
+    <tbody>
+    <% if (!machines.length) { %><tr class="empty-row"><td colspan="6">Chưa có máy nào dùng X-chart. Chọn cách tính “Mẫu QC – X-chart” ở phần Chỉ tiêu kiểm tra của thiết bị.</td></tr><% } %>
+    <% machines.forEach((m) => { %>
+      <tr class="<%= m.open.length ? 'row-bad' : '' %>">
+        <td><a class="cell-title mono" href="/qc/<%= m.it.id %>"><%= m.it.code %></a><div class="cell-sub"><%= m.it.eq_name %></div></td>
+        <td><%= m.it.name %></td>
+        <td><% if (!m.cur.length) { %><span class="muted">Chưa có lô được duyệt</span><% } %><% m.cur.forEach((l) => { %><div><%= l.lot_code %> <span class="badge no-dot tone-<%= l.status === 'tam' ? 'warning' : 'success' %>"><%= Q.STATUS[l.status] %></span></div><% }) %></td>
+        <td><% if (m.last) { %><a href="/qc/results/<%= m.last.id %>"><%= f(m.last.value) %> <%= m.it.unit || '' %></a> <span class="badge no-dot tone-<%= GRADE_TONE[m.last.qc_grade] %>"><%= m.last.qc_grade === 'D' ? 'Đ' : m.last.qc_grade %></span><div class="cell-sub"><%= h.fmtDateTime(m.last.performed_at) %></div><% } else { %>—<% } %></td>
+        <td><%= m.today.length ? [...new Set(m.today.map((r) => Q.SESSION[r.qc_session]))].join(', ') : 'Chưa nhập' %></td>
+        <td class="nowrap"><a class="btn btn-sm" href="/qc/<%= m.it.id %>"><%- icon('plus', 14) %> Nhập / xem</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

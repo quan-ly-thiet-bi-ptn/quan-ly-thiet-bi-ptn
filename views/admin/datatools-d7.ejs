@@ -1,0 +1,32 @@
+<%- include('../partials/top') %>
+<% const s = pre.summary; const n = s.mats + s.new + s.update;
+   const ST = { new: ['success', 'Tạo mới'], update: ['warning', 'Sửa'], exists: ['neutral', 'Đã có – bỏ qua'], missing: ['danger', 'Bỏ qua'] };
+   const show = (c, v) => v === null ? '(trống)' : c === 'method' ? CE.METHOD_LABEL[v] || v : c === 'decision_rule' ? CE.RULE_LABEL[v] || v : typeof v === 'number' ? h.fmtNum(v) : v; %>
+<div class="page-head"><div>
+  <div class="breadcrumb"><a href="/data-tools">Công cụ dữ liệu</a> / Máy Mooney (D7.9)</div>
+  <h1>Chạy thử: mẫu QC X-chart và mẫu chuẩn En</h1>
+  <p class="muted"><strong><%= s.mats %></strong> mẫu chuẩn sẽ tạo · <strong><%= s.new %></strong> chỉ tiêu tạo mới · <strong><%= s.update %></strong> chỉ tiêu sửa · <%= s.exists %> đã có · <%= s.missing %> bỏ qua. Máy P0/PRI không đổi. Kết quả đã ghi không đổi.</p>
+</div></div>
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title"><%- icon('flask') %> A. Mẫu chuẩn</h2></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Mã</th><th>Giá trị ± U</th><th>Hạn dùng</th><th>Giấy chứng nhận</th><th></th></tr></thead><tbody>
+  <% pre.materials.forEach((m) => { %><tr class="<%= m.status === 'exists' ? 'row-muted' : '' %>"><td class="mono"><%= m.code %></td><td class="mono"><%= h.fmtNum(m.assigned_value) %> ± <%= h.fmtNum(m.uncertainty) %> <%= m.unit %> (k = <%= m.coverage_k %>)</td><td><%= h.fmtDate(m.expiry_date) %></td><td><%= m.certificate_no %></td><td><span class="badge no-dot tone-<%= ST[m.status][0] %>"><%= ST[m.status][1] %></span></td></tr><% }) %>
+  </tbody></table></div>
+</section>
+<section class="card card-flush mt-3">
+  <div class="card-head"><h2 class="card-title"><%- icon('checklist') %> B. Chỉ tiêu kiểm tra của 5 máy Mooney</h2></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Máy</th><th>Dòng</th><th>Chỉ tiêu</th><th></th><th class="col-wide">Thay đổi</th></tr></thead><tbody>
+  <% pre.rows.forEach((r) => { %><tr class="<%= r.status === 'exists' ? 'row-muted' : r.status === 'missing' ? 'row-bad' : '' %>">
+    <td class="mono"><%= r.code %></td><td class="mono"><%= r.group %></td><td><%= r.name %></td><td><span class="badge no-dot tone-<%= ST[r.status][0] %>"><%= ST[r.status][1] %></span></td>
+    <td class="small"><% r.changes.forEach((c) => { %><div><strong><%= c.label %></strong>: <% if (r.item) { %><%= show(c.field, c.from) %> → <% } %><%= show(c.field, c.to) %></div><% }) %><% r.notes.forEach((x) => { %><div class="warn-text"><%= x %></div><% }) %></td></tr><% }) %>
+  </tbody></table></div>
+</section>
+<% if (n) { %>
+<section class="card mt-3"><h2 class="card-title"><%- icon('check') %> Áp dụng</h2>
+  <form method="post" action="/data-tools/d7/apply" class="stack" data-confirm="Nạp <%= s.mats %> mẫu chuẩn, tạo <%= s.new %> và sửa <%= s.update %> chỉ tiêu?">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="fp" value="<%= pre.fp %>">
+    <label class="check"><input type="checkbox" name="confirm" required> Tôi đã xem toàn bộ danh sách A và B và đồng ý áp dụng.</label>
+    <div><button class="btn btn-primary" type="submit">Áp dụng</button> <span class="small muted">Mã kiểm tra danh sách: <span class="mono"><%= pre.fp %></span></span></div>
+  </form></section>
+<% } else { %><div class="alert alert-success mt-3"><%- icon('check') %><span>Không còn gì để nạp.</span></div><% } %>
+<%- include('../partials/bottom') %>

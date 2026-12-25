@@ -13,6 +13,8 @@ const RULE_LABEL = {
   control_limits: 'Giới hạn kiểm soát (mẫu QC)',
   en: 'Chỉ số En (mẫu chuẩn)',
   monitor: 'Theo dõi (không có chuẩn ngoài, không tính U)',
+  reading_simple: 'Chấp nhận đơn giản theo giá trị đọc (HD 16-02 mục 8.3)',
+  xchart: 'X-chart (HD 19-01)',
 };
 const SQRT12 = Math.sqrt(12);
 
@@ -97,6 +99,21 @@ function ruleText(rule) {
   return RULE_LABEL[rule] || rule;
 }
 
+// ---------- D7.8: chấp nhận đơn giản theo giá trị đọc (HD 16-02 mục 8.3) ----------
+// U₀ = độ KĐBĐ mở rộng KHÔNG kể độ phân giải của thiết bị. Độ lặp lại cũng không tính vào U₀: khi máy đọc theo bậc d,
+// chênh lệch giữa các lần đọc chính là do độ phân giải. Điều kiện áp dụng: U₀ ≤ T/2 và Trưởng phòng đã duyệt.
+function u0({ U = 0, k = 2, refResolution = 0, uOther = 0 }) {
+  return 2 * Math.sqrt((num(U) / (k > 0 ? k : 2)) ** 2 + (num(refResolution) / SQRT12) ** 2 + num(uOther) ** 2);
+}
+function readingSimpleAllowed({ U0, T, approved }) {
+  const errors = [];
+  if (!isNum(U0) || !isNum(T) || !(T > 0)) errors.push('Mục 8.3: chưa tính được U₀ hoặc chưa có giới hạn cho phép');
+  else if (!le(U0, T / 2)) errors.push(`Mục 8.3: U₀ = ${vn(round(U0, 3))} > T/2 = ${vn(round(T / 2, 3))} – không được áp dụng quy tắc theo giá trị đọc`);
+  if (!approved) errors.push('Mục 8.3 chưa được Trưởng phòng phê duyệt cho chỉ tiêu này');
+  return { ok: errors.length === 0, errors };
+}
+const readingSimpleText = (d, U0) => `Quy tắc: chấp nhận đơn giản theo giá trị đọc – HD 16-02 mục 8.3 (d = ${isNum(d) ? vn(round(d, 4)) : '—'}; U₀ = ${isNum(U0) ? vn(round(U0, 2)) : '—'})`;
+
 // ---------- Đánh giá một chỉ tiêu (D4.2) ----------
 // input:
 //   kind: 'indication' (E = x_chỉ thị − x_ref) | 'setpoint' (tủ/lò/mâm nhiệt: E = x_ref − điểm cài đặt)
@@ -152,6 +169,18 @@ function evaluate(input) {
   const TUR = U > 0 && isNum(T) ? T / U : null;
   if (U === 0) warnings.push('Độ KĐBĐ U = 0 – kiểm tra lại dữ liệu chuẩn và độ phân giải');
   if (!isNum(input.resolution)) warnings.push('Chưa có độ phân giải của thiết bị (d_TB) – U có thể bị đánh giá thấp; PT.TB nhập trong cấu hình chỉ tiêu');
+
+  // D7.8: E so trực tiếp với T, không dải bảo vệ, không chặn TUR < 2 – chỉ khi đủ điều kiện mục 8.3.
+  if (configured === 'reading_simple') {
+    const U0 = u0({ U: ref.ok ? num(ref.U) : 0, k: kRef, refResolution: input.refResolution, uOther: input.uOther });
+    errors.push(...readingSimpleAllowed({ U0, T, approved: !!input.approved83 }).errors);
+    const d = errors.length || !isNum(E) ? { verdict: 'inconclusive', AL: isNum(LL) ? LL : null, AU: isNum(UL) ? UL : null } : { verdict: le(LL, E) && le(E, UL) ? 'pass' : 'fail', AL: LL, AU: UL };
+    const r = finish({ input, kind, configured, rule: 'reading_simple', E, x_ref, u_c, U, T, TUR, w: 0, comps, ...d, warnings, errors });
+    r.U0 = U0;
+    r.ruleText = readingSimpleText(input.resolution, U0);
+    r.snapshot.U0 = U0; r.snapshot.approved83 = !!input.approved83;
+    return r;
+  }
 
   const choice = chooseRule(configured, TUR, { approved: !!input.approvedLowTur });
   warnings.push(...choice.warnings);
@@ -256,5 +285,5 @@ function referenceUsable({ next_calibration_date: due }, checkDate) {
 module.exports = {
   VERDICT_LABEL, RULE_LABEL,
   refCorrectionAt, weightCombination, decide, chooseRule, evaluate, evaluateEn, evaluateControl,
-  evaluateCalibrationPoint, referenceUsable, mean, stdev,
+  evaluateCalibrationPoint, referenceUsable, u0, readingSimpleAllowed, readingSimpleText, mean, stdev,
 };

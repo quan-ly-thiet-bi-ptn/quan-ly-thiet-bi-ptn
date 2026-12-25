@@ -35,3 +35,23 @@ test('D6.2: bảng khởi tạo đủ dòng, đúng các giá trị đã chốt 
   assert.deepEqual(periodic, ['10', '1b', '2', '3', '4', '5', '6b', '7', '8b'].sort());
   assert.equal(D6_CODES().length, 37);
 });
+
+test('D7.9 (4a): chỉ sửa 5 máy Mooney, giữ ô đã có giá trị, chạy lại không đổi gì', () => {
+  const { planD7 } = require('../src/d7-seed');
+  const equipment = ['57/TB', '133/TB', '159/TB', '171/TB', '148/TB', '90/TB'].map((code, i) => ({ id: i + 1, code, status: 'in_use' }));
+  const base = { active: true, unit: null, resolution: null, u_lab: null, n_readings: null, reference_material_id: null };
+  const items = equipment.flatMap((e) => [{ ...base, id: e.id * 10, equipment_id: e.id, group_code: '6a', name: 'Mẫu QC', method: 'control_limits' }, { ...base, id: e.id * 10 + 1, equipment_id: e.id, group_code: '6b', name: 'Mẫu chuẩn (En ≤ 1)', method: 'en', u_lab: e.id === 1 ? 1.2 : null }]);
+  const p = planD7({ equipment, items, materials: [] });
+  assert.equal(p.rows.length, 15);
+  assert.equal(p.rows.filter((r) => r.status === 'update').length, 10);
+  assert.equal(p.rows.filter((r) => r.status === 'new').length, 5);
+  assert.ok(!p.rows.some((r) => r.code === '90/TB'));
+  assert.equal(p.rows[1].values.u_lab, undefined);
+  assert.equal(p.rows.find((r) => r.code === '148/TB' && r.group === '6a').values.resolution, undefined);
+  assert.equal(p.rows[0].values.resolution, 0.5);
+  const after = [];
+  p.rows.forEach((r) => { const { material, ...v } = r.values; after.push({ ...base, ...(r.item || {}), ...v, equipment_id: r.equipment.id, group_code: r.group, active: true, reference_material_id: material ? 1 : null }); });
+  const again = planD7({ equipment, items: after, materials: p.materials });
+  assert.ok(again.rows.every((r) => r.status === 'exists'));
+  assert.ok(again.materials.every((m) => m.status === 'exists'));
+});

@@ -25,14 +25,24 @@
     <div class="field"><label for="expiry_date">Hạn dùng</label><input id="expiry_date" type="date" name="expiry_date" value="<%= v('expiry_date') %>"></div>
     <div class="field"><label for="unit">Đơn vị</label><input id="unit" name="unit" value="<%= v('unit') %>" maxlength="30" placeholder="pH, MU, %"></div>
   </div>
+  <fieldset class="form-section mt-4"><legend>Chuẩn bị lô mẫu QC</legend>
+    <div class="form-grid">
+      <div class="field"><label for="prepared_date">Ngày chuẩn bị</label><input id="prepared_date" type="date" name="prepared_date" value="<%= v('prepared_date') %>"><% if (!isEdit) { %><span class="help">Để trống hạn dùng: tự lấy ngày chuẩn bị + <%= lotMonths %> tháng.</span><% } %></div>
+      <div class="field"><label for="prepared_by">Người chuẩn bị</label><input id="prepared_by" name="prepared_by" value="<%= v('prepared_by') %>" maxlength="120"></div>
+      <div class="field"><label for="source_material">Nguồn nguyên liệu (CV60…)</label><input id="source_material" name="source_material" value="<%= v('source_material') %>" maxlength="200"></div>
+      <div class="field"><label for="quantity_text">Khối lượng</label><input id="quantity_text" name="quantity_text" value="<%= v('quantity_text') %>" maxlength="80"></div>
+      <div class="field"><label for="start_date">Ngày bắt đầu dùng</label><input id="start_date" type="date" name="start_date" value="<%= v('start_date') %>"><span class="help">Tự điền khi nhập kết quả hằng ngày đầu tiên.</span></div>
+    </div>
+  </fieldset>
   <fieldset class="form-section mt-4"><legend>Mẫu chuẩn / dung dịch chuẩn</legend>
     <div class="form-grid">
       <%- numField('assigned_value', 'Giá trị ấn định') %>
       <%- numField('uncertainty', 'Độ KĐBĐ mở rộng U') %>
       <%- numField('coverage_k', 'Hệ số phủ k', 'Để trống = 2') %>
+      <div class="field"><label for="test_condition">Điều kiện thử</label><input id="test_condition" name="test_condition" value="<%= v('test_condition') %>" maxlength="200"></div>
     </div>
   </fieldset>
-  <fieldset class="form-section mt-4"><legend>Lô mẫu QC (giới hạn kiểm soát – PTN nhập)</legend>
+  <fieldset class="form-section mt-4"><legend>Giới hạn Lmin–Lmax (chỉ cho máy chưa dùng X-chart)</legend>
     <div class="form-grid">
       <%- numField('qc_mean', 'Trung bình (TB)') %>
       <%- numField('qc_sd', 'Độ lệch chuẩn s') %>
@@ -49,4 +59,15 @@
     <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Thêm' %></button>
   </div>
 </form>
+<% if (isEdit) { %>
+<section class="card mt-3"><h2 class="card-title"><%- icon('upload') %> Giấy chứng nhận</h2>
+  <% if (!files.length) { %><p class="muted">Chưa có tệp.</p><% } %>
+  <% files.forEach((x) => { %><div><a href="/attachments/<%= x.id %>?view=1" target="_blank" rel="noopener"><%= x.filename %></a><% if (can('attachment.write')) { %> <form method="post" action="/attachments/<%= x.id %>/delete" class="inline-form" data-confirm="Xoá tệp <%= x.filename %>?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= x.filename %>"><%- icon('trash', 16) %></button></form><% } %></div><% }) %>
+  <form method="post" action="/reference-materials/<%= x.id %>/files" enctype="multipart/form-data" class="mt-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="files">Thêm tệp (PDF, ảnh)</label><input id="files" type="file" name="files" multiple required></div>
+    <button class="btn mt-2" type="submit">Tải lên</button>
+  </form>
+</section>
+<% } %>
 <%- include('../partials/bottom') %>

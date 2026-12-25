@@ -24,7 +24,7 @@
     <p class="muted"><span class="mono"><%= e.code %></span><%= e.model ? ' · ' + e.model : '' %><%= e.location ? ' · ' + e.location : '' %></p>
   </div>
   <div class="actions">
-    <% if (canCheck) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> Ghi kết quả kiểm tra</a><% } %>
+    <% if (canCheck) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> <%= hasQc ? 'Kiểm tra mẫu QC' : 'Ghi kết quả kiểm tra' %></a><% } %>
     <% if (features.usage_log && can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
     <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo hư</a><% } %>
     <a class="btn" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer') %> In tem QR</a>

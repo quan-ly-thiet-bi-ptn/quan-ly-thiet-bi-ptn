@@ -13,6 +13,8 @@ const DEFAULTS = {
     org_line2: 'PHÒNG QUẢN LÝ CHẤT LƯỢNG',
     place: 'Đồng Nai',
   },
+  // D7.1: quy tắc mẫu QC (X-chart) – sửa ở trang Cấu hình.
+  qc_rules: { ...require('./xchart').RULES },
   // F2: email nhắc việc.
   notify: { recipients: [], weekly: true, instant: true },
   // Tính năng bật/tắt. Nhật ký sử dụng tạm ẩn – sẽ dùng lại khi thiết bị kết nối IoT (dữ liệu cũ vẫn giữ).

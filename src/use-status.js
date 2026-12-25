@@ -12,6 +12,13 @@ function pointLabel(p) {
   return [q, pt].filter(Boolean).join(' – ') || `Dòng ${p.seq || '?'}`;
 }
 
+const EN_ACTION = { remeasure: 'Đo lại', torque_cal: 'Hiệu chuẩn mômen', stop: 'Ngừng sử dụng' };
+function qcStep(c) {
+  if (!c.handling) return 'chờ ghi hướng xử lý';
+  if (!c.ca_approved_at) return c.ca_submitted_at ? 'chờ Trưởng phòng duyệt phiếu hành động khắc phục' : 'chờ gửi phiếu hành động khắc phục';
+  return 'chờ kết quả QC đạt';
+}
+
 function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   const stop = [];
   if (e.status === 'broken') stop.push('Thiết bị hỏng / chờ sửa');
@@ -19,7 +26,12 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   if (e.requires_calibration && e.next_calibration_date && e.next_calibration_date < today) stop.push('Quá hạn hiệu chuẩn');
   if (e.requires_intermediate_check && e.next_intermediate_check_date && e.next_intermediate_check_date < today) stop.push('Quá hạn kiểm tra giữa kỳ');
   // D4.3: kết quả kiểm tra Không đạt (hoặc Trưởng phòng quyết định ngừng) còn mở → KHÔNG SỬ DỤNG.
-  if ((checkIssues || []).some((c) => c.result === 'fail' || c.decision === 'stop')) stop.push('Kết quả kiểm tra Không đạt – chờ sửa chữa và kiểm tra lại');
+  const failed4 = (checkIssues || []).filter((c) => c.result === 'fail' || c.decision === 'stop');
+  if (failed4.some((c) => !c.qc_grade && !c.en_action)) stop.push('Kết quả kiểm tra Không đạt – chờ sửa chữa và kiểm tra lại');
+  // D7.1: mẫu QC Không đạt (K) – khoá tới khi phiếu hành động khắc phục được duyệt và có QC đạt sau đó.
+  failed4.filter((c) => c.qc_grade).forEach((c) => { const s = `Mẫu QC Không đạt (K) ngày ${fmtDate(c.date)} – ${qcStep(c)}`; if (!stop.includes(s)) stop.push(s); });
+  // D7.2: En > 1.
+  failed4.filter((c) => !c.qc_grade && c.en_action).forEach((c) => { const s = `Mẫu chuẩn En > 1 – ${EN_ACTION[c.en_action].toLowerCase()}, chờ kết quả En ≤ 1`; if (!stop.includes(s)) stop.push(s); });
 
   const warn = [];
   // (a) Có yêu cầu nhưng chưa có hạn → chưa đủ thông tin để khẳng định được phép sử dụng.
@@ -38,7 +50,8 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   }
 
   // D4.3: Không kết luận được → sử dụng có điều kiện (vàng) trong thời gian chờ.
-  const pending = (checkIssues || []).filter((c) => c.result === 'inconclusive' && c.decision !== 'stop');
+  if ((checkIssues || []).some((c) => c.result === 'inconclusive' && c.qc_grade)) warn.push({ title: 'Mẫu QC cảnh báo (C) – chưa được đo mẫu', items: ['Chờ đo thêm mẫu QC hoặc ghi xử lý'] });
+  const pending = (checkIssues || []).filter((c) => c.result === 'inconclusive' && c.decision !== 'stop' && !c.qc_grade);
   if (pending.length) {
     warn.push({ title: 'Sử dụng có điều kiện – kết quả kiểm tra "Không kết luận được"', items: pending.map((c) => (c.decision === 'recheck' || c.followup === 'repeat' || c.followup === 'better_ref' ? 'Chờ kiểm tra lại' : 'Chờ Trưởng phòng quyết định')) });
   }
@@ -46,4 +59,4 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   return { level, stop, warn };
 }
 
-module.exports = { useStatus, pointLabel };
+module.exports = { useStatus, pointLabel, EN_ACTION };

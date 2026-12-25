@@ -476,3 +476,72 @@ ALTER TABLE checks ALTER COLUMN result TYPE VARCHAR(14);
 -- Thêm cột, không đổi dữ liệu cũ. Đường link: store = 'link', data = NULL, size = 0, url = địa chỉ.
 ALTER TABLE attachments ADD COLUMN IF NOT EXISTS doc_type VARCHAR(30);
 ALTER TABLE attachments ADD COLUMN IF NOT EXISTS url TEXT;
+
+-- ===== Đợt 4a (25/12/2026) – D7.1, D7.2, D7.8: X-chart mẫu QC, En, chấp nhận theo giá trị đọc =====
+-- Chỉ THÊM bảng / cột và NỚI ràng buộc. Hướng rollback: db/rollback/2026-12-25-dot-4a.sql.
+ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS prepared_date DATE;           -- ngày chuẩn bị lô QC
+ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS prepared_by VARCHAR(120);
+ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS source_material VARCHAR(200);  -- nguồn CV60…
+ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS quantity_text VARCHAR(80);
+ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS start_date DATE;               -- ngày bắt đầu dùng
+ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS test_condition VARCHAR(200);
+
+ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_method_check;
+ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart'));
+ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_decision_rule_check;
+ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_decision_rule_check CHECK (decision_rule IN ('simple', 'guarded', 'monitor', 'en', 'control_limits', 'xchart', 'reading_simple'));
+ALTER TABLE equipment_check_items ADD COLUMN IF NOT EXISTS n_readings INTEGER;           -- số lần đo bắt buộc mỗi lần kiểm tra
+ALTER TABLE equipment_check_items ADD COLUMN IF NOT EXISTS sec83_approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL; -- HD 16-02 mục 8.3
+ALTER TABLE equipment_check_items ADD COLUMN IF NOT EXISTS sec83_approved_at TIMESTAMPTZ;
+ALTER TABLE equipment_check_items ADD COLUMN IF NOT EXISTS sec83_note VARCHAR(300);
+
+-- Giới hạn X-chart theo lô × máy × chỉ tiêu. Mỗi lần lập / tính lại là 1 dòng mới; dòng đã duyệt không bị sửa.
+CREATE TABLE IF NOT EXISTS qc_limits (
+  id             SERIAL PRIMARY KEY,
+  lot_id         INTEGER NOT NULL REFERENCES reference_materials(id),
+  equipment_id   INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  check_item_id  INTEGER NOT NULL REFERENCES equipment_check_items(id) ON DELETE CASCADE,
+  state          VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (state IN ('draft', 'proposed', 'approved', 'rejected')),
+  status         VARCHAR(12) NOT NULL DEFAULT 'tam' CHECK (status IN ('tam', 'chinh_thuc')),
+  cl             NUMERIC,
+  sigma          NUMERIC,
+  sigma_source   VARCHAR(10) CHECK (sigma_source IN ('tam_10', 'mr_20')),
+  n              INTEGER,       -- số kết quả dùng để tính σ
+  mr_bar         NUMERIC,
+  initial        JSONB NOT NULL DEFAULT '[]', -- 10 kết quả ban đầu của lô
+  initial_sd     NUMERIC,       -- độ lệch chuẩn 10 kết quả (giữ để tham khảo khi σ lấy theo máy)
+  rules          JSONB,         -- ảnh chụp quy tắc lúc duyệt
+  reason         VARCHAR(500),
+  created_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  approved_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at    TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_qc_limits ON qc_limits (check_item_id, lot_id, approved_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_qc_limits_open ON qc_limits (check_item_id, lot_id) WHERE state IN ('draft', 'proposed');
+
+-- Kết quả QC hằng ngày dùng chung bảng checks / check_values; giá trị đo không sửa, không xoá – chỉ huỷ có lý do.
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS qc_session VARCHAR(5) CHECK (qc_session IN ('sang', 'chieu'));
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS qc_grade VARCHAR(1) CHECK (qc_grade IN ('D', 'C', 'K'));
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS qc_lot_id INTEGER REFERENCES reference_materials(id);
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS qc_limit_id INTEGER REFERENCES qc_limits(id) ON DELETE SET NULL;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS qc_extra JSONB;                 -- { values, at, by } – đo thêm khi C
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS handling TEXT;                  -- hướng xử lý
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS handled_at TIMESTAMPTZ;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS impact_note TEXT;               -- đánh giá ảnh hưởng từ lần QC đạt gần nhất
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS ca_ref VARCHAR(80);             -- số phiếu hành động khắc phục
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS ca_submitted_at TIMESTAMPTZ;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS ca_return_note VARCHAR(500);
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS ca_approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS ca_approved_at TIMESTAMPTZ;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS ca_note VARCHAR(500);
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS cancelled_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(500);
+ALTER TABLE checks ADD COLUMN IF NOT EXISTS en_action VARCHAR(12) CHECK (en_action IN ('remeasure', 'torque_cal', 'stop')); -- En > 1
+
+-- Tệp gắn với chất chuẩn (GCN mẫu chuẩn) hoặc với 1 lần kiểm tra (phiếu hành động khắc phục).
+ALTER TABLE attachments ALTER COLUMN equipment_id DROP NOT NULL;
+ALTER TABLE attachments ADD COLUMN IF NOT EXISTS reference_material_id INTEGER REFERENCES reference_materials(id) ON DELETE CASCADE;
+ALTER TABLE attachments ADD COLUMN IF NOT EXISTS check_id INTEGER REFERENCES checks(id) ON DELETE CASCADE;

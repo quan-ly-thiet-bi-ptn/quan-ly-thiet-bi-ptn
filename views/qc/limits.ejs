@@ -1,0 +1,47 @@
+<%- include('../partials/top') %>
+<% const u = item.unit ? ' ' + item.unit : ''; const b = c.sigma > 0 ? X.bands({ CL: c.cl, sigma: c.sigma }, R) : null; const vals = l.initial || []; %>
+<div class="page-head"><div>
+  <div class="breadcrumb"><a href="/qc">Mẫu QC</a> / <a class="mono" href="/qc/<%= item.id %>"><%= item.code %></a></div>
+  <h1>Giới hạn lô <%= l.lot_code %> <span class="badge tone-<%= { approved: 'success', proposed: 'warning', rejected: 'danger', draft: 'neutral' }[l.state] %>"><%= Q.STATE[l.state] %></span></h1>
+  <p class="muted"><%= item.code %> – <%= item.name %> · lập bởi <%= l.created_by_name || '—' %></p>
+</div></div>
+<% if (l.state === 'draft' && can('check.create')) { %>
+<form class="card" method="post" action="/qc/limits/<%= l.id %>/values" novalidate>
+  <h2 class="card-title">Kết quả ban đầu (<%= vals.length %>/<%= R.init_n %>)</h2>
+  <p class="small muted">Nhập dần cũng được: bấm “Lưu tạm”, hôm sau vào lại nhập tiếp.</p>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="qc-grid"><% for (let i = 0; i < R.init_n; i += 1) { %><div class="field"><label for="v<%= i %>">Lần <%= i + 1 %></label><input id="v<%= i %>" name="v" value="<%= vals[i] ? h.fmtNum(vals[i].v) : '' %>" inputmode="decimal" class="mono" autocomplete="off"></div><% } %></div>
+  <div class="form-actions"><button class="btn" type="submit" name="action" value="save">Lưu tạm</button><button class="btn btn-primary" type="submit" name="action" value="propose">Lưu và gửi PT.TB duyệt</button></div>
+</form>
+<% } else { %>
+<section class="card"><h2 class="card-title">Kết quả ban đầu</h2><p class="mono"><%= vals.map((x) => h.fmtNum(x.v)).join('; ') || '—' %></p></section>
+<% } %>
+<% if (c.cl !== null && vals.length) { %>
+<section class="card mt-3">
+  <h2 class="card-title">Giới hạn tính được</h2>
+  <dl class="dl">
+    <dt>CL (trung bình)</dt><dd class="mono"><%= f(c.cl, 2) %><%= u %></dd>
+    <dt>σ áp dụng</dt><dd><span class="mono"><%= f(c.sigma) %><%= u %></span> – <%= X.sigmaSourceText({ sigma_source: c.source, n: c.n }) %></dd>
+    <% if (c.source === 'mr_20') { %><dt>Độ lệch chuẩn các mẫu ban đầu</dt><dd class="mono"><%= f(c.sd) %><%= u %> (tham khảo)</dd><% } %>
+    <% if (b) { %><dt>Cảnh báo ± <%= R.warn_k %>σ</dt><dd class="mono"><%= f(b.warnLow, 2) %> – <%= f(b.warnHigh, 2) %></dd><dt>Hành động ± <%= R.action_k %>σ</dt><dd class="mono"><%= f(b.actLow, 2) %> – <%= f(b.actHigh, 2) %></dd><% } %>
+    <dt>Loại giới hạn</dt><dd><%= Q.STATUS[c.status] %></dd>
+    <% if (l.approved_at) { %><dt><%= l.state === 'rejected' ? 'Không duyệt' : 'Duyệt' %></dt><dd><%= l.approved_by_name || '—' %>, <%= h.fmtDateTime(l.approved_at) %></dd><% } %>
+    <% if (l.reason) { %><dt>Lý do / ghi chú</dt><dd><%= l.reason %></dd><% } %>
+  </dl>
+  <% if (X.sigmaBelowResolution(c.sigma, item.resolution)) { %><div class="alert alert-warning mt-3"><%- icon('alert') %><span>σ nhỏ hơn d/√12 = <%= f(item.resolution / Math.sqrt(12)) %> (máy đọc bậc <%= h.fmtNum(item.resolution) %>). Giới hạn hẹp hơn khả năng đọc của máy, dễ báo K sai. Cân nhắc trước khi duyệt.</span></div><% } %>
+  <% if (l.state !== 'approved' && vals.length === R.init_n) c.init.errors.forEach((e) => { %><p class="text-danger"><%= e %></p><% }) %>
+</section>
+<% } %>
+<% if (l.state === 'proposed') { %>
+<% if (can('check.manage')) { %>
+<form class="card mt-3 stack" method="post" action="/qc/limits/<%= l.id %>/decide">
+  <h2 class="card-title"><%- icon('stamp') %> Phê duyệt của PT.TB</h2>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% if (en) { %><p><%- icon('check', 16) %> Mẫu chuẩn gần nhất: <%= en.name %>, En = <%= f(Number(en.error_value), 2) %>, <%= h.fmtDateTime(en.performed_at) %>.</p>
+  <% } else { %><div class="alert alert-warning"><%- icon('alert') %><span>Máy chưa có kết quả mẫu chuẩn En ≤ 1 trong <%= R.en_days %> ngày qua. Nên đo mẫu chuẩn trước. Vẫn duyệt được nếu ghi lý do.</span></div><% } %>
+  <div class="field"><label for="reason">Lý do / ghi chú<% if (!en) { %> <span class="req">*</span><% } %></label><input id="reason" name="reason" maxlength="500"></div>
+  <div class="actions"><button class="btn btn-primary" type="submit" name="action" value="approve">Duyệt giới hạn</button><button class="btn btn-danger" type="submit" name="action" value="reject">Không duyệt</button></div>
+</form>
+<% } else { %><div class="alert alert-info mt-3"><%- icon('clock') %><span>Đang chờ PT.TB duyệt. Chưa duyệt thì chưa nhập kết quả hằng ngày bằng lô này.</span></div><% } %>
+<% } %>
+<%- include('../partials/bottom') %>

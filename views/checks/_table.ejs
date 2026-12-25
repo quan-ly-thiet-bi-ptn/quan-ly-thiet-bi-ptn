@@ -10,13 +10,13 @@
         <% if (showEquipment) { %><td><a class="mono" href="/equipment/<%= k.equipment_id %>?tab=checks"><%= k.code %></a><div class="cell-sub"><%= k.name %></div></td><% } %>
         <td><%= k.form_code || k.tpl_code || '—' %><% if (k.tpl_title) { %><div class="cell-sub"><%= k.tpl_title %></div><% } %></td>
         <td class="small"><%= (k.values || []).map((x) => `${x.name}: ${h.fmtNum(x.measured)}${x.unit ? ' ' + x.unit : ''}${x.ok === false ? ' ✗' : ''}`).join(' · ') %><% if (k.notes) { %><div class="cell-sub prewrap"><%= k.notes %></div><% } %></td>
-        <td><span class="badge tone-<%= L.checkResultTone[k.result] %>"><%= L.checkResult[k.result] %></span></td>
+        <td><% if (k.cancelled_at) { %><span class="badge tone-neutral">Đã huỷ</span><% } else { %><span class="badge tone-<%= L.checkResultTone[k.result] %>"><%= L.checkResult[k.result] %></span><% } %><% if (k.qc_grade && !k.cancelled_at) { %> <span class="small">QC: <%= k.qc_grade === 'D' ? 'Đ' : k.qc_grade %></span><% } %></td>
         <td><%= k.performed_by_name || '—' %></td>
-        <td class="nowrap"><a class="btn btn-sm btn-ghost" href="/checks/<%= k.id %>/print" target="_blank" rel="noopener" aria-label="In phiếu lần kiểm tra này"><%- icon('printer', 16) %></a><% if (can('check.manage')) { %>
+        <td class="nowrap"><% if (k.qc_grade) { %><a class="btn btn-sm btn-ghost" href="/qc/results/<%= k.id %>">Xem</a><% } else { %><a class="btn btn-sm btn-ghost" href="/checks/<%= k.id %>/print" target="_blank" rel="noopener" aria-label="In phiếu lần kiểm tra này"><%- icon('printer', 16) %></a><% if (can('check.manage')) { %>
           <form method="post" action="/checks/<%= k.id %>/delete" class="inline-form" data-confirm="Xoá kết quả kiểm tra này?">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá kết quả kiểm tra"><%- icon('trash', 16) %></button>
-          </form><% } %></td>
+          </form><% } %><% } %></td>
       </tr>
       <% }) %>
     </tbody>

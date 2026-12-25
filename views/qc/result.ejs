@@ -1,0 +1,82 @@
+<%- include('../partials/top') %>
+<% const u = item.unit ? ' ' + item.unit : ''; const q = k.qc; const b = X.bands(q, R); const K = k.qc_grade === 'K'; %>
+<div class="page-head"><div>
+  <div class="breadcrumb"><a href="/qc">Mẫu QC</a> / <a class="mono" href="/qc/<%= item.id %>"><%= item.code %></a></div>
+  <h1><%= f(k.value) %><%= u %> <span class="badge tone-<%= k.cancelled_at ? 'neutral' : GRADE_TONE[k.qc_grade] %>"><%= k.cancelled_at ? 'Đã huỷ' : `${k.qc_grade === 'D' ? 'Đ' : k.qc_grade} – ${k.qc_grade === 'C' && !k.pending ? 'đã xử lý' : X.GRADE[k.qc_grade]}` %></span></h1>
+  <p class="muted"><%= item.code %> – <%= item.name %> · <%= h.fmtDateTime(k.performed_at) %> (<%= Q.SESSION[k.qc_session].toLowerCase() %>) · <%= k.performed_by_name || '—' %></p>
+</div></div>
+<% if (k.cancelled_at) { %><div class="alert alert-info"><%- icon('x') %><span>Đã huỷ bởi <%= who.cancelled %>, <%= h.fmtDateTime(k.cancelled_at) %>: <%= k.cancel_reason %></span></div><% } %>
+<% if (open) { %><div class="stop-banner" role="alert"><strong>KHÔNG SỬ DỤNG <%= item.code %></strong><ul>
+  <li><%= k.handling ? 'Đã ghi hướng xử lý' : 'Chưa ghi hướng xử lý' %></li>
+  <li><%= !open.needCA ? 'Phiếu hành động khắc phục đã duyệt' : open.submitted ? 'Phiếu hành động khắc phục chờ Trưởng phòng duyệt' : 'Chưa gửi phiếu hành động khắc phục' %></li>
+  <li><%= open.needPass ? 'Chưa có kết quả QC đạt sau lần này' : 'Đã có kết quả QC đạt sau lần này' %></li></ul></div>
+<% } else if (K && !k.cancelled_at) { %><div class="alert alert-success"><%- icon('check') %><span>Đã khắc phục xong: phiếu được duyệt và đã có kết quả QC đạt sau đó.</span></div><% } %>
+
+<section class="card">
+  <dl class="dl">
+    <dt>Lô mẫu QC</dt><dd><%= k.lot_code %></dd>
+    <dt>CL · σ</dt><dd><span class="mono"><%= f(q.CL, 2) %> · <%= f(q.sigma) %></span> (<%= Q.STATUS[q.status].toLowerCase() %>, <%= X.sigmaSourceText(q) %>)</dd>
+    <dt>± <%= R.warn_k %>σ</dt><dd class="mono"><%= f(b.warnLow, 2) %> – <%= f(b.warnHigh, 2) %></dd>
+    <dt>± <%= R.action_k %>σ</dt><dd class="mono"><%= f(b.actLow, 2) %> – <%= f(b.actHigh, 2) %></dd>
+    <% if ((q.reasons || []).length) { %><dt>Lý do cảnh báo</dt><dd><%= q.reasons.join('; ') %></dd><% } %>
+    <% if (k.qc_extra) { %><dt>Đo thêm</dt><dd><span class="mono"><%= k.qc_extra.values.map((v) => f(v)).join('; ') %></span> – <%= k.qc_extra.text %> (<%= k.qc_extra.by %>)</dd><% } %>
+    <% if (k.handling) { %><dt>Hướng xử lý</dt><dd class="prewrap"><%= k.handling %><div class="cell-sub"><%= who.handled || '' %>, <%= h.fmtDateTime(k.handled_at) %></div></dd><% } %>
+    <% if (K) { %><dt>QC đạt gần nhất trước đó</dt><dd><%= q.last_pass_at ? h.fmtDateTime(q.last_pass_at) : 'Chưa có' %></dd><% } %>
+    <% if (k.ca_ref) { %><dt>Phiếu hành động khắc phục</dt><dd><%= k.ca_ref %></dd><dt>Đánh giá ảnh hưởng</dt><dd class="prewrap"><%= k.impact_note %></dd><% } %>
+    <% if (files.length) { %><dt>Tệp</dt><dd><% files.forEach((x) => { %><div><a href="/attachments/<%= x.id %>?view=1" target="_blank" rel="noopener"><%= x.filename %></a></div><% }) %></dd><% } %>
+    <% if (k.ca_approved_at) { %><dt>Trưởng phòng duyệt</dt><dd><%= who.ca %>, <%= h.fmtDateTime(k.ca_approved_at) %><%= k.ca_note ? ' – ' + k.ca_note : '' %></dd><% } %>
+    <% if (k.notes) { %><dt>Ghi chú</dt><dd><%= k.notes %></dd><% } %>
+  </dl>
+</section>
+
+<% if (k.pending === 'extra' && can('check.create')) { %>
+<form class="card mt-3" method="post" action="/qc/results/<%= k.id %>/extra" novalidate>
+  <h2 class="card-title">Đo thêm <%= R.extra_n %> mẫu QC</h2>
+  <p class="small muted">Tất cả trong ± <%= R.warn_k %>σ: được đo mẫu. Có 1 kết quả ngoài ± <%= R.warn_k %>σ: chuyển thành Không đạt (K). Lưu rồi không sửa được.</p>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="qc-grid"><% for (let i = 0; i < R.extra_n; i += 1) { %><div class="field"><label for="x<%= i %>">Mẫu thêm <%= i + 1 %><%= u ? ` (${item.unit})` : '' %></label><input id="x<%= i %>" name="v" inputmode="decimal" class="mono" autocomplete="off" required<%= i ? '' : ' autofocus' %>></div><% } %></div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu kết quả đo thêm</button></div>
+</form>
+<% } %>
+<% if (k.pending === 'handling' && can('check.create')) { %>
+<form class="card mt-3 stack" method="post" action="/qc/results/<%= k.id %>/handling">
+  <h2 class="card-title"><%= K ? 'Bước 1: ghi hướng xử lý' : 'Ghi xử lý cảnh báo xu hướng' %></h2>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="handling">Nguyên nhân, việc đã làm <span class="req">*</span></label><textarea id="handling" name="handling" rows="3" maxlength="3000" required></textarea></div>
+  <div><button class="btn btn-primary" type="submit">Lưu hướng xử lý</button></div>
+</form>
+<% } %>
+<% if (K && !k.cancelled_at && k.handling && !k.ca_submitted_at && can('check.create')) { %>
+<form class="card mt-3" method="post" action="/qc/results/<%= k.id %>/ca" enctype="multipart/form-data">
+  <h2 class="card-title">Bước 2: gửi phiếu hành động khắc phục</h2>
+  <% if (k.ca_return_note) { %><div class="alert alert-warning"><%- icon('alert') %><span>Trưởng phòng trả lại: <%= k.ca_return_note %></span></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field"><label for="ca_ref">Số phiếu <span class="req">*</span></label><input id="ca_ref" name="ca_ref" value="<%= k.ca_ref || '' %>" maxlength="80" required></div>
+    <div class="field"><label for="files">Tệp phiếu (PDF, ảnh)<% if (!files.length) { %> <span class="req">*</span><% } %></label><input id="files" type="file" name="files" multiple<%= files.length ? '' : ' required' %>></div>
+    <div class="field span-2"><label for="impact_note">Đánh giá ảnh hưởng đến kết quả thử từ lần QC đạt gần nhất <span class="req">*</span></label><textarea id="impact_note" name="impact_note" rows="3" maxlength="3000" required><%= k.impact_note || '' %></textarea><span class="help"><%= q.last_pass_at ? 'Xem các mẫu đã đo từ ' + h.fmtDateTime(q.last_pass_at) + ' đến ' + h.fmtDateTime(k.performed_at) : 'Trước đó chưa có kết quả QC đạt.' %></span></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Gửi Trưởng phòng duyệt</button></div>
+</form>
+<% } %>
+<% if (K && !k.cancelled_at && k.ca_submitted_at && !k.ca_approved_at && can('release.approve')) { %>
+<form class="card mt-3 stack" method="post" action="/qc/results/<%= k.id %>/ca/decide">
+  <h2 class="card-title"><%- icon('stamp') %> Trưởng phòng duyệt phiếu hành động khắc phục</h2>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="note">Ghi chú (bắt buộc khi trả lại)</label><input id="note" name="note" maxlength="500"></div>
+  <div class="actions"><button class="btn btn-primary" type="submit" name="action" value="approve">Duyệt</button><button class="btn" type="submit" name="action" value="return">Trả lại</button></div>
+</form>
+<% } %>
+<div class="actions mt-3">
+  <a class="btn" href="/qc/<%= item.id %>">Về biểu đồ</a>
+  <% if (K && !k.cancelled_at && can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= item.equipment_id %>&kind=incident&from_check=<%= k.id %>"><%- icon('alert') %> Lập phiếu báo hư (QF 16-07)</a><% } %>
+</div>
+<% if (!k.cancelled_at && can('release.approve')) { %>
+<details class="card mt-3"><summary>Huỷ kết quả nhập nhầm</summary>
+  <form method="post" action="/qc/results/<%= k.id %>/cancel" class="stack mt-3" data-confirm="Huỷ kết quả này? Giá trị vẫn lưu trong hồ sơ nhưng không tính vào biểu đồ. Không hoàn tác được.">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="cancel_reason">Lý do <span class="req">*</span></label><input id="cancel_reason" name="reason" maxlength="500" required></div>
+    <div><button class="btn btn-danger" type="submit">Huỷ kết quả</button></div>
+  </form></details>
+<% } %>
+<%- include('../partials/bottom') %>

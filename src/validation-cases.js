@@ -1,0 +1,46 @@
+'use strict';
+// Các ca kiểm thử D7.11 – dùng chung cho unit test và trang "Xác nhận tính toán" (D7.10, làm ở phần 4d).
+// Mỗi ca: { id, name, run() → [{ what, expect, actual, ok }] }.
+const X = require('./xchart');
+const D = require('./decision');
+
+const near = (what, actual, expect, digits) => ({ what, expect, actual: Math.round(actual * 10 ** digits) / 10 ** digits, ok: Math.abs(Math.round(actual * 10 ** digits) - Math.round(expect * 10 ** digits)) < 1e-6 });
+const same = (what, actual, expect) => ({ what, expect, actual, ok: actual === expect });
+
+const INITIAL = [78.2, 78.9, 78.4, 78.6, 78.1, 78.8, 78.5, 78.3, 78.7, 78.5];
+const DAILY = [78.6, 78.9, 78.2, 78.4, 78.8, 78.1, 78.5, 78.7, 78.3, 78.6, 78.4, 78.9, 78.2, 78.5, 78.7, 78.3, 78.6, 78.4, 78.8, 78.5];
+const lim1 = () => { const l = X.initialLimits(INITIAL); return { CL: l.CL, sigma: l.sigma }; };
+const day = (i) => `2026-03-${String(i + 1).padStart(2, '0')}`;
+const seqOf = (xs) => { const l = lim1(); const h = []; let r; xs.forEach((value) => { r = X.evaluateX({ value, ...l, history: h }); h.push({ side: r.side, zone: r.zone }); }); return r; };
+
+const CASES = [
+  { id: 1, name: 'Lập giới hạn tạm từ 10 kết quả ban đầu', run() {
+    const l = X.initialLimits(INITIAL), b = X.bands(l);
+    return [near('CL', l.CL, 78.5, 2), near('σ tạm', l.sigma, 0.258, 3), near('−2σ', b.warnLow, 77.98, 2), near('+2σ', b.warnHigh, 79.02, 2),
+      near('−3σ', b.actLow, 77.73, 2), near('+3σ', b.actHigh, 79.27, 2), same('Đủ điều kiện gửi duyệt', l.ok, true),
+      same('Chưa có giới hạn đã duyệt → không đánh giá', X.evaluateX({ value: 78.5, CL: null, sigma: null }).ok, false)];
+  } },
+  { id: 2, name: 'Đánh giá Đ / C / K và đo thêm 2 mẫu', run() {
+    const l = lim1(); const g = (value) => X.evaluateX({ value, ...l });
+    return [same('78,9', g(78.9).grade, 'D'), same('79,1', g(79.1).grade, 'C'), same('79,1 → bắt buộc đo thêm', g(79.1).needExtra, true),
+      same('Đo thêm 78,6 và 78,8 → C đã xử lý', X.resolveExtra({ extra: [78.6, 78.8], ...l }).grade, 'C'),
+      same('Đo thêm 78,7 và 79,1 → K', X.resolveExtra({ extra: [78.7, 79.1], ...l }).grade, 'K'),
+      same('79,4', g(79.4).grade, 'K'), same('79,4 → bắt buộc hướng xử lý', g(79.4).needHandling, true)];
+  } },
+  { id: 3, name: 'Quy tắc xu hướng', run() {
+    const a = seqOf([79.05, 78.7, 79.1]), b = seqOf([78.6, 78.7, 78.6, 78.8, 78.6, 78.7, 78.6]), c = seqOf([78.6, 78.7, 78.6, 78.8, 78.6, 78.7]);
+    return [same('79,05 – 78,7 – 79,1: 2/3 điểm ngoài +2σ', a.trends.some((t) => t.code === '2of3'), true),
+      same('7 điểm > 78,50: cùng phía', b.trends.some((t) => t.code === 'run'), true), same('7 điểm cùng phía → C, phải ghi xử lý', b.grade === 'C' && b.needHandling, true),
+      same('6 điểm cùng phía: chưa cảnh báo', c.trends.length, 0)];
+  } },
+  { id: 4, name: 'σ chính thức từ 20 kết quả hằng ngày', run() {
+    const s = X.officialSigma(DAILY.map((value, i) => ({ value, lot_id: 1, date: day(i), ts: day(i), grade: 'D' }))), b = X.bands({ CL: 78.5, sigma: s.sigma });
+    return [near('MR̄', s.mrBar, 0.374, 3), near('σ', s.sigma, 0.331, 3), same('Đề nghị duyệt', s.ready, true), near('−2σ', b.warnLow, 77.84, 2), near('+2σ', b.warnHigh, 79.16, 2)];
+  } },
+  { id: 5, name: 'Mẫu chuẩn – chỉ số En', run() {
+    const a = D.evaluateEn({ measured: D.mean([43.2, 43.6]), assigned: 42.5, U_lab: 0.9129, U_ref: 1.4 }), b = D.evaluateEn({ measured: 62.3, assigned: 59.6, U_lab: 0.9129, U_ref: 1.6 });
+    return [near('E&G: En', a.En, 0.54, 2), same('E&G', a.verdict, 'pass'), near('F&H: En', b.En, 1.47, 2), same('F&H', b.verdict, 'fail')];
+  } },
+];
+
+module.exports = { CASES, INITIAL, DAILY };

@@ -2,6 +2,45 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 4a – Máy Mooney: mẫu QC X-chart, mẫu chuẩn En, chấp nhận theo giá trị đọc (D7.1, D7.2, D7.8)
+
+### Thay đổi CSDL
+Chỉ thêm, chạy lại nhiều lần an toàn. Bảng mới `qc_limits`; thêm cột ở `reference_materials`, `equipment_check_items`, `checks`, `attachments`; nới 2 ràng buộc và cho phép tệp không gắn thiết bị. Rollback: `db/rollback/2026-12-25-dot-4a.sql` (tự dừng nếu đã có dữ liệu mới).
+
+### Sửa lỗi
+- **Lưu giấy chứng nhận hiệu chuẩn làm mất phần số của bảng số hiệu chính** (có từ Đợt 2): sửa và lưu một GCN thì các cột số bị xoá, GCN đó không dùng làm chuẩn được. Nay dòng không đổi giữ nguyên số, dòng mới hoặc đã sửa tự chuyển sang số; dòng không đọc được thì cảnh báo. GCN đã mất số trước bản này: chạy lại công cụ "Chuyển bảng số hiệu chính".
+- Kết quả Không đạt cũ hơn 30 lần kiểm tra gần nhất không còn bị bỏ sót trên trang QR.
+
+### Đã làm
+- **Mẫu QC (Kiểm tra thiết bị → Mẫu QC)**: lập giới hạn lô từ 10 kết quả, PT.TB duyệt, nhập hằng ngày 1 giá trị, đánh giá Đ / C / K, 2 quy tắc xu hướng, biểu đồ X-chart có nhãn GIỚI HẠN TẠM và vạch chuyển lô.
+- **C**: ngoài ± 2σ phải đo thêm 2 mẫu; chỉ do xu hướng thì ghi xử lý. Chưa xong thì chưa nhập được kết quả mới, trang QR báo vàng.
+- **K**: trang QR báo đỏ. Phải ghi hướng xử lý, rồi gửi số phiếu, đánh giá ảnh hưởng và tệp phiếu hành động khắc phục. Máy mở lại khi **Trưởng phòng duyệt phiếu VÀ có kết quả QC đạt sau đó**.
+- Giá trị đã nhập không sửa, không xoá. Nhập nhầm: Trưởng phòng huỷ có lý do, kết quả vẫn lưu.
+- **σ chính thức**: MR̄/1,128, đủ 20 ngày thì đề nghị PT.TB duyệt; kết quả cũ giữ nguyên đánh giá; lô sau dùng lại σ của máy; nhắc xem xét sau 6 tháng, sau sửa chữa hoặc hiệu chuẩn.
+- **Mẫu chuẩn En**: 2 mức riêng, mỗi mức 2 lần đo; En > 1 phải chọn đo lại / hiệu chuẩn mômen / ngừng sử dụng; đỏ tới khi chính mức đó có En ≤ 1. Đính kèm được GCN mẫu chuẩn.
+- **Quy tắc `reading_simple`**: chọn được trong cấu hình chỉ tiêu, cần U₀ ≤ T/2 và Trưởng phòng duyệt mục 8.3. Đổi giới hạn hoặc chuẩn thì phải duyệt lại.
+- Quy tắc QC (số σ, 7 điểm, 20 ngày…) sửa ở **Cấu hình**. Việc QC cần làm hiện ở Tổng quan và email tuần.
+- **Công cụ dữ liệu → 3**: chạy thử rồi nạp cấu hình cho 57, 133, 148, 159, 171/TB và 2 mẫu chuẩn E&G/6-26, F&H/6-26.
+
+### Nghiệm thu (D7.11)
+1. Ca 1: nhập 10 kết quả → CL 78,50; σ 0,258; 77,98 – 79,02; 77,73 – 79,27. Chưa duyệt thì không nhập hằng ngày được.
+2. Ca 2: 78,9 → Đ; 79,1 rồi 78,6 và 78,8 → C đã xử lý; 79,1 rồi 78,7 và 79,1 → K; 79,4 → K.
+3. Ca 3: 79,05 – 78,7 – 79,1 → "2/3 điểm"; 7 điểm > 78,50 → "7 điểm cùng phía".
+4. Ca 4: 20 ngày kết quả → MR̄ 0,374; σ 0,331; sau duyệt 77,84 – 79,16; điểm cũ không đổi. Trên bản thử khó làm vì cần 20 ngày thật; đã chạy tự động.
+5. Ca 5: E&G 43,2 và 43,6 → En 0,54 Đạt; F&H 62,3 → En 1,47 Không đạt, phải chọn hướng xử lý.
+6. K: gửi phiếu, đo lại đạt nhưng chưa duyệt phiếu → QR vẫn đỏ; Trưởng phòng duyệt → hết đỏ.
+
+### Làm khác tài liệu / cần biết
+- **Đủ 20 ngày khác nhau** (kết quả đầu tiên mỗi ngày), không phải 20 kết quả – theo HD 19-01 như PTN đã chọn. Bỏ điểm K khỏi phép tính σ.
+- **Máy đọc bậc 0,5 MU**: nếu máy đọc lặp lại một số (VD luôn 78,5) mà CL là 78,45 thì sau 7 lần sẽ báo "7 điểm cùng phía". Đây là đúng theo tài liệu; phần mềm cảnh báo khi σ nhỏ hơn d/√12 = 0,144.
+- Quy tắc xu hướng tính riêng từng lô, bắt đầu lại sau khi K đã khắc phục xong. Điểm nằm đúng CL cắt chuỗi 7 điểm.
+- U₀ gồm U của chuẩn, độ phân giải chuẩn và u_khác; không gồm độ lặp lại, vì trên máy đọc bậc 0,5 chênh lệch giữa các lần đọc là do độ phân giải.
+- Máy P0/PRI giữ cách Lmin–Lmax (PTN chọn làm máy Mooney trước).
+- 148/TB chưa có bậc đọc trong tài liệu: PTN nhập ở Chỉ tiêu kiểm tra.
+
+### Chưa làm (các phần sau)
+- Bảo trì hằng ngày và bản in QF 16-10 (4b); mômen QF 16-22, nhiệt độ mâm QF 16-23 (4c), gồm cả tự đặt hạn mômen khi En > 1 hoặc K; đánh giá GCN nhiệt độ và trang Xác nhận tính toán (4d).
+
 ## Đợt 3c – Email nhắc việc (F2)
 
 **Không thay đổi cấu trúc CSDL** (dùng bảng `settings` và `secrets` sẵn có). Quay lại bản trước bằng cách deploy lại commit cũ. Chưa kết nối Gmail thì phần mềm không gửi gì.

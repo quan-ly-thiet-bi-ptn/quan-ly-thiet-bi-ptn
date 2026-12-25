@@ -116,10 +116,34 @@ router.post('/backups/restore', admin, zipUpload.single('file'), csrfAfterUpload
 });
 
 // ---------- Cấu hình trang tra cứu QR ----------
+// D7.1: quy tắc mẫu QC. [khoá, nhãn, nhỏ nhất, lớn nhất, cho số lẻ]
+const QC_FIELDS = [
+  ['init_n', 'Số kết quả ban đầu để lập giới hạn', 5, 30], ['sigma_n', 'Số ngày có kết quả để tính σ chính thức', 10, 100],
+  ['warn_k', 'Giới hạn cảnh báo: số lần σ', 1, 5, true], ['action_k', 'Giới hạn hành động: số lần σ', 1, 6, true],
+  ['run_n', 'Số điểm liên tiếp cùng phía CL', 5, 15], ['extra_n', 'Số mẫu đo thêm khi C', 1, 5],
+  ['lot_months', 'Hạn dùng lô QC mặc định (tháng)', 1, 36], ['review_months', 'Nhắc xem xét lại σ (tháng)', 1, 36],
+  ['expire_days', 'Nhắc trước khi lô hết hạn (ngày)', 1, 180], ['en_days', 'Khi duyệt giới hạn: cần En ≤ 1 trong (ngày)', 1, 90],
+];
+router.post('/settings/qc', admin, async (req, res) => {
+  const old = await getSetting('qc_rules');
+  const v = {}, bad = [];
+  for (const [k, label, lo, hi, dec] of QC_FIELDS) {
+    const x = Number(String(req.body[k] ?? '').trim().replace(',', '.') || NaN);
+    if (!(x >= lo && x <= hi) || (!dec && !Number.isInteger(x))) bad.push(`${label} (${lo} – ${hi})`); else v[k] = x;
+  }
+  if (!bad.length && v.action_k <= v.warn_k) bad.push('Giới hạn hành động phải lớn hơn giới hạn cảnh báo');
+  if (bad.length) { flash(req, 'error', `Chưa lưu. Kiểm tra lại: ${bad.join('; ')}.`); return res.redirect('/settings#qc'); }
+  await setSetting('qc_rules', v);
+  const diff = QC_FIELDS.filter(([k]) => old[k] !== v[k]).map(([k, label]) => `${label}: ${old[k]} → ${v[k]}`);
+  await audit(req, 'update', 'settings', null, `Quy tắc mẫu QC: ${diff.join('; ') || '(không đổi)'}`);
+  flash(req, 'success', 'Đã lưu quy tắc mẫu QC.');
+  res.redirect('/settings#qc');
+});
+
 router.get('/settings', admin, async (req, res) => {
   const gd = await filestore.status();
   const [nt, gm, nl] = await Promise.all([getSetting('notify'), gmail.status(), notify.lastResult()]);
-  res.render('admin/settings', { nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
+  res.render('admin/settings', { qr: await getSetting('qc_rules'), QC_FIELDS, nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
 });
 
 // ---------- Lưu tệp đính kèm trên Google Drive ----------

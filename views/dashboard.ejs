@@ -49,6 +49,7 @@
 </section>
 <% } %>
 
+<% if (qcTodo.length) { %><%- include('qc/_todo', { todo: qcTodo, more: true }) %><% } %>
 <div class="grid-2">
   <section class="card card-flush">
     <div class="card-head"><h2 class="card-title"><%- icon('alert') %> Cảnh báo hiệu chuẩn</h2><a class="btn btn-sm btn-ghost" href="/calibrations">Xem lịch</a></div>

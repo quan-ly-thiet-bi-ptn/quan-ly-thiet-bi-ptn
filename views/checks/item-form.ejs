@@ -33,7 +33,7 @@
     <div class="field span-2"><label for="method">Cách tính</label><select id="method" name="method"><% Object.entries(CE.METHOD_LABEL).forEach(([k, l]) => { %><option value="<%= k %>"<%= sel('method', k) %>><%= l %></option><% }) %></select>
       <span class="help">Tủ / lò / mâm nhiệt: “Điểm cài đặt”. Cân, máy đo tốc độ, pH, đồng hồ: “Sai số chỉ thị”.</span></div>
     <div class="field"><label for="decision_rule">Quy tắc quyết định</label><select id="decision_rule" name="decision_rule"<%- inv('decision_rule') %>><% Object.entries(CE.RULE_LABEL).forEach(([k, l]) => { %><option value="<%= k %>"<%= sel('decision_rule', k) %>><%= l %></option><% }) %></select><%- err('decision_rule') %>
-      <span class="help">Phần mềm tự áp quy tắc chặt hơn theo TUR (D6.3) và cảnh báo.</span></div>
+      <span class="help">Phần mềm tự áp quy tắc chặt hơn theo TUR (D6.3) và cảnh báo. “Theo giá trị đọc” cần U₀ ≤ T/2 và Trưởng phòng duyệt mục 8.3 ở trang danh sách chỉ tiêu.</span></div>
     <div class="field"><label for="unit">Đơn vị</label><input id="unit" name="unit" value="<%= v('unit') %>" maxlength="30" placeholder="°C, mg, v/ph, pH, %"></div>
     <div class="field"><label for="nominal">Giá trị danh định / điểm cài đặt</label><input id="nominal" name="nominal" value="<%= r('nominal') %>" inputmode="decimal" class="mono"<%- inv('nominal') %>><%- err('nominal') %></div>
     <div class="field"><label for="nominal_text">Ghi điểm dạng chữ</label><input id="nominal_text" name="nominal_text" value="<%= v('nominal_text') %>" maxlength="120" placeholder="⅓ Max, ½ Max, Max"></div>
@@ -54,6 +54,7 @@
     <div class="field"><label for="ref_resolution">Độ phân giải chuẩn (d_chuẩn)</label><input id="ref_resolution" name="ref_resolution" value="<%= r('ref_resolution') %>" inputmode="decimal" class="mono"<%- inv('ref_resolution') %>><%- err('ref_resolution') %></div>
     <div class="field"><label for="u_other">Thành phần khác u_khác (độ KĐBĐ chuẩn)</label><input id="u_other" name="u_other" value="<%= r('u_other') %>" inputmode="decimal" class="mono"<%- inv('u_other') %>><%- err('u_other') %><span class="help">Độ ổn định, đồng nhất… – tuỳ chọn.</span></div>
     <div class="field"><label for="u_lab">U_PTN (chỉ cho mẫu chuẩn – En)</label><input id="u_lab" name="u_lab" value="<%= r('u_lab') %>" inputmode="decimal" class="mono"<%- inv('u_lab') %>><%- err('u_lab') %></div>
+    <div class="field"><label for="n_readings">Số lần đo bắt buộc</label><input id="n_readings" name="n_readings" value="<%= v('n_readings') %>" inputmode="numeric" class="mono"<%- inv('n_readings') %>><%- err('n_readings') %><span class="help">Để trống = không bắt buộc. Mẫu chuẩn: 2.</span></div>
   </div></fieldset>
   <div class="form-grid mt-4">
     <div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="2"><%= v('notes') %></textarea></div>
