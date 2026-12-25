@@ -123,6 +123,7 @@ router.post('/maintenance', requirePerm('incident.create'), upload.array('files'
   if (eqStatus && eqStatus !== eq.status) await db.query('UPDATE equipment SET status = $2, updated_at = now() WHERE id = $1', [eq.id, eqStatus]);
   await recomputeNextMaintenance(eq.id);
   await audit(req, 'create', 'maintenance', r.id, `${eq.code}: [${h.labels.maintKind[m.kind]}] ${m.title}`);
+  if (m.kind === 'incident') require('../notify').incident(req, r.id);
   flash(req, 'success', m.kind === 'incident' ? `Đã gửi phiếu báo hư ${eq.code}. Người quản lý thiết bị sẽ xử lý.` : `Đã lưu bản ghi cho ${eq.code}.`);
   res.redirect(`/equipment/${eq.id}?tab=maintenance`);
 });

@@ -55,6 +55,7 @@ async function main() {
   app.get('/healthz', (req, res) => res.type('text').send('ok'));
   app.locals.asset = require('./assets').asset; // 0.2 #1: URL tệp tĩnh có ?v=<hash nội dung>
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? '7d' : 0 }));
+  app.use(require('./routes/cron')); // trước phiên đăng nhập và CSRF: xác thực bằng khoá riêng
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
   let secret = process.env.SESSION_SECRET;
@@ -117,6 +118,11 @@ async function main() {
   const { maybeAutoBackup } = require('./backup');
   setTimeout(maybeAutoBackup, 30 * 1000).unref();
   setInterval(maybeAutoBackup, 6 * 60 * 60 * 1000).unref();
+
+  // F2: dự phòng gửi email tuần nếu lịch GitHub Actions không chạy.
+  const { tick } = require('./notify');
+  setTimeout(tick, 60 * 1000).unref();
+  setInterval(tick, 30 * 60 * 1000).unref();
 
   const port = Number(process.env.PORT || 3000);
   app.listen(port, () => console.log(`[app] Đang chạy tại http://localhost:${port}`));

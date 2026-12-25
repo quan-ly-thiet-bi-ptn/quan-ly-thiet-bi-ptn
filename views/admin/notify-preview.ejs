@@ -1,0 +1,4 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/settings#notify">Cấu hình</a> / Xem trước</div><h1>Email nhắc việc tuần này</h1><p class="muted">Bản chữ của email, tính theo dữ liệu hiện tại. Chưa gửi cho ai.</p></div></div>
+<section class="card"><p><strong>Tiêu đề:</strong> <%= d.subject %></p><pre class="mail-preview"><%= d.text %></pre></section>
+<%- include('../partials/bottom') %>

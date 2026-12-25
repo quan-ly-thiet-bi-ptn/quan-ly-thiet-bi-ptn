@@ -21,6 +21,8 @@ services:
         value: admin
       - key: ADMIN_PASSWORD
         sync: false
+      - key: CRON_SECRET
+        sync: false
       - key: ORG_NAME
         sync: false
       - key: APP_TIMEZONE

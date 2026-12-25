@@ -130,6 +130,7 @@ async function failToIncident(req, eq, c, calId) {
       h.todayVN(), req.user.id],
   );
   await audit(req, 'create', 'maintenance', r.id, `${eq.code}: sự cố từ kết quả hiệu chuẩn không đạt`);
+  require('../notify').incident(req, r.id);
   return r.id;
 }
 

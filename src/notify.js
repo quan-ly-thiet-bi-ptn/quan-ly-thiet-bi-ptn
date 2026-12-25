@@ -1,0 +1,119 @@
+// F2 – email nhắc việc: tổng hợp thứ Hai và báo ngay. Lỗi gửi thư không bao giờ làm hỏng thao tác của người dùng.
+const db = require('./db');
+const h = require('./helpers');
+const gmail = require('./gmail');
+const C = require('./notify-content');
+const { getSetting } = require('./settings');
+const { audit } = require('./middleware');
+
+const appUrl = (req) => (process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || (req ? `${req.protocol}://${req.get('host')}` : '')).replace(/\/$/, '');
+const org = async () => (await getSetting('print')).org_line2;
+
+async function putState(key, value) {
+  await db.query('INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()', [key, JSON.stringify(value)]);
+}
+async function lastResult() {
+  const r = await db.one("SELECT value FROM settings WHERE key = 'notify_last'");
+  return r ? r.value : null;
+}
+
+async function deliver(what, mail, to, req) {
+  try {
+    await gmail.send({ ...mail, to });
+    await putState('notify_last', { at: new Date().toISOString(), what, ok: true, n: to.length });
+    await audit(req || {}, 'notify', 'settings', null, `${what} → ${to.length} người nhận`);
+  } catch (e) {
+    await putState('notify_last', { at: new Date().toISOString(), what, ok: false, error: e.message }).catch(() => {});
+    await audit(req || {}, 'notify', 'settings', null, `${what}: KHÔNG gửi được – ${e.message}`);
+    throw e;
+  }
+}
+
+async function digest(req) {
+  const [equipment, issues, cals, checks] = await Promise.all([
+    db.many(`SELECT * FROM equipment WHERE status <> 'retired' ORDER BY ${h.eqOrder('')}`),
+    db.many(`SELECT m.title, m.status, m.reported_date, e.code, e.name FROM maintenance m JOIN equipment e ON e.id = m.equipment_id
+             WHERE m.status <> 'done' AND m.kind <> 'preventive' ORDER BY m.reported_date, m.id`),
+    db.many(`SELECT c.performed_date AS date, e.code, e.name FROM calibrations c JOIN equipment e ON e.id = c.equipment_id
+             WHERE c.approved_at IS NULL AND c.type <> 'intermediate_check' ORDER BY c.performed_date, c.id`),
+    db.many(`SELECT to_char(k.performed_at AT TIME ZONE '${h.TZ}', 'YYYY-MM-DD') AS date, e.code, e.name, k.followup, k.decision, k.result,
+               (k.low_tur_approved_at IS NULL AND EXISTS (SELECT 1 FROM check_values v WHERE v.check_id = k.id AND (v.params->'errors')::text LIKE '%TUR < 2 – chặn%')) AS low_tur
+             FROM checks k JOIN equipment e ON e.id = k.equipment_id WHERE k.result = 'inconclusive' AND k.decision IS NULL ORDER BY k.performed_at`),
+  ]);
+  const pending = [
+    ...cals.map((c) => ({ ...c, what: 'Đánh giá hiệu chuẩn' })),
+    ...checks.filter((k) => k.low_tur || k.followup === 'manager_decision').map((k) => ({ ...k, what: k.low_tur ? 'Kiểm tra: phê duyệt TUR < 2' : 'Kiểm tra: chờ Trưởng phòng quyết định' })),
+  ];
+  return C.buildDigest({ today: h.todayVN(), equipment, issues, pending, url: appUrl(req), org: await org() });
+}
+
+// Mỗi tuần chỉ gửi 1 lần dù được gọi nhiều lần. Trả: sent | already_sent | disabled | not_connected | no_recipients | failed.
+async function sendWeekly(req) {
+  const s = await getSetting('notify');
+  if (!s.weekly) return 'disabled';
+  if (!(await gmail.status()).connected) return 'not_connected';
+  if (!s.recipients.length) return 'no_recipients';
+  const key = `notify_week:${C.mondayOf(h.todayVN())}`;
+  // Giữ chỗ trước khi gửi; chỗ giữ dở quá 10 phút (máy chủ tắt giữa chừng) thì cho gửi lại.
+  const got = await db.one(
+    `INSERT INTO settings (key, value, updated_at) VALUES ($1, '{"state":"sending"}', now())
+     ON CONFLICT (key) DO UPDATE SET updated_at = now() WHERE settings.value->>'state' = 'sending' AND settings.updated_at < now() - interval '10 minutes' RETURNING key`, [key]);
+  if (!got) return 'already_sent';
+  try {
+    await deliver('Email tổng hợp tuần', await digest(req), s.recipients);
+  } catch (e) {
+    console.error('[notify]', e.message);
+    await db.query('DELETE FROM settings WHERE key = $1', [key]).catch(() => {});
+    return 'failed';
+  }
+  await putState(key, { state: 'sent' });
+  await db.query("DELETE FROM settings WHERE key LIKE 'notify_week:%' AND key < $1", [key]);
+  return 'sent';
+}
+
+// Dự phòng khi lịch bên ngoài không chạy: máy chủ đang thức vào thứ Hai / thứ Ba, sau 8 giờ, mà tuần này chưa gửi.
+async function tick() {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: h.TZ, weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+    if (['Mon', 'Tue'].includes(p.weekday) && Number(p.hour) >= 8) {
+      const l = await lastResult();
+      if (l && !l.ok && Date.now() - Date.parse(l.at) < 6 * 36e5) return; // vừa lỗi: chờ 6 giờ mới tự thử lại
+      await sendWeekly();
+    }
+  } catch (e) { console.error('[notify]', e.message); }
+}
+
+async function sendTest(req) {
+  const s = await getSetting('notify');
+  if (!s.recipients.length) throw new Error('Chưa có địa chỉ người nhận.');
+  const d = await digest(req);
+  await deliver('Email gửi thử', { ...d, subject: `[THỬ] ${d.subject}` }, s.recipients, req);
+  return s.recipients.length;
+}
+
+// Báo ngay – chạy nền, không chờ, không ném lỗi.
+function alertLater(req, what, load) {
+  const url = appUrl(req);
+  const user = req.user;
+  (async () => {
+    const s = await getSetting('notify');
+    if (!s.instant || !s.recipients.length || !(await gmail.status()).connected) return;
+    const d = await load(url);
+    if (d) await deliver(`${what} ${d.code}`, C.buildAlert({ ...d, org: await org() }), s.recipients, { user });
+  })().catch((e) => console.error('[notify]', e.message));
+}
+
+const incident = (req, id) => alertLater(req, 'Email báo hư', async (url) => {
+  const m = await db.one(`SELECT m.title, m.description, m.reported_date, m.equipment_id, e.code, e.name, e.location, u.full_name AS by FROM maintenance m
+    JOIN equipment e ON e.id = m.equipment_id LEFT JOIN users u ON u.id = COALESCE(m.reported_by, m.created_by) WHERE m.id = $1 AND m.status <> 'done'`, [id]);
+  return m && { kind: 'incident', ...m, date: h.fmtDate(m.reported_date), detail: [m.title, m.description].filter(Boolean).join(' – ').slice(0, 800), url: `${url}/equipment/${m.equipment_id}?tab=maintenance` };
+});
+
+const checkFail = (req, id) => alertLater(req, 'Email kiểm tra Không đạt', async (url) => {
+  const k = await db.one(`SELECT k.performed_at, k.result, k.notes, e.code, e.name, e.location, u.full_name AS by,
+      (SELECT string_agg(v.name, ', ' ORDER BY v.seq) FROM check_values v WHERE v.check_id = k.id AND (v.verdict = 'fail' OR (v.verdict IS NULL AND v.ok = FALSE))) AS bad
+    FROM checks k JOIN equipment e ON e.id = k.equipment_id LEFT JOIN users u ON u.id = k.performed_by WHERE k.id = $1`, [id]);
+  return k && k.result === 'fail' ? { kind: 'check_fail', ...k, date: h.fmtDateTime(k.performed_at), detail: k.bad || k.notes, url: `${url}/checks/${id}` } : null;
+});
+
+module.exports = { sendWeekly, sendTest, digest, tick, incident, checkFail, lastResult };

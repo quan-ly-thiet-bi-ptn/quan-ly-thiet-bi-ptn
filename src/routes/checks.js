@@ -195,6 +195,7 @@ router.post('/checks', requirePerm('check.create'), async (req, res) => {
   await audit(req, 'create', 'check', id, `${eq.code}: ${tpl ? tpl.form_code + ' ' : ''}${h.labels.checkResult[result]}${summary ? ' – ' + summary : ''}`.slice(0, 1000));
   const refWarn = expired.length ? ` Lưu ý: thiết bị chuẩn ${expired.map((r) => r.code).join(', ')} đã quá hạn hiệu chuẩn tại ngày kiểm tra.` : '';
   if (result === 'fail') {
+    require('../notify').checkFail(req, id);
     flash(req, 'error', `${eq.code}: kết quả kiểm tra KHÔNG ĐẠT. Ngừng sử dụng thiết bị và lập phiếu báo hư.${refWarn}`);
     const bad = k.items.filter((it) => it.ok === false).map((it) => it.name).join(', ');
     return res.redirect(`/maintenance/new?equipment_id=${eq.id}&kind=incident&from_check=${id}${bad ? '&hint=' + encodeURIComponent(bad) : ''}`);

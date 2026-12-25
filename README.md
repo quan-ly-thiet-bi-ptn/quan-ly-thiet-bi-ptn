@@ -108,6 +108,15 @@ Mỗi lần `git push` lên nhánh `main`, Render tự deploy lại.
 | `RESTORE_MAX_MB` | Không | Dung lượng tối đa tệp sao lưu khi khôi phục (mặc định 150 MB) |
 | `STORAGE_LIMIT_MB` | Không | Dung lượng gói CSDL đang dùng (mặc định 512 = Neon miễn phí). Từ 80 % cảnh báo, từ 95 % chặn tải tệp mới |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Không | Bật lưu tệp đính kèm trên Google Drive (OAuth client loại Web application, redirect URI `<BASE_URL>/settings/gdrive/callback`). Sau đó quản trị viên bấm **Cấu hình → Kết nối Google Drive** |
+| `CRON_SECRET` | Không | Khoá (≥ 16 ký tự) cho lịch gửi email tuần; phải giống secret `CRON_SECRET` trong GitHub Actions |
+
+### Email nhắc việc (F2)
+
+1. Google Cloud: bật **Gmail API** trong cùng dự án đang dùng cho Drive (dùng lại OAuth client và địa chỉ chuyển hướng cũ).
+2. Render: khai báo `CRON_SECRET`. GitHub: Settings → Secrets and variables → Actions → thêm secret `CRON_SECRET` cùng giá trị.
+3. Phần mềm: **Cấu hình → Email nhắc việc** → nhập người nhận → **Kết nối Gmail** (chỉ xin quyền gửi thư) → **Gửi thử**.
+
+Lịch nằm ở `.github/workflows/weekly-email.yml` (chỉ chạy trên nhánh `main`). GitHub tự tắt lịch của kho công khai sau 60 ngày không có commit; khi đó máy chủ vẫn tự gửi vào thứ Hai / thứ Ba sau 8 giờ nếu đang thức. Mỗi tuần chỉ gửi một lần.
 
 ### Lưu trữ và sao lưu
 

@@ -7,6 +7,9 @@ const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
 const crypto = require('crypto');
 const backup = require('../backup');
 const filestore = require('../filestore');
+const gmail = require('../gmail');
+const notify = require('../notify');
+const { parseRecipients, MAX_RECIPIENTS } = require('../notify-content');
 const { getSetting, setSetting, PUBLIC_FIELDS } = require('../settings');
 
 const router = express.Router();
@@ -115,7 +118,8 @@ router.post('/backups/restore', admin, zipUpload.single('file'), csrfAfterUpload
 // ---------- Cấu hình trang tra cứu QR ----------
 router.get('/settings', admin, async (req, res) => {
   const gd = await filestore.status();
-  res.render('admin/settings', { title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
+  const [nt, gm, nl] = await Promise.all([getSetting('notify'), gmail.status(), notify.lastResult()]);
+  res.render('admin/settings', { nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
 });
 
 // ---------- Lưu tệp đính kèm trên Google Drive ----------
@@ -128,6 +132,23 @@ router.get('/settings/gdrive/connect', admin, (req, res) => {
   }
   req.session.gdState = crypto.randomBytes(16).toString('hex');
   res.redirect(filestore.authUrl(gdRedirect(req), req.session.gdState));
+});
+
+// Địa chỉ chuyển hướng dùng chung cho Drive và Gmail (Google Cloud chỉ cần khai báo 1 địa chỉ); phân biệt bằng state.
+router.get('/settings/gdrive/callback', admin, async (req, res, next) => {
+  const state = req.session.gmState;
+  if (!state || req.query.state !== state) return next();
+  delete req.session.gmState;
+  try {
+    if (req.query.error || !req.query.code) throw new Error(`Google từ chối: ${String(req.query.error || 'thiếu mã').slice(0, 100)}`);
+    const r = await gmail.finishAuth(String(req.query.code), gdRedirect(req));
+    await audit(req, 'update', 'settings', null, `Kết nối Gmail ${r.email || ''} để gửi email nhắc việc`);
+    flash(req, 'success', `Đã kết nối Gmail ${r.email || ''}. Bấm “Gửi thử” để kiểm tra.`);
+  } catch (e) {
+    console.error('[gmail]', e.message);
+    flash(req, 'error', `Không kết nối được Gmail: ${e.message}`);
+  }
+  res.redirect('/settings#notify');
 });
 
 router.get('/settings/gdrive/callback', admin, async (req, res) => {
@@ -150,6 +171,50 @@ router.get('/settings/gdrive/callback', admin, async (req, res) => {
     flash(req, 'error', `Không kết nối được Google Drive: ${e.message}`);
   }
   res.redirect('/settings#gdrive');
+});
+
+// ---------- F2: email nhắc việc ----------
+router.get('/settings/gmail/connect', admin, (req, res) => {
+  if (!gmail.configured()) {
+    flash(req, 'error', 'Chưa khai báo GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET trong biến môi trường.');
+    return res.redirect('/settings#notify');
+  }
+  req.session.gmState = crypto.randomBytes(16).toString('hex');
+  res.redirect(gmail.authUrl(gdRedirect(req), req.session.gmState));
+});
+
+router.post('/settings/gmail/disconnect', admin, async (req, res) => {
+  await gmail.disconnect();
+  await audit(req, 'update', 'settings', null, 'Ngắt kết nối Gmail');
+  flash(req, 'success', 'Đã ngắt kết nối Gmail. Phần mềm ngừng gửi email nhắc việc.');
+  res.redirect('/settings#notify');
+});
+
+router.post('/settings/notify', admin, async (req, res) => {
+  const { list, bad } = parseRecipients(req.body.recipients);
+  if (bad.length || list.length > MAX_RECIPIENTS) {
+    flash(req, 'error', bad.length ? `Chưa lưu. Địa chỉ email không hợp lệ: ${bad.slice(0, 5).join(', ')}` : `Chưa lưu. Tối đa ${MAX_RECIPIENTS} địa chỉ.`);
+    return res.redirect('/settings#notify');
+  }
+  const v = { recipients: list, weekly: req.body.weekly === '1', instant: req.body.instant === '1' };
+  await setSetting('notify', v);
+  await audit(req, 'update', 'settings', null, `Email nhắc việc: ${list.join(', ') || '(không có người nhận)'}; hằng tuần: ${v.weekly ? 'bật' : 'tắt'}; báo ngay: ${v.instant ? 'bật' : 'tắt'}`);
+  flash(req, 'success', `Đã lưu ${list.length} người nhận.`);
+  res.redirect('/settings#notify');
+});
+
+router.get('/settings/notify/preview', admin, async (req, res) => {
+  res.render('admin/notify-preview', { title: 'Xem trước email', d: await notify.digest(req) });
+});
+
+router.post('/settings/notify/test', admin, async (req, res) => {
+  try {
+    const n = await notify.sendTest(req);
+    flash(req, 'success', `Đã gửi thử tới ${n} địa chỉ. Kiểm tra cả mục Thư rác.`);
+  } catch (e) {
+    flash(req, 'error', `Không gửi được: ${e.message}`);
+  }
+  res.redirect('/settings#notify');
 });
 
 router.post('/settings/gdrive/migrate', admin, async (req, res) => {

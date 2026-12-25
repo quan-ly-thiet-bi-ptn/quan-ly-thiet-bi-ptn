@@ -13,6 +13,8 @@ const DEFAULTS = {
     org_line2: 'PHÒNG QUẢN LÝ CHẤT LƯỢNG',
     place: 'Đồng Nai',
   },
+  // F2: email nhắc việc.
+  notify: { recipients: [], weekly: true, instant: true },
   // Tính năng bật/tắt. Nhật ký sử dụng tạm ẩn – sẽ dùng lại khi thiết bị kết nối IoT (dữ liệu cũ vẫn giữ).
   features: {
     usage_log: false,

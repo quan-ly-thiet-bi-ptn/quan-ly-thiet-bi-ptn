@@ -2,6 +2,28 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 3c – Email nhắc việc (F2)
+
+**Không thay đổi cấu trúc CSDL** (dùng bảng `settings` và `secrets` sẵn có). Quay lại bản trước bằng cách deploy lại commit cũ. Chưa kết nối Gmail thì phần mềm không gửi gì.
+
+### Đã làm
+- **Cấu hình → Email nhắc việc**: danh sách người nhận, bật / tắt email tuần và báo ngay, kết nối Gmail, xem trước, gửi thử, kết quả lần gửi gần nhất.
+- **Email thứ Hai hằng tuần**: quá hạn và đến hạn 30 ngày (hiệu chuẩn, kiểm tra giữa kỳ, bảo trì), sự cố đang mở, bản ghi chờ phê duyệt. Mỗi tuần chỉ gửi một lần.
+- **Email ngay** khi có phiếu báo hư mới (kể cả mở từ hiệu chuẩn Không đạt) hoặc kết quả kiểm tra Không đạt. Gửi chạy nền: lỗi email không ảnh hưởng việc lưu phiếu.
+- Lịch: GitHub Actions gọi `/cron/weekly` bằng khoá `CRON_SECRET`; dự phòng: máy chủ tự gửi vào thứ Hai / thứ Ba sau 8 giờ nếu đang thức.
+- Quyền Google chỉ gồm gửi thư, khoá lưu riêng với kết nối Drive. Mọi lần gửi (kể cả lỗi) ghi Nhật ký hệ thống.
+
+### Cần làm khi đưa lên bản chính
+1. Bật Gmail API trong Google Cloud. 2. Thêm `CRON_SECRET` trên Render và GitHub. 3. Kết nối Gmail, nhập người nhận, gửi thử (chi tiết ở README).
+
+### Nghiệm thu
+1. Staging: nhập người nhận, bấm Xem trước, đối chiếu với Báo cáo định kỳ. Staging không gửi thư (cố ý không có khoá Google).
+2. Bản chính: Gửi thử → nhận được email.
+3. Bản chính: phiếu báo hư mới thật → nhận email trong vài phút. Thứ Hai kế tiếp → nhận email tuần.
+
+### Đã kiểm tra / chưa kiểm tra
+- Đã thử toàn bộ quy trình với máy chủ Google giả lập (gửi, gọi trùng, khoá sai, thu hồi quyền, chưa bật API). Chưa gửi thư thật qua Gmail.
+
 ## Đợt 3b – Báo cáo định kỳ (G8) và in tem hàng loạt (G9)
 
 **Không thay đổi cấu trúc CSDL.** Chỉ đọc dữ liệu; quay lại bản trước bằng cách deploy lại commit cũ.

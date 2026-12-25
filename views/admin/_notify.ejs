@@ -1,0 +1,26 @@
+<section class="card mt-4" id="notify">
+  <h2 class="card-title"><%- icon('alert') %> Email nhắc việc</h2>
+  <p class="small muted">Thứ Hai hằng tuần: gửi danh sách quá hạn, đến hạn trong <%= h.ALERT_DAYS %> ngày (hiệu chuẩn, kiểm tra giữa kỳ, bảo trì), sự cố đang mở và bản ghi chờ phê duyệt. Gửi ngay khi có phiếu báo hư mới hoặc kết quả kiểm tra Không đạt.</p>
+  <form method="post" action="/settings/notify" class="mt-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="recipients">Người nhận (mỗi dòng một địa chỉ email)</label><textarea id="recipients" name="recipients" rows="4" spellcheck="false"><%= nt.recipients.join('\n') %></textarea></div>
+    <label class="check mt-3"><input type="checkbox" name="weekly" value="1"<%= nt.weekly ? ' checked' : '' %>> <span>Gửi email tổng hợp thứ Hai hằng tuần</span></label>
+    <label class="check"><input type="checkbox" name="instant" value="1"<%= nt.instant ? ' checked' : '' %>> <span>Báo ngay khi có phiếu báo hư mới hoặc kiểm tra Không đạt</span></label>
+    <div class="actions mt-3"><button class="btn btn-primary" type="submit">Lưu người nhận</button><a class="btn" href="/settings/notify/preview">Xem trước email tuần</a></div>
+  </form>
+  <hr class="mt-4">
+  <% if (!gm.configured) { %>
+    <div class="alert alert-info mt-3" role="status"><%- icon('alert') %><span>Chưa gửi được email: máy chủ này chưa khai báo <code>GOOGLE_CLIENT_ID</code> và <code>GOOGLE_CLIENT_SECRET</code>.</span></div>
+  <% } else if (!gm.connected) { %>
+    <p class="mt-3">Hộp thư gửi: <strong>chưa kết nối</strong>. Phần mềm chỉ xin quyền gửi thư, không đọc được hộp thư. Cần bật Gmail API trong Google Cloud trước.</p>
+    <div class="actions mt-3"><a class="btn btn-primary" href="/settings/gmail/connect"><%- icon('link') %> Kết nối Gmail</a></div>
+  <% } else { %>
+    <p class="mt-3">Hộp thư gửi: <span class="badge tone-success">Đã kết nối</span> <strong><%= gm.email || '' %></strong><% if (gm.connectedAt) { %> <span class="muted small">từ <%= h.fmtDate(gm.connectedAt) %></span><% } %></p>
+    <div class="actions mt-3">
+      <form method="post" action="/settings/notify/test" data-confirm="Gửi email thử tới <%= nt.recipients.length %> địa chỉ đã lưu?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn" type="submit"<%= nt.recipients.length ? '' : ' disabled' %>>Gửi thử</button></form>
+      <form method="post" action="/settings/gmail/disconnect" data-confirm="Ngắt kết nối Gmail? Phần mềm sẽ ngừng gửi email nhắc việc."><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-danger" type="submit"><%- icon('x') %> Ngắt kết nối</button></form>
+    </div>
+  <% } %>
+  <% if (nl) { %><p class="small mt-3<%= nl.ok ? ' muted' : ' text-danger' %>">Lần gửi gần nhất: <%= h.fmtDateTime(nl.at) %> – <%= nl.what %> – <%= nl.ok ? `đã gửi ${nl.n} người` : 'lỗi: ' + nl.error %></p><% } %>
+  <p class="help mt-1">Khoá lịch gửi (CRON_SECRET): <%= cronReady ? 'đã khai báo' : 'chưa khai báo trên máy chủ' %>.</p>
+</section>

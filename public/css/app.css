@@ -461,3 +461,5 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
   .tem-sheet { margin: 0; break-after: page; }
   .tem-sheet:last-child { break-after: auto; }
 }
+/* F2 */
+.mail-preview { white-space: pre-wrap; font-family: inherit; font-size: .9rem; margin: 12px 0 0; }

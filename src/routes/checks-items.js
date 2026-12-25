@@ -177,6 +177,7 @@ async function save(req, res) {
   const summary = filled.map((r) => `${r.item.name}: ${r.label}${r.row.error_value !== null ? ` (${r.item.method === 'en' ? 'En' : 'E'} = ${h.fmtNum(r.row.error_value)}${r.row.expanded_u !== null ? `, U = ${h.fmtNum(r.row.expanded_u)}` : ''})` : ''}`).join('; ');
   await audit(req, 'create', 'check', id, `${eq.code}: ${h.labels.checkResult[result]} – ${summary}${nextDue ? ` · hạn kế tiếp ${h.fmtDate(nextDue)}` : ''}`.slice(0, 2000));
   if (result === 'fail') {
+    require('../notify').checkFail(req, id);
     flash(req, 'error', `${eq.code}: kết quả kiểm tra KHÔNG ĐẠT. Ngừng sử dụng thiết bị, lập phiếu báo hư và đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra Đạt gần nhất (ISO 17025 mục 7.10).`);
     const failed = filled.filter((r) => r.verdict === 'fail').map((r) => r.item.name).join(', ');
     return res.redirect(`/maintenance/new?equipment_id=${eq.id}&kind=incident&from_check=${id}${failed ? '&hint=' + encodeURIComponent(failed) : ''}`);
@@ -238,6 +239,7 @@ router.post('/checks/:id/approve-low-tur', requirePerm('plan.approve'), async (r
   });
   await audit(req, 'approve', 'check', k.id, `${k.code}: phê duyệt TUR < 2 (w = U) – ${reason}. Kết quả: ${h.labels.checkResult[k.newResult]}${changes.length ? ' (' + changes.join('; ') + ')' : ''}`.slice(0, 2000));
   flash(req, k.newResult === 'pass' ? 'success' : 'warning', `Đã phê duyệt TUR < 2. Kết quả sau khi áp w = U: ${h.labels.checkResult[k.newResult]}.${nextDue ? ` Hạn kiểm tra kế tiếp: ${h.fmtDate(nextDue)}.` : ''}`);
+  if (k.newResult === 'fail') require('../notify').checkFail(req, k.id);
   if (k.newResult === 'fail') return res.redirect(`/maintenance/new?equipment_id=${k.equipment_id}&kind=incident&from_check=${k.id}`);
   res.redirect(`/checks/${k.id}`);
 });

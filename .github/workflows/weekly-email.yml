@@ -1,0 +1,24 @@
+# F2: thứ Hai hằng tuần gọi phần mềm gửi email nhắc việc (07:07 giờ Việt Nam; 08:37 gọi lại phòng khi lần đầu lỗi).
+# Phần mềm chỉ gửi 1 lần mỗi tuần nên gọi lặp lại không gửi trùng.
+# Cần khai báo secret CRON_SECRET (Settings → Secrets and variables → Actions), giống biến CRON_SECRET trên Render.
+name: Email nhắc việc hằng tuần
+on:
+  schedule:
+    - cron: '7 0 * * 1'
+    - cron: '37 1 * * 1'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Gọi phần mềm gửi email
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: https://quan-ly-thiet-bi-ptn.onrender.com
+        run: |
+          curl -sS --retry 5 --retry-delay 20 --retry-all-errors --max-time 120 -o /dev/null "$APP_URL/healthz"
+          code=$(curl -sS --max-time 120 -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/cron/weekly")
+          cat out.json
+          test "$code" = "200"
