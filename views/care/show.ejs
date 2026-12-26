@@ -11,7 +11,8 @@
 <% if (openTq.length) { const late = openTq.some((r) => r.due_date < today); %>
 <section class="<%= late ? 'stop-banner' : 'warn-banner' %>" id="torque" role="alert"><strong><%= late ? 'QUÁ HẠN HIỆU CHUẨN MÔMEN (QF 16-22)' : 'Phải hiệu chuẩn mômen (QF 16-22) trước khi đo mẫu khách' %></strong>
   <ul><% openTq.forEach((r) => { %><li><%= r.reason %> – ngày <%= h.fmtDate(r.event_date) %>, hạn <%= h.fmtDate(r.due_date) %></li><% }) %></ul></section>
-<% if (can('release.approve')) { %><section class="card mt-3"><h2 class="card-title"><%- icon('stamp') %> Ghi đã hiệu chuẩn mômen</h2>
+<% if (viaForm) { %><p class="mt-3"><% if (can('check.create') && e.status !== 'retired') { %><a class="btn btn-primary" href="/mooney/<%= e.id %>/torque"><%- icon('plus') %> Lập biên bản QF 16-22</a><% } %> <a class="btn" href="/mooney">Xem biên bản đã lập</a></p>
+<% } else if (can('release.approve')) { %><section class="card mt-3"><h2 class="card-title"><%- icon('stamp') %> Ghi đã hiệu chuẩn mômen</h2>
   <form method="post" action="/care/torque/<%= openTq[openTq.length - 1].id %>/close"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="form-grid"><div class="field"><label for="cal_date">Ngày hiệu chuẩn</label><input id="cal_date" type="date" name="cal_date" value="<%= today %>" max="<%= today %>" required></div><div class="field"><label for="close_ref">Số biên bản QF 16-22</label><input id="close_ref" name="close_ref" maxlength="80" required></div>
       <div class="field span-2"><label for="close_note">Ghi chú</label><input id="close_note" name="close_note" maxlength="500"></div><label class="check span-2"><input type="checkbox" name="passed" value="1" required> <span>Tôi xác nhận kết quả hiệu chuẩn mômen Đạt</span></label></div>

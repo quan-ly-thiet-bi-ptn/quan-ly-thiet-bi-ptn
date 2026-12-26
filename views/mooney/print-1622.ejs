@@ -1,0 +1,37 @@
+<% const box = (x) => (x ? '☑' : '☐'), t = d.torque, s = d.speed, k = d.kit, sw = d.method === 'torque_sw', V = (x) => (x === 'pass' ? '☑ Đạt ☐ KĐ' : '☐ Đạt ☑ KĐ'), o = (x, u = '') => (x === null || x === undefined ? '………' : h.fmtNum(x)) + u;
+   const REASON = { periodic: 'Định kỳ 3 tháng', opened: 'Sau tháo khuôn / thay bi dầm U', repair: 'Sau sửa chữa', reference: 'Mẫu chuẩn không đạt' }, nm = (x) => f(x, 3);
+   const line = (key, label, rule) => { const x = t.rows[key]; return { label, rule, x }; }; %>
+<%- include('../print/_head', { docTitle: 'BIÊN BẢN HIỆU CHUẨN MÔMEN XOẮN VÀ KIỂM TRA TỐC ĐỘ RÔTO MÁY ĐO ĐỘ NHỚT MOONEY', dateText: '', noNation: true, backHref: `/mooney/records/${r.check_id}` }) %>
+<div class="f1622">
+<p class="sub">(theo HD 16-08)</p>
+<% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được Trưởng phòng duyệt.</p><% } %>
+<p>Mã thiết bị: <strong><%= eq.code %></strong> – <%= [eq.name, eq.model].filter(Boolean).join(' ') %></p>
+<p>Ngày thực hiện: <strong><%= h.fmtDate(r.date) %></strong>. Lý do: <% Object.entries(REASON).forEach(([a, l]) => { %><%= box(d.reason === a) %> <%= l %>&ensp;<% }) %></p>
+<p>Nhiệt độ mâm khi hiệu chuẩn: trên <%= o(d.temp_top) %> °C; dưới <%= o(d.temp_bottom) %> °C. Tốc độ rôto: <%= o(d.rotor) %> v/ph. Nhiệt độ phòng: <%= o(d.room_temp) %> °C</p>
+<p>Phương pháp: <%= box(!sw) %> Bộ quả cân Wallace&ensp;<%= box(sw) %> Chức năng Calibrate của phần mềm Montech</p>
+<h2>1. Chuẩn sử dụng</h2>
+<table class="print-table"><thead><tr><th>Chuẩn</th><th>Giá trị</th><th>Số GCN / tem</th><th>Hạn hiệu chuẩn</th></tr></thead><tbody>
+  <% if (k) { const cert = [k.weights.certificate_no, k.weights.label_no && k.weights.label_no !== k.weights.certificate_no ? `tem ${k.weights.label_no}` : ''].filter(Boolean).join(', '); [[k.m1_name, 'm₁', k.m1], [k.m2_name, 'm₂', k.m2]].forEach(([a, b, m]) => { %><tr><td class="left">Quả cân <%= a %> (<%= b %>)</td><td><%= h.fmtNum(m) %> g</td><td><%= cert %></td><td><%= h.fmtDate(k.weights.due_date) %></td></tr><% }) %>
+  <tr><td class="left">Tang hiệu chuẩn – bán kính hiệu dụng r</td><td><%= h.fmtNum(k.r) %> mm</td><td><% if (k.radius.measured) { %>Đo ngày <%= h.fmtDate(k.radius.measured_date) %><%= k.radius.doc_ref ? `, ${k.radius.doc_ref}` : '' %><% } else { %><strong>r tạm – chưa đo</strong><% } %></td><td>—</td></tr>
+  <% } else { %><tr><td class="left">Phần mềm hãng</td><td>—</td><td class="left" colspan="2"><strong>Xác nhận bằng phần mềm hãng, chưa liên kết chuẩn</strong>. Chứng chỉ PDF kèm theo.</td></tr><% } %>
+  <tr><td class="left">Đồng hồ bấm giây <%= d.stopwatch.code %></td><td>—</td><td><%= d.stopwatch.certificate_no || d.stopwatch.label_no || '—' %></td><td><%= h.fmtDate(d.stopwatch.due_date) %></td></tr></tbody></table>
+<h2>2. Giá trị Mooney quy chiếu</h2>
+<% if (k) { %><p>g tại PTN = <%= h.fmtNum(d.R.g) %> m/s². T₂ = (m₁ + m₂) × g × r = <%= nm(t.T2) %> N·m. MU_ref (2 quả) = T₂ / <%= h.fmtNum(d.R.mu_factor) %> = <strong><%= f(t.ref2) %> MU</strong></p>
+<p>T₁ = m₁ × g × r = <%= nm(t.T1) %> N·m. MU_ref (1 quả) = T₁ / <%= h.fmtNum(d.R.mu_factor) %> = <strong><%= f(t.ref1) %> MU</strong></p><% } else { %><p>Điểm danh định <%= f(t.final.ref) %> MU (phần mềm hãng).</p><% } %>
+<h2>3. Kết quả hiệu chuẩn mômen<%= d.d ? ` (đọc theo bậc ${h.fmtNum(d.d)} MU)` : '' %></h2>
+<table class="print-table"><thead><tr><th>Điểm đo</th><th>Lần 1</th><th>Lần 2</th><th>Lần 3</th><th>Trung bình</th><th>MU_ref</th><th>E = TB − ref</th><th>Đánh giá</th></tr></thead><tbody>
+  <% const T = f(t.T), z = f(d.R.zero_max); (sw ? [line('sw', 'Phần mềm hãng', `|E| ≤ ${T}`)] : [line('zero', 'Điểm 0 (khuôn kín rỗng, chạy)', `mỗi lần ≤ ${z}`), line('zero2', 'Điểm 0 (lắp tang, chưa treo)', ''), line('two', '2 quả cân', `|E| ≤ ${T}`), line('one', '1 quả cân (tuyến tính)', `|E| ≤ ${T}`), line('after', '2 quả cân – sau hiệu chỉnh span (nếu có)', `|E| ≤ ${T}`)]).forEach(({ label, rule, x }) => { %>
+  <tr><td class="left"><%= label %></td><% for (let i = 0; i < 3; i += 1) { %><td><%= x && x.readings[i] !== undefined ? h.fmtNum(x.readings[i]) : '—' %></td><% } %><td><%= x ? f(x.mean) : '—' %></td><td><%= x ? f(x.ref) : '—' %></td><td><%= x ? sg(x.E) : '—' %></td><td class="<%= x && rule && x.verdict === 'fail' ? 'cell-k' : '' %>"><%= rule %><% if (x && rule) { %>: <%= V(x.verdict) %><% } %></td></tr><% }) %></tbody></table>
+<% if (!sw) { %><p>Quy tắc quyết định: chấp nhận đơn giản theo giá trị đọc (HD 16-02 mục 8.3)<%= d.d ? `; d = ${h.fmtNum(d.d)} MU` : '' %>; U₀ = <%= f(t.U0) %> MU (≤ <%= f(t.T / 2) %>).</p><% } %>
+<p>Hiệu chỉnh đã thực hiện: <%= box(!d.adjust) %> Không&ensp;<%= box(!!d.adjust) %> Có<%= d.adjust ? ` – nội dung: ${d.adjust}` : '' %></p>
+<h2>4. Kiểm tra tốc độ rôto (thời gian quay <%= d.R.revs %> vòng)</h2>
+<table class="print-table"><thead><tr><th></th><th>Lần 1</th><th>Lần 2</th><th>Trung bình t (s)</th><th>n = <%= 60 * d.R.revs %> / t (v/ph)</th><th>Đánh giá (<%= s.LL.toFixed(1).replace('.', ',') %> ≤ t ≤ <%= s.UL.toFixed(1).replace('.', ',') %> s)</th></tr></thead><tbody>
+  <tr><td class="left">Thời gian <%= d.R.revs %> vòng (s)</td><td><%= h.fmtNum(s.times[0]) %></td><td><%= h.fmtNum(s.times[1]) %></td><td><%= f(s.t) %></td><td><%= f(s.n, 3) %></td><td class="<%= s.verdict === 'fail' ? 'cell-k' : '' %>"><%= V(s.verdict) %></td></tr>
+  <tr><td class="left">Tốc độ hiển thị phần mềm (148/TB)</td><td>—</td><td>—</td><td>—</td><td><%= d.sw_speed === null ? '—' : h.fmtNum(d.sw_speed) %></td><td>—</td></tr></tbody></table>
+<h2>5. Xác nhận bằng mẫu chuẩn</h2>
+<table class="print-table"><thead><tr><th>Lô mẫu chuẩn</th><th>x_chuẩn ± U_chuẩn</th><th>Giá trị đo</th><th>U_PTN</th><th>En</th><th>Đánh giá (En ≤ 1)</th></tr></thead><tbody>
+  <% en.list.forEach((x) => { %><tr><td><%= x.lot %> (<%= h.fmtDate(x.date) %>)</td><td><%= f(x.x) %> ± <%= f(x.U_ref) %></td><td><%= f(x.measured) %></td><td><%= f(x.U_lab) %></td><td><%= f(x.En) %></td><td class="<%= x.verdict === 'pass' ? '' : 'cell-k' %>"><%= V(x.verdict) %></td></tr><% }) %><% if (!en.list.length) { %><tr><td colspan="6">Chưa có kết quả<%= r.approve_note ? `. Ghi chú khi duyệt: ${r.approve_note}` : '' %></td></tr><% } %></tbody></table>
+<% (d.warnings || []).filter((w) => /Trước hiệu chỉnh|tuyến tính/.test(w)).forEach((w) => { %><p>Lưu ý: <%= w %>.</p><% }) %>
+<p><strong>KẾT LUẬN CHUNG:</strong> <%= box(r.result === 'pass') %> Đạt – tiếp tục sử dụng&ensp;<%= box(r.result === 'fail') %> Không đạt – ngừng sử dụng, lập QF 16-07</p>
+<p>Hiệu chuẩn mômen kế tiếp: <strong><%= r.result === 'pass' ? h.fmtDate(d.next_due) || '—' : 'sau khi khắc phục' %></strong></p>
+<%- include('./_print-foot') %>

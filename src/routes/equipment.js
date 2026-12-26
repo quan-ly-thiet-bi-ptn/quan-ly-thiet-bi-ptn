@@ -346,7 +346,8 @@ router.get('/equipment/:id', async (req, res, next) => {
   const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: current.points, checkIssues });
   const hasQc = !!(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active LIMIT 1", [e.id]));
   const hasCare = !!(await db.one('SELECT 1 AS x FROM maintenance_tasks WHERE equipment_id = $1 AND active LIMIT 1', [e.id]));
-  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  const hasMooney = !!(await db.one('SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = ANY($2) AND active LIMIT 1', [e.id, Object.keys(require('../check-eval').MOONEY)]));
+  res.render('equipment/show', { hasMooney, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------
@@ -546,6 +547,10 @@ router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (r
   if (a.check_id && (await db.one('SELECT ca_submitted_at FROM checks WHERE id = $1', [a.check_id])).ca_submitted_at) {
     flash(req, 'error', 'Tệp này thuộc phiếu hành động khắc phục đã gửi duyệt, không xoá được.');
     return res.redirect(`/qc/results/${a.check_id}`);
+  }
+  if (a.check_id && await db.one('SELECT 1 AS x FROM mooney_records WHERE check_id = $1', [a.check_id])) {
+    flash(req, 'error', 'Tệp này thuộc biên bản QF 16-22 / QF 16-23, không xoá được.');
+    return res.redirect(`/mooney/records/${a.check_id}`);
   }
   await db.query('DELETE FROM attachments WHERE id = $1', [a.id]);
   await filestore.remove(a);

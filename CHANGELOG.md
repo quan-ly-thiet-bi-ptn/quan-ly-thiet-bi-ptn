@@ -2,6 +2,48 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 4c – Máy Mooney: hiệu chuẩn mômen, tốc độ rôto (QF 16-22), nhiệt độ mâm (QF 16-23) (D7.5, D7.6)
+
+### Thay đổi CSDL
+Chỉ thêm, chạy lại nhiều lần an toàn: 3 bảng `mooney_kits`, `mooney_kit_radii`, `mooney_records` (đều có trong bản sao lưu), 1 cột ở `torque_requests`, nới ràng buộc cách tính của `equipment_check_items`. Rollback: `db/rollback/2026-12-26-dot-4c.sql` (tự dừng nếu đã có biên bản). **Khác các đợt trước**: nếu quay về bản 4b thì phải chạy khối rollback TRƯỚC khi bản cũ khởi động.
+
+### Đã làm
+- **Kiểm tra thiết bị → Mômen, nhiệt độ mâm**: hạn của từng máy, việc cần làm, biên bản đã lập. Việc sắp đến hạn (30 ngày), quá hạn và chờ duyệt hiện ở Tổng quan và email tuần.
+- **QF 16-22**: MU_ref tính từ khối lượng quả cân trong GCN, r và g; điểm 0, 2 quả, 1 quả, sau hiệu chỉnh span; tốc độ rôto 10 vòng. Nút **Tính thử** xem kết quả trước khi lưu.
+- **Bộ gá**: chọn đúng 2 dòng PC-1, PC-2 trong GCN; mỗi lần đo r là 1 dòng mới, giữ lịch sử. Chưa có r đo thì màn hình và bản in ghi **"r tạm – chưa đo"**.
+- **148/TB**: nhập giá trị đọc tại 100 MU, đạt khi lệch ≤ 0,5, bắt buộc kèm PDF, ghi "xác nhận bằng phần mềm hãng, chưa liên kết chuẩn".
+- **QF 16-23**: 6 thời điểm × 2 mâm, số hiệu chính và U lấy từ GCN, dải bảo vệ ± (0,5 − U), dao động, sai số chỉ thị trung bình.
+- **Chuẩn quá hạn, chưa duyệt GCN hoặc ngoài phạm vi hiệu chuẩn thì không lưu được.** Biên bản chụp lại m₁, m₂, r, g, số GCN; đổi chuẩn sau này không đổi biên bản cũ.
+- **Không đạt**: máy đỏ trên trang QR, có nút lập QF 16-07. **Duyệt**: Trưởng phòng; khi duyệt thì đóng các yêu cầu hiệu chuẩn mômen đã chọn. Nhập nhầm: huỷ có lý do, yêu cầu mở lại.
+- Kế hoạch QF 16-05 có thêm dòng mômen, tốc độ rôto (T2, T5, T8, T11) và nhiệt độ mâm (T10).
+- g, hệ số 0,083 và các giới hạn chung sửa ở **Cấu hình**; giới hạn từng máy, tháng làm, chuẩn sửa ở **Chỉ tiêu kiểm tra**.
+- **Công cụ dữ liệu → 5**: chạy thử rồi nạp 15 chỉ tiêu và 1 bộ gá.
+
+### Nghiệm thu (D7.11)
+1. Công cụ dữ liệu → 5: xem 15 chỉ tiêu, 1 bộ gá; áp dụng; mở lại thấy "Không còn gì để nạp".
+2. Trưởng phòng duyệt GCN bộ quả cân 46/TB-6,7 và duyệt mục 8.3 cho chỉ tiêu mômen của 57, 133, 159, 171/TB (hiện U₀ = 0,167).
+3. Ca 6: máy 171/TB, 2 quả 99,5 / 100 / 100 → MU_ref 99,74, TB 99,83, E +0,09, Đạt; 100,5 / 100,5 / 100 → 100,33, +0,59, Không đạt. Bấm "Tính thử" là thấy, không cần lưu.
+4. Ca 6: chuẩn hết hạn tại ngày làm → không lưu được.
+5. Ca 7: 299,8 và 300,6 s → 300,2 s, 1,999 v/ph, Đạt; 296,5 và 296,9 s → Không đạt.
+6. Ca 8 với 06/TB (± 0,28 °C): nhiệt độ thực 99,8 – 100,2 → Đạt; một lần 100,4 → Không kết luận được; sai số chỉ thị +0,3 → cảnh báo vàng. Đúng số ± 0,35 của tài liệu (U = 0,15) nằm trong unit test.
+7. Đánh dấu "Tháo khuôn vệ sinh", lập QF 16-22 Đạt, đo mẫu chuẩn, Trưởng phòng duyệt → hết báo mômen.
+8. In QF 16-22 và QF 16-23, so với biểu mẫu.
+
+### Làm khác tài liệu / cần biết
+- Duyệt QF 16-22 Đạt cần mẫu chuẩn En ≤ 1 đo sau hiệu chuẩn, trong 7 ngày. Chưa có thì Trưởng phòng phải ghi lý do; có En > 1 thì không duyệt được.
+- Điểm 0 xét từng lần đọc (± 0,5). Điểm 0 sau lắp tang chỉ ghi và cảnh báo.
+- Trước hiệu chỉnh Không đạt, sau hiệu chỉnh Đạt: kết luận Đạt, giữ cả hai bộ số và nhắc đánh giá ảnh hưởng (mục 7.10).
+- Hạn kế tiếp là ngày cuối của tháng kế hoạch tiếp theo. Nhiệt độ mâm làm tháng 10, xen giữa kỳ hiệu chuẩn bên ngoài tháng 4, nên mỗi năm 1 lần nội bộ.
+- QF 16-23 có thêm lựa chọn "Không kết luận được", chờ kiểm tra lại hoặc Trưởng phòng quyết định.
+- Biên bản QF 16-23 cũng do Trưởng phòng duyệt. Ô ký của Phụ trách thiết bị để trống, ký tay.
+- U của r tạm (0,05 mm) và ma sát ± 0,1 % là giả thiết của HD 16-08. U₀ vượt 0,25 thì không lưu được QF 16-22.
+- Độ phân giải hiển thị nhiệt độ của máy và của 06/TB đang đặt 0,1 °C, PTN kiểm tra lại.
+- Không cộng số hiệu chính của đồng hồ bấm giây.
+- Đã có chỉ tiêu mômen thì không còn ghi tay "đã hiệu chuẩn mômen" như phần 4b.
+
+### Chưa làm (phần 4d)
+- Đánh giá GCN nhiệt độ (D7.7), phần còn lại của D7.9, trang Xác nhận tính toán (D7.10).
+
 ## Đợt 4b – Máy Mooney: bảo trì hằng ngày, hiệu chuẩn mômen lại, bản in QF 16-10 (D7.3, D7.4)
 
 ### Thay đổi CSDL

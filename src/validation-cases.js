@@ -41,6 +41,21 @@ const CASES = [
     const a = D.evaluateEn({ measured: D.mean([43.2, 43.6]), assigned: 42.5, U_lab: 0.9129, U_ref: 1.4 }), b = D.evaluateEn({ measured: 62.3, assigned: 59.6, U_lab: 0.9129, U_ref: 1.6 });
     return [near('E&G: En', a.En, 0.54, 2), same('E&G', a.verdict, 'pass'), near('F&H: En', b.En, 1.47, 2), same('F&H', b.verdict, 'fail')];
   } },
+  { id: 6, name: 'Hiệu chuẩn mômen bằng quả cân', run() {
+    const M = require('./mooney'), kit = { m1: 10204.6, m2: 10204.5, U1: 0.5, U2: 0.5, k: 2, r: 41.465, Ur: 0.05, friction: 0.1 };
+    const g = (two) => M.evaluateTorque({ input: { zero: [0, 0, 0], two }, kit, T: 0.5, d: 0.5, approved83: true }), a = g([99.5, 100, 100]), b = g([100.5, 100.5, 100]);
+    return [near('MU_ref 2 quả', a.ref2, 99.74, 2), near('MU_ref 1 quả', a.ref1, 49.87, 2), near('Trung bình', a.final.mean, 99.83, 2), near('E', a.final.E, 0.09, 2), same('99,5 – 100 – 100', a.verdict, 'pass'),
+      near('Trung bình lần 2', b.final.mean, 100.33, 2), near('E lần 2', b.final.E, 0.59, 2), same('100,5 – 100,5 – 100', b.verdict, 'fail'), near('U₀', a.U0, 0.17, 2)];
+  } },
+  { id: 7, name: 'Tốc độ rôto', run() {
+    const M = require('./mooney'), g = (times) => M.evaluateSpeed({ times, LL: 297, UL: 303 }), a = g([299.8, 300.6]), b = g([296.5, 296.9]);
+    return [near('t trung bình', a.t, 300.2, 1), near('n', a.n, 1.999, 3), same('299,8 và 300,6 s', a.verdict, 'pass'), same('296,5 và 296,9 s', b.verdict, 'fail')];
+  } },
+  { id: 8, name: 'Nhiệt độ mâm', run() {
+    const M = require('./mooney'), rows = (xs, off = 0) => xs.map((x, i) => ({ t: i * 2, read: x, shown: x + off })), ok = [100, 100, 100, 100, 100, 100];
+    const g = (xs, off) => M.evaluateTemp({ set: 100, T: 0.5, U: 0.15, corrTop: 0, corrBottom: 0, top: rows(xs, off), bottom: rows(ok) });
+    return [near('Dải chấp nhận ±', g(ok).accept, 0.35, 2), same('99,8 – 100,3', g([99.8, 100, 100.1, 100.3, 100, 99.9]).verdict, 'pass'), same('Một lần 100,4', g([99.8, 100, 100.4, 100.3, 100, 99.9]).verdict, 'inconclusive'), same('Sai số chỉ thị +0,3: cảnh báo vàng', g(ok, 0.3).warnings.length, 1)];
+  } },
   { id: 10, name: 'Bảo trì – việc quá hạn và hạn hiệu chuẩn mômen lại', run() {
     const T = require('./maint-tasks'), t = { frequency: 'ngay', start_date: '2026-03-02' }, rq = [{ due_date: '2026-03-02', reason: 'Tháo khuôn vệ sinh' }];
     return [same('Việc hằng ngày chưa làm, 16:00', T.taskState(t, { today: '2026-03-02', hour: 16 }).state, 'todo'), same('Việc hằng ngày chưa làm, 17:00', T.taskState(t, { today: '2026-03-02', hour: 17 }).state, 'overdue'),

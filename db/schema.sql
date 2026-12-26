@@ -487,7 +487,7 @@ ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS start_date DATE;       
 ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS test_condition VARCHAR(200);
 
 ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_method_check;
-ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart'));
+ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart', 'torque', 'torque_sw', 'speed', 'plate_temp')); -- nới thêm ở Đợt 4c
 ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_decision_rule_check;
 ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_decision_rule_check CHECK (decision_rule IN ('simple', 'guarded', 'monitor', 'en', 'control_limits', 'xchart', 'reading_simple'));
 ALTER TABLE equipment_check_items ADD COLUMN IF NOT EXISTS n_readings INTEGER;           -- số lần đo bắt buộc mỗi lần kiểm tra
@@ -629,3 +629,51 @@ CREATE TABLE IF NOT EXISTS monthly_reviews (
   reviewed_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_monthly_reviews ON monthly_reviews (check_item_id, month, reviewed_at DESC);
+
+-- ===== Đợt 4c (26/12/2026) – D7.5, D7.6: hiệu chuẩn mômen, tốc độ rôto (QF 16-22), nhiệt độ mâm (QF 16-23) =====
+-- Chỉ THÊM bảng, thêm cột, nới ràng buộc cách tính. Hướng rollback: db/rollback/2026-12-26-dot-4c.sql.
+ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_method_check;
+ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart', 'torque', 'torque_sw', 'speed', 'plate_temp'));
+
+-- Bộ gá hiệu chuẩn mômen: 2 quả cân lấy khối lượng từ GCN của thiết bị quả cân (đúng dòng PC-1, PC-2) + tang.
+CREATE TABLE IF NOT EXISTS mooney_kits (
+  id                    SERIAL PRIMARY KEY,
+  name                  VARCHAR(160) NOT NULL,
+  weights_equipment_id  INTEGER REFERENCES equipment(id) ON DELETE SET NULL,
+  m1_name               VARCHAR(80) NOT NULL,   -- tên in trên biên bản, VD 46/TB-6
+  m1_match              VARCHAR(80) NOT NULL,   -- chữ nhận ra dòng của quả cân trong GCN, VD PC-1
+  m2_name               VARCHAR(80) NOT NULL,
+  m2_match              VARCHAR(80) NOT NULL,
+  friction              NUMERIC NOT NULL DEFAULT 0.1, -- ma sát puly, căn chỉnh dây: ± % (HD 16-08 Phụ lục 1)
+  active                BOOLEAN NOT NULL DEFAULT TRUE,
+  notes                 TEXT,
+  created_by            INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Bán kính hiệu dụng r của tang: mỗi lần đo là 1 dòng mới, không sửa, giữ lịch sử.
+CREATE TABLE IF NOT EXISTS mooney_kit_radii (
+  id             SERIAL PRIMARY KEY,
+  kit_id         INTEGER NOT NULL REFERENCES mooney_kits(id) ON DELETE CASCADE,
+  r_mm           NUMERIC NOT NULL CHECK (r_mm > 0),
+  u_mm           NUMERIC NOT NULL CHECK (u_mm >= 0),  -- U (k = 2)
+  measured       BOOLEAN NOT NULL,                    -- FALSE = r tạm theo thiết kế, chưa đo
+  measured_date  DATE,
+  doc_ref        VARCHAR(160),
+  note           VARCHAR(500),
+  created_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (NOT measured OR measured_date IS NOT NULL)
+);
+-- Biên bản QF 16-22 / QF 16-23. Kết quả chung nằm ở checks / check_values; ở đây là số đọc, chuẩn đã dùng và phê duyệt.
+-- Không sửa, không xoá: nhập nhầm thì Trưởng phòng huỷ có lý do.
+CREATE TABLE IF NOT EXISTS mooney_records (
+  check_id      INTEGER PRIMARY KEY REFERENCES checks(id) ON DELETE CASCADE,
+  form          VARCHAR(8) NOT NULL CHECK (form IN ('QF 16-22', 'QF 16-23')),
+  data          JSONB NOT NULL,
+  en            JSONB,                        -- ảnh chụp xác nhận mẫu chuẩn lúc duyệt
+  approved_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at   TIMESTAMPTZ,
+  approve_note  VARCHAR(500)
+);
+ALTER TABLE torque_requests ADD COLUMN IF NOT EXISTS close_check_id INTEGER REFERENCES checks(id) ON DELETE SET NULL;

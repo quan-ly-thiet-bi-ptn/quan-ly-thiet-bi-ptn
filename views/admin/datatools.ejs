@@ -36,5 +36,12 @@
     <p class="small muted"><%= d7b ? `Lần áp dụng gần nhất: ${h.fmtDateTime(d7b.updated_at)} – ${d7b.value.tasks} việc.` : 'Chưa áp dụng lần nào.' %></p>
     <a class="btn btn-primary" href="/data-tools/d7b"><%- icon('search') %> Chạy thử – xem danh sách</a>
   </section>
+  <section class="card">
+    <h2 class="card-title"><%- icon('gauge') %> 5. Máy Mooney: mômen, tốc độ rôto, nhiệt độ mâm (D7.9)</h2>
+    <p class="small">Tạo 3 chỉ tiêu cho mỗi máy 57, 133, 148, 159, 171/TB và bộ gá hiệu chuẩn với bán kính r tạm 41,465 mm. Không sửa dữ liệu đang có.</p>
+    <% const d7c = last['datatool.d7c']; %>
+    <p class="small muted"><%= d7c ? `Lần áp dụng gần nhất: ${h.fmtDateTime(d7c.updated_at)} – ${d7c.value.items} chỉ tiêu, ${d7c.value.kits} bộ gá.` : 'Chưa áp dụng lần nào.' %></p>
+    <a class="btn btn-primary" href="/data-tools/d7c"><%- icon('search') %> Chạy thử – xem danh sách</a>
+  </section>
 </div>
 <%- include('../partials/bottom') %>

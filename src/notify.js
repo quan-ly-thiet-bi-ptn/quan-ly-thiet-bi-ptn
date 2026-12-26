@@ -40,11 +40,11 @@ async function digest(req) {
                (k.low_tur_approved_at IS NULL AND EXISTS (SELECT 1 FROM check_values v WHERE v.check_id = k.id AND (v.params->'errors')::text LIKE '%TUR < 2 – chặn%')) AS low_tur
              FROM checks k JOIN equipment e ON e.id = k.equipment_id WHERE k.result = 'inconclusive' AND k.decision IS NULL AND k.qc_grade IS NULL ORDER BY k.performed_at`),
   ]);
-  const [qc, care] = await Promise.all([require('./qc').overview(), require('./care').overview()]);
+  const [qc, care, mooney] = await Promise.all([require('./qc').overview(), require('./care').overview(), require('./mooney-store').overview()]);
   const pending = [
     ...cals.map((c) => ({ ...c, what: 'Đánh giá hiệu chuẩn' })),
     ...checks.filter((k) => k.low_tur || k.followup === 'manager_decision').map((k) => ({ ...k, what: k.low_tur ? 'Kiểm tra: phê duyệt TUR < 2' : 'Kiểm tra: chờ Trưởng phòng quyết định' })),
-    ...qc.todo.map((t) => ({ what: `${t.what} (${t.who})`, code: t.code, name: t.name, date: '' })),
+    ...[...qc.todo, ...mooney.todo].map((t) => ({ what: `${t.what} (${t.who})`, code: t.code, name: t.name, date: '' })),
   ];
   return C.buildDigest({ today: h.todayVN(), equipment, issues, pending, care: care.late, url: appUrl(req), org: await org() });
 }

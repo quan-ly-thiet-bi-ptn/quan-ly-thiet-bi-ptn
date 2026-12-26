@@ -1,0 +1,4 @@
+<section class="card mt-4" id="mooney"><h2 class="card-title"><%- icon('gauge') %> Máy Mooney: hiệu chuẩn mômen, nhiệt độ mâm (HD 16-08)</h2>
+  <p class="small muted">Thay đổi chỉ áp dụng cho biên bản lập sau đó. Giới hạn mômen, tốc độ, nhiệt độ của từng máy sửa ở Chỉ tiêu kiểm tra.</p>
+  <form method="post" action="/settings/mooney" class="mt-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="form-grid"><% MOONEY_FIELDS.forEach(([k, label]) => { %><div class="field"><label for="mo_<%= k %>"><%= label %></label><input id="mo_<%= k %>" name="<%= k %>" value="<%= String(mr[k]).replace('.', ',') %>" inputmode="decimal" class="mono"></div><% }) %></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu quy tắc Mooney</button></div></form></section>

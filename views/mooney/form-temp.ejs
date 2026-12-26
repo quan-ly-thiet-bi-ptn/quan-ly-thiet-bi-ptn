@@ -1,0 +1,20 @@
+<%- include('../partials/top') %>
+<%- include('./_head-form') %>
+<% const v = (k) => b[k] ?? '', c = (k, i) => String([].concat(b[k] ?? [])[i] ?? ''), mins = M.minutesOf(R); %>
+<form class="card" method="post" action="/mooney/<%= m.e.id %>/temp#ketqua" enctype="multipart/form-data" novalidate><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <fieldset class="form-section"><legend>Điều kiện</legend><div class="form-grid">
+    <div class="field"><label for="performed_local">Ngày giờ kiểm tra</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= v('performed_local') %>" required></div>
+    <div class="field"><label for="set">Nhiệt độ cài đặt (°C)</label><input id="set" name="set" value="<%= v('set') %>" inputmode="decimal" class="mono"></div>
+    <div class="field"><label for="ref_id">Nhiệt kế chuẩn</label><select id="ref_id" name="ref_id"><option value="">— Chọn —</option><% refs.forEach((x) => { %><option value="<%= x.id %>"<%= String(v('ref_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %></option><% }) %></select><span class="help">Số hiệu chính và U tự lấy từ GCN còn hạn.</span></div>
+    <div class="field"><label for="room_temp">Nhiệt độ phòng (°C)</label><input id="room_temp" name="room_temp" value="<%= v('room_temp') %>" inputmode="decimal" class="mono"></div>
+    <div class="field"><label for="stable_min">Ổn định trước khi đọc (phút)</label><input id="stable_min" name="stable_min" value="<%= v('stable_min') %>" inputmode="decimal" class="mono"></div>
+    <div class="field span-2"><label for="position">Vị trí đặt cảm biến chuẩn</label><input id="position" name="position" value="<%= v('position') %>" maxlength="300" placeholder="Ví dụ: giữa khoang khuôn, đầu dò 1 áp mâm trên, đầu dò 2 áp mâm dưới"></div>
+  </div></fieldset>
+  <% [['top', 'Mâm trên (kênh 1)'], ['bottom', 'Mâm dưới (kênh 2)']].forEach(([k, l]) => { %><fieldset class="form-section mt-4"><legend><%= l %></legend>
+    <table class="table temp-table"><thead><tr><th>Phút</th><th>Hiển thị máy (°C)</th><th>Đọc chuẩn (°C)</th></tr></thead><tbody><% mins.forEach((t, i) => { %><tr><th scope="row"><%= t %></th><td><input name="<%= k %>_shown" value="<%= c(k + '_shown', i) %>" inputmode="decimal" class="mono" autocomplete="off" aria-label="<%= l %>, phút <%= t %>, hiển thị máy"></td><td><input name="<%= k %>_read" value="<%= c(k + '_read', i) %>" inputmode="decimal" class="mono" autocomplete="off" aria-label="<%= l %>, phút <%= t %>, đọc chuẩn"></td></tr><% }) %></tbody></table></fieldset><% }) %>
+  <div class="form-grid mt-3"><div class="field span-2"><label for="handling">Xử lý (nếu có)</label><textarea id="handling" name="handling" rows="2" maxlength="1000"><%= v('handling') %></textarea></div>
+    <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= v('notes') %>" maxlength="3000"></div>
+    <div class="field span-2"><label for="files">Ảnh, tệp kèm theo</label><input id="files" type="file" name="files" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></div></div>
+  <div class="form-actions"><a class="btn" href="/mooney">Huỷ</a><button class="btn" type="submit" name="action" value="preview">Tính thử</button><button class="btn btn-primary" type="submit" name="action" value="save">Lưu biên bản</button></div>
+</form>
+<%- include('../partials/bottom') %>

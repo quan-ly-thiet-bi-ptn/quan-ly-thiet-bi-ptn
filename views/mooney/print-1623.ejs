@@ -1,0 +1,25 @@
+<% const p = d.temp.plates, box = (x) => (x ? '☑' : '☐'), o = (x) => (x === null || x === undefined ? '………' : h.fmtNum(x)), T = f(d.temp.T), mk = (v) => ({ pass: '☑ Đạt ☐ KĐ', fail: '☐ Đạt ☑ KĐ', warn: '☐ Đạt ☑ KĐ', inconclusive: 'Không kết luận được' }[v]), tone = (v) => ({ fail: 'cell-k', warn: 'cell-c', inconclusive: 'cell-c' }[v] || '');
+   const quad = (x) => [f(x.shown), f(x.read), f(x.actual), sg(x.err)]; %>
+<%- include('../print/_head', { docTitle: 'BIÊN BẢN KIỂM TRA NHIỆT ĐỘ MÂM MÁY ĐO ĐỘ NHỚT MOONEY', dateText: '', noNation: true, backHref: `/mooney/records/${r.check_id}` }) %>
+<div class="f1622">
+<p class="sub">(kiểm tra nội bộ giữa hai kỳ hiệu chuẩn – HD 16-08 mục 11)</p>
+<% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được Trưởng phòng duyệt.</p><% } %>
+<p>Mã thiết bị: <strong><%= eq.code %></strong> – <%= [eq.name, eq.model].filter(Boolean).join(' ') %></p>
+<p>Ngày thực hiện: <strong><%= h.fmtDate(r.date) %></strong>. Nhiệt độ cài đặt: <strong><%= f(d.set) %> °C</strong>. Nhiệt độ phòng: <%= o(d.room_temp) %> °C</p>
+<p>Thiết bị chuẩn: <%= d.ref.name %>. Mã: <strong><%= d.ref.code %></strong>. Số GCN: <%= d.ref.certificate_no || '—' %>. Hạn HC: <%= h.fmtDate(d.ref.due_date) %></p>
+<p>Số hiệu chính của chuẩn tại điểm kiểm tra: kênh 1 (mâm trên) <%= sg(d.corr[0]) %> °C; kênh 2 (mâm dưới) <%= sg(d.corr[1]) %> °C. U_chuẩn (k = 2): <%= f(d.U_ref) %> °C</p>
+<p>Vị trí đặt cảm biến chuẩn: <%= d.position %></p>
+<p>Thời gian ổn định trước khi đọc: <%= o(d.stable_min) %> phút</p>
+<h2>1. Kết quả đo (°C)</h2>
+<table class="print-table"><thead><tr><th rowspan="2">Thời điểm (phút)</th><th colspan="4">Mâm trên</th><th colspan="4">Mâm dưới</th></tr><tr><% for (let i = 0; i < 2; i += 1) { %><th>Hiển thị máy</th><th>Đọc chuẩn</th><th>Thực = đọc + SHC</th><th>Sai số chỉ thị (HT − thực)</th><% } %></tr></thead><tbody>
+  <% p.top.rows.forEach((x, i) => { %><tr><td><%= x.t %></td><% [...quad(x), ...quad(p.bottom.rows[i])].forEach((c) => { %><td><%= c %></td><% }) %></tr><% }) %>
+  <% [['max', 'Lớn nhất'], ['min', 'Nhỏ nhất'], ['mean', 'Trung bình']].forEach(([k, l]) => { const g = (q) => ({ shown: q.st.shown[k], read: q.st.read[k], actual: q.st.actual[k], err: q.st.err[k] }); %><tr><th><%= l %></th><% [...quad(g(p.top)), ...quad(g(p.bottom))].forEach((c) => { %><td><%= c %></td><% }) %></tr><% }) %></tbody></table>
+<h2>2. Đánh giá</h2>
+<table class="print-table"><thead><tr><th class="w-crit">Tiêu chí (TCVN 6090-1)</th><th class="w-plate">Mâm trên</th><th class="w-plate">Mâm dưới</th><th>Ghi chú</th></tr></thead><tbody>
+  <tr><td class="left">Nhiệt độ thực trong cài đặt ± <%= T %> °C (mục 4.4) – dải bảo vệ: trong ± (<%= T %> − U) = ± <%= f(d.temp.accept) %> °C</td><% ['top', 'bottom'].forEach((k) => { %><td class="<%= tone(p[k].v.band) %>"><%= mk(p[k].v.band) %></td><% }) %><td>U phép kiểm tra = <%= f(d.U) %> °C</td></tr>
+  <tr><td class="left">Dao động (lớn nhất − nhỏ nhất)/2 ≤ <%= f(d.R.fluct_max) %> °C</td><% ['top', 'bottom'].forEach((k) => { %><td class="<%= tone(p[k].v.fluct) %>"><%= f(p[k].fluct) %>: <%= mk(p[k].v.fluct) %></td><% }) %><td></td></tr>
+  <tr><td class="left">|Sai số chỉ thị trung bình| ≤ <%= f(d.R.ind_max) %> °C (mục 4.5.3)</td><% ['top', 'bottom'].forEach((k) => { %><td class="<%= tone(p[k].v.ind) %>"><%= sg(p[k].st.err.mean) %>: <%= mk(p[k].v.ind) %></td><% }) %><td>Nếu &gt; <%= f(d.R.ind_max) %>: hiệu chỉnh offset / áp dụng số hiệu chính</td></tr></tbody></table>
+<p>Xử lý (nếu có): <%= d.handling || (d.warnings.length ? 'Hiệu chỉnh offset hoặc áp dụng số hiệu chính khi cài đặt.' : 'Không') %></p>
+<p><strong>KẾT LUẬN:</strong> <%= box(r.result === 'pass') %> Đạt&ensp;<%= box(r.result === 'inconclusive') %> Không kết luận được&ensp;<%= box(r.result === 'fail') %> Không đạt – ngừng sử dụng, lập QF 16-07</p>
+<% if (r.decision) { %><p>Quyết định của Trưởng phòng: <strong><%= DECISION[r.decision] %></strong>. <%= r.followup_note || '' %></p><% } %>
+<%- include('./_print-foot') %>

@@ -1,0 +1,8 @@
+<% const day = (d) => (d ? h.fmtDate(S.vnDay(d)) : ''); %>
+<table class="print-sign"><tr><td><strong>Người thực hiện</strong><div class="sign-space"></div><%= r.by_name || '' %></td><td><strong>Phụ trách thiết bị</strong><div class="sign-space"></div></td>
+  <td><strong>Trưởng phòng</strong><div class="sign-space"></div><%= r.approved_at ? r.approved_by_name || '' : '' %><% if (r.approved_at) { %><div class="small">Duyệt trên phần mềm <%= day(r.approved_at) %></div><% } %></td></tr></table>
+</div>
+    <div class="print-code"><span>In từ phần mềm Quản lý thiết bị PTN ngày <%= h.fmtDate(today) %>, biên bản số <%= r.check_id %></span><span><%= r.form %></span></div>
+  </div>
+</body>
+</html>

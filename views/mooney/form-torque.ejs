@@ -1,0 +1,36 @@
+<%- include('../partials/top') %>
+<%- include('./_head-form') %>
+<% const v = (k) => b[k] ?? '', c = (k, i) => String([].concat(b[k] ?? [])[i] ?? ''), sw = m.torque.method === 'torque_sw', T = f(m.torque.T); %>
+<form class="card" method="post" action="/mooney/<%= m.e.id %>/torque#ketqua" enctype="multipart/form-data" novalidate><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <fieldset class="form-section"><legend>Điều kiện</legend><div class="form-grid">
+    <div class="field"><label for="performed_local">Ngày giờ hiệu chuẩn</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= v('performed_local') %>" required></div>
+    <div class="field"><label for="reason">Lý do</label><select id="reason" name="reason"><% Object.entries(M.REASONS).forEach(([k, l]) => { %><option value="<%= k %>"<%= v('reason') === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+    <% [['temp_top', 'Nhiệt độ mâm trên (°C)'], ['temp_bottom', 'Nhiệt độ mâm dưới (°C)'], ['room_temp', 'Nhiệt độ phòng (°C)'], ['rotor', 'Tốc độ rôto cài đặt (v/ph)']].forEach(([k, l]) => { %><div class="field"><label for="<%= k %>"><%= l %></label><input id="<%= k %>" name="<%= k %>" value="<%= v(k) %>" inputmode="decimal" class="mono" autocomplete="off"></div><% }) %>
+  </div></fieldset>
+<% if (!sw) { %>
+  <fieldset class="form-section mt-4"><legend>1. Mômen bằng quả cân</legend>
+    <% if (kits.length > 1) { %><div class="field"><label for="kit_id">Bộ gá</label><select id="kit_id" name="kit_id"><% kits.forEach((k) => { %><option value="<%= k.id %>"<%= String(v('kit_id')) === String(k.id) ? ' selected' : '' %>><%= k.name %></option><% }) %></select></div><% } %>
+    <% if (kit && kit.ok) { const k = kit.values, r2 = M.muRef(k.m1 + k.m2, k.r, R), r1 = M.muRef(k.m1, k.r, R); %><dl class="dl mb-3"><dt>2 quả cân phải đạt</dt><dd><strong class="mono"><%= f(r2) %></strong> ± <%= T %> MU</dd><dt>1 quả cân phải đạt</dt><dd><strong class="mono"><%= f(r1) %></strong> ± <%= T %> MU</dd>
+      <dt>Quả cân</dt><dd><%= h.fmtNum(k.m1) %> g và <%= h.fmtNum(k.m2) %> g, GCN <%= kit.snap.weights.certificate_no || '—' %>, hạn <%= h.fmtDate(kit.snap.weights.due_date) %></dd><dt>Bán kính tang r</dt><dd><%= h.fmtNum(k.r) %> mm <% if (!kit.snap.radius.measured) { %><span class="badge no-dot tone-warning">r tạm – chưa đo</span><% } else { %>(đo <%= h.fmtDate(kit.snap.radius.measured_date) %>)<% } %></dd></dl>
+    <% } else { %><div class="alert alert-error"><%- icon('alert') %><span><%= kit ? kit.errors.join('; ') : 'Chưa khai báo bộ gá hiệu chuẩn mômen' %>. <a href="/mooney/kit">Mở bộ gá</a></span></div><% } %>
+    <% if (!m.torque.sec83_approved_at) { %><div class="alert alert-warning"><%- icon('alert') %><span>Trưởng phòng chưa duyệt mục 8.3 cho chỉ tiêu này, chưa lưu được. <a href="/equipment/<%= m.e.id %>/check-items">Mở chỉ tiêu kiểm tra</a></span></div><% } %>
+    <% const HINT = { zero: `Bắt buộc. Mỗi lần đọc trong ± ${f(R.zero_max)} MU.`, zero2: 'Chỉnh 0 lại nếu vượt giới hạn.', two: 'Bắt buộc.', one: '', after: 'Chỉ nhập khi có hiệu chỉnh span. Kết luận lấy theo số đọc sau hiệu chỉnh.' }; %>
+    <% ROWS.forEach(([k, l]) => { %><fieldset class="care-row"><legend><%= l %> (MU)</legend><% if (HINT[k]) { %><p class="small muted"><%= HINT[k] %></p><% } %><div class="read-row"><% for (let i = 0; i < 3; i += 1) { %><label><span class="small muted">Lần <%= i + 1 %></span><input name="<%= k %>" value="<%= c(k, i) %>" inputmode="decimal" class="mono" autocomplete="off" aria-label="<%= l %>, lần <%= i + 1 %>"></label><% } %></div></fieldset><% }) %>
+    <div class="field"><label for="adjust">Nội dung hiệu chỉnh đã thực hiện</label><input id="adjust" name="adjust" value="<%= v('adjust') %>" maxlength="1000" placeholder="Để trống nếu không hiệu chỉnh"></div>
+  </fieldset>
+<% } else { %>
+  <fieldset class="form-section mt-4"><legend>1. Mômen bằng phần mềm hãng</legend>
+    <p class="small muted">Chạy chức năng Calibrate của phần mềm, xuất chứng chỉ PDF. Ghi trên biên bản: xác nhận bằng phần mềm hãng, chưa liên kết chuẩn.</p>
+    <div class="form-grid"><div class="field"><label for="sw_value">Giá trị đọc tại <%= f(m.torque.nominal) %> MU</label><input id="sw_value" name="sw_value" value="<%= v('sw_value') %>" inputmode="decimal" class="mono"><span class="help">Đạt khi lệch không quá <%= T %> MU.</span></div>
+    <div class="field"><label for="files">Chứng chỉ PDF (bắt buộc)</label><input id="files" type="file" name="files" accept=".pdf" multiple></div></div></fieldset>
+<% } %>
+  <fieldset class="form-section mt-4"><legend>2. Tốc độ rôto: thời gian <%= R.revs %> vòng</legend>
+    <div class="form-grid"><div class="field"><label for="stopwatch_id">Đồng hồ bấm giây</label><select id="stopwatch_id" name="stopwatch_id"><option value="">— Chọn —</option><% watches.forEach((x) => { %><option value="<%= x.id %>"<%= String(v('stopwatch_id')) === String(x.id) ? ' selected' : '' %>><%= x.code %> – <%= x.name %></option><% }) %></select></div>
+    <% if (sw) { %><div class="field"><label for="sw_speed">Tốc độ hiển thị phần mềm (v/ph)</label><input id="sw_speed" name="sw_speed" value="<%= v('sw_speed') %>" inputmode="decimal" class="mono"></div><% } %></div>
+    <div class="care-row"><p class="small muted">Đạt khi trung bình từ <%= f(m.speed.lower_limit) %> đến <%= f(m.speed.upper_limit) %> s.</p><div class="read-row"><% for (let i = 0; i < 2; i += 1) { %><label><span class="small muted">Lần <%= i + 1 %> (s)</span><input name="times" value="<%= c('times', i) %>" inputmode="decimal" class="mono" autocomplete="off"></label><% } %></div></div></fieldset>
+  <div class="form-grid mt-3"><div class="field span-2"><label for="notes">Ghi chú</label><textarea id="notes" name="notes" rows="2" maxlength="3000"><%= v('notes') %></textarea></div>
+    <% if (!sw) { %><div class="field span-2"><label for="files">Ảnh, tệp kèm theo</label><input id="files" type="file" name="files" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple></div><% } %></div>
+  <p class="small muted">Sau khi lưu, đo mẫu chuẩn (En ≤ 1) để Trưởng phòng duyệt. Biên bản đã lưu không sửa được.<%= sw ? ' Tính thử xong phải chọn lại tệp PDF.' : '' %></p>
+  <div class="form-actions"><a class="btn" href="/mooney">Huỷ</a><button class="btn" type="submit" name="action" value="preview">Tính thử</button><button class="btn btn-primary" type="submit" name="action" value="save">Lưu biên bản</button></div>
+</form>
+<%- include('../partials/bottom') %>

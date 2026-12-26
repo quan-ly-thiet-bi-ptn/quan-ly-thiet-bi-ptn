@@ -75,4 +75,20 @@ router.post('/data-tools/d7b/apply', admin, async (req, res) => {
   res.redirect('/data-tools/d7b');
 });
 
+// D7.9 – phần 4c: bộ gá, chỉ tiêu mômen, tốc độ rôto, nhiệt độ mâm.
+router.get('/data-tools/d7c', admin, async (req, res) => {
+  res.render('admin/datatools-d7c', { title: 'Nạp chỉ tiêu mômen, nhiệt độ mâm (D7.9)', pre: await tools.previewMooney(), CE: require('../check-eval') });
+});
+router.post('/data-tools/d7c/apply', admin, async (req, res) => {
+  if (req.body.confirm !== 'on') { flash(req, 'error', 'Hãy đánh dấu ô xác nhận đã xem danh sách.'); return res.redirect('/data-tools/d7c'); }
+  try {
+    const r = await tools.applyMooney(req.user.id, String(req.body.fp || ''));
+    flash(req, 'success', `Đã nạp ${r.items} chỉ tiêu và ${r.kits} bộ gá.`);
+  } catch (e) {
+    if (e.status !== 409) throw e;
+    flash(req, 'error', e.message);
+  }
+  res.redirect('/data-tools/d7c');
+});
+
 module.exports = router;

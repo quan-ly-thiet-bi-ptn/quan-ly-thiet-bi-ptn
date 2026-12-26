@@ -76,6 +76,13 @@ function validateItem(x) {
   if (x.method === 'control_limits' && x.decision_rule !== 'control_limits') e.decision_rule = 'Mẫu QC dùng quy tắc giới hạn kiểm soát.';
   if ((x.method === 'xchart') !== (x.decision_rule === 'xchart')) e.decision_rule = 'Cách tính X-chart và quy tắc X-chart phải chọn cùng nhau.';
   if (x.method === 'xchart' && x.category !== 'routine') e.category = 'Mẫu QC X-chart là kiểm tra hằng ngày / mỗi lần sử dụng.';
+  if (CE.MOONEY[x.method]) {
+    if (x.decision_rule !== CE.MOONEY[x.method]) e.decision_rule = `Cách tính này dùng quy tắc "${CE.RULE_LABEL[CE.MOONEY[x.method]]}".`;
+    if (x.category !== 'periodic') e.category = 'Hiệu chuẩn mômen, tốc độ rôto, nhiệt độ mâm là kiểm tra giữa hai kỳ hiệu chuẩn.';
+    if (x.limit_mode !== (x.method === 'speed' ? 'absolute' : 'relative')) e.limit_mode = x.method === 'speed' ? 'Tốc độ rôto: nhập khoảng thời gian cho phép (giới hạn tuyệt đối).' : 'Dùng sai số cho phép (so với danh định).';
+    if (x.upper_limit === null) e.upper_limit = 'Nhập giới hạn.';
+    if (['torque_sw', 'plate_temp'].includes(x.method) && x.nominal === null) e.nominal = 'Nhập điểm danh định.';
+  }
   if (x.n_readings !== null && (x.n_readings < 1 || x.n_readings > 20)) e.n_readings = 'Từ 1 đến 20.';
   if (x.method === 'monitor' && x.decision_rule !== 'monitor') e.decision_rule = 'Chỉ tiêu theo dõi dùng quy tắc "Theo dõi".';
   if (['indication', 'setpoint'].includes(x.method) && !['simple', 'guarded', 'reading_simple'].includes(x.decision_rule)) e.decision_rule = 'Chọn quy tắc Đơn giản, Dải bảo vệ hoặc Theo giá trị đọc (phần mềm vẫn áp quy tắc chặt hơn theo TUR – D6.3).';
@@ -107,7 +114,7 @@ router.get('/equipment/:id/check-items', async (req, res, next) => {
   const e = await loadEq(req.params.id);
   if (!e) return next();
   const [items, last] = await Promise.all([CE.loadItems(db, e.id, { activeOnly: false }), itemLastDone(e.id)]);
-  items.forEach((it) => { it.last = last.get(it.id) || null; it.next = CE.nextDueOf(it.frequency, it.last, h); });
+  items.forEach((it) => { it.last = last.get(it.id) || null; it.next = CE.itemDue(it, it.last, h); });
   for (const it of items) {
     if (it.decision_rule !== 'reading_simple') continue;
     it.s83 = await CE.section83(db, it, h.todayVN());

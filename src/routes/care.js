@@ -15,6 +15,9 @@ const closeTorque = requirePerm('release.approve');  // Trưởng phòng
 const num = (v) => { const s = String(v ?? '').trim().replace(/\s+/g, '').replace(',', '.'); if (!s) return null; const x = Number(s); return Number.isFinite(x) ? x : NaN; };
 const loadEq = (id) => (/^\d+$/.test(String(id)) ? db.one('SELECT id, code, name, status FROM equipment WHERE id = $1', [id]) : null);
 
+// Máy đã có chỉ tiêu mômen, tốc độ rôto → đóng yêu cầu qua biên bản QF 16-22, không ghi tay.
+const hasTorque = async (id) => (await db.one("SELECT COUNT(DISTINCT CASE WHEN method = 'speed' THEN 1 ELSE 2 END)::int AS n FROM equipment_check_items WHERE equipment_id = $1 AND active AND method IN ('torque', 'torque_sw', 'speed')", [id])).n === 2;
+
 router.get('/care', async (req, res) => {
   res.render('care/index', { title: 'Bảo trì hằng ngày', ...(await C.overview()), T });
 });
@@ -28,6 +31,7 @@ router.post('/care/torque/:id/close', closeTorque, async (req, res, next) => {
   const stop = (m) => { flash(req, 'error', m); return res.redirect(back); };
   const date = h.dateOrNull(req.body.cal_date), ref = h.str(req.body.close_ref, 80), note = h.str(req.body.close_note, 500);
   if (r.closed_at) { flash(req, 'info', 'Yêu cầu này đã đóng.'); return res.redirect(back); }
+  if (await hasTorque(r.equipment_id)) return stop('Máy này lập biên bản QF 16-22 trên phần mềm. Yêu cầu đóng khi Trưởng phòng duyệt biên bản.');
   if (!date || date > h.todayVN()) return stop('Nhập ngày hiệu chuẩn mômen, không ở tương lai.');
   if (date < String(r.event_date).slice(0, 10)) return stop(`Ngày hiệu chuẩn phải từ ${h.fmtDate(String(r.event_date).slice(0, 10))} trở đi (sau sự kiện).`);
   if (!ref) return stop('Nhập số biên bản QF 16-22.');
@@ -154,7 +158,7 @@ async function renderDay(req, res, status, e, date, form = {}, error = null) {
     C.torqueOf(e.id), db.one("SELECT id FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active ORDER BY seq LIMIT 1", [e.id]),
   ]);
   const logBy = new Map(logs.map((l) => [l.task_id, C.fixLog(l)]));
-  res.status(status).render('care/show', { title: `Bảo trì – ${e.code}`, e, date, ...d, logBy, idle, idleDay: idle.find((x) => x.date === date) || null, recent: recent.map(C.fixLog), torque, qc, form, error, T, C });
+  res.status(status).render('care/show', { title: `Bảo trì – ${e.code}`, e, date, ...d, logBy, idle, idleDay: idle.find((x) => x.date === date) || null, recent: recent.map(C.fixLog), torque, qc, viaForm: await hasTorque(e.id), form, error, T, C });
 }
 const minDate = (req, cal) => h.addDays(h.todayVN(), can(req.user, 'maintenance.write') ? -366 : -cal.lookback_days);
 router.get('/care/:id', async (req, res, next) => {

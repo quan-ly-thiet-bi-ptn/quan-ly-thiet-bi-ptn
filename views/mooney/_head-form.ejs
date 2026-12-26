@@ -1,0 +1,4 @@
+<div class="page-head"><div><div class="breadcrumb"><a href="/mooney">Máy Mooney</a> / <a class="mono" href="/equipment/<%= m.e.id %>?tab=checks"><%= m.e.code %></a></div><h1><%= heading %></h1><p class="muted"><span class="mono"><%= m.e.code %></span> – <%= m.e.name %></p></div></div>
+<% if (ev) { %><section class="card mb-3" id="ketqua" role="status"><h2 class="card-title"><%= ev.preview ? 'Kết quả tính thử (chưa lưu)' : 'Chưa lưu được' %></h2>
+  <% if (ev.errors.length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><% [...new Set(ev.errors)].forEach((x) => { %><%= x %><br><% }) %></span></div><% } %>
+  <% if (ev.data) { %><% if (ev.verdict) { %><p>Kết luận: <span class="badge tone-<%= L.checkResultTone[ev.verdict] %>"><%= L.checkResult[ev.verdict] %></span></p><% } %><%- include('./_result', { d: ev.data }) %><% } %></section><% } %>

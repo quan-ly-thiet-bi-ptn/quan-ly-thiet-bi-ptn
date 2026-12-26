@@ -50,6 +50,7 @@
 <% } %>
 
 <% if (qcTodo.length) { %><%- include('qc/_todo', { todo: qcTodo, more: true }) %><% } %>
+<% if (mooneyTodo.length) { %><%- include('qc/_todo', { todo: mooneyTodo, more: false, heading: 'Máy Mooney: mômen, nhiệt độ mâm' }) %><% } %>
 <%- include('care/_late', { care }) %>
 <div class="grid-2">
   <section class="card card-flush">

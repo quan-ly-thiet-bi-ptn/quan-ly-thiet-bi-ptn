@@ -1,0 +1,15 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/checks">Kiểm tra thiết bị</a> / Máy Mooney</div>
+  <h1>Hiệu chuẩn mômen, nhiệt độ mâm</h1><p class="muted">Máy đo độ nhớt Mooney, theo HD 16-08.</p></div>
+  <div class="actions"><a class="btn" href="/mooney/kit"><%- icon('settings') %> Bộ gá, bán kính tang</a></div></div>
+<% if (!machines.length) { %><section class="card"><p>Chưa máy nào có chỉ tiêu mômen, tốc độ rôto hoặc nhiệt độ mâm.</p><% if (can('users.manage')) { %><a class="btn" href="/data-tools/d7c">Nạp dữ liệu ban đầu</a><% } %></section><% } else { %>
+<% if (machines.some((m) => m.torque && m.torque.method === 'torque') && !kit.ok) { %><div class="alert alert-warning"><%- icon('alert') %><span>Chưa hiệu chuẩn mômen bằng quả cân được: <%= kit.errors.join('; ') %>.</span></div><% } %>
+<% const w83 = machines.filter((m) => m.torque && m.torque.method === 'torque' && !m.torque.sec83_approved_at); if (w83.length) { %><div class="alert alert-warning"><%- icon('alert') %><span>Trưởng phòng chưa duyệt mục 8.3 cho chỉ tiêu mômen: <% w83.forEach((m, i) => { %><%= i ? ', ' : '' %><a href="/equipment/<%= m.e.id %>/check-items"><%= m.e.code %></a><% }) %>. Chưa duyệt thì chưa lưu được QF 16-22.</span></div><% } %>
+<% if (todo.length) { %><%- include('../qc/_todo', { todo, heading: 'Việc cần làm' }) %><% } %>
+<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Máy</th><th>Mômen, tốc độ rôto (QF 16-22)</th><th>Nhiệt độ mâm (QF 16-23)</th></tr></thead><tbody>
+<% const cell = (m, list, path) => { const xs = list.filter(Boolean); if (!xs.length) { %>—<% return; } const due = xs.map((x) => x.due).filter(Boolean).sort()[0], last = xs.map((x) => x.last || '').sort()[0]; %>
+  <div><% if (due) { %><span class="badge no-dot tone-<%= due < today ? 'danger' : 'neutral' %>">Hạn <%= h.fmtDate(due) %></span><% } %></div><div class="cell-sub"><%= last ? `Đạt gần nhất ${h.fmtDate(last)}` : 'Chưa làm lần nào' %></div><% if (can('check.create') && (path === 'temp' || xs.length === 2)) { %><a class="btn btn-sm" href="/mooney/<%= m.e.id %>/<%= path %>"><%- icon('plus', 14) %> Lập biên bản</a><% } %><% }; %>
+<% machines.forEach((m) => { %><tr><td><a class="cell-title mono" href="/equipment/<%= m.e.id %>?tab=checks"><%= m.e.code %></a><div class="cell-sub"><%= m.e.name %></div></td><td><% cell(m, [m.torque, m.speed], 'torque') %></td><td><% cell(m, [m.temp], 'temp') %></td></tr><% }) %>
+</tbody></table></div></section>
+<section class="card card-flush mt-3"><div class="card-head"><h2 class="card-title">Biên bản đã lập</h2></div><%- include('./_records', { records }) %></section><% } %>
+<%- include('../partials/bottom') %>

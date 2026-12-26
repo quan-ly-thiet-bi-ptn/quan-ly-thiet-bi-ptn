@@ -97,7 +97,7 @@ function planRowsFromItems(items, year) {
       : st && st.months ? plannedMonths(it.next_intermediate_check_date, st.months, year).map((m) => `T${m}`).join(', ') : (it.frequency === 'weekly' ? 'Hằng tuần' : '');
     byEq.get(it.equipment_id).lines.push({
       group: it.group_code, content: [it.name, CE.nominalText(it) && !it.name.includes(CE.nominalText(it)) ? `(${CE.nominalText(it)})` : ''].filter(Boolean).join(' '),
-      limit: lim || null, per_year: ITEM_PER_YEAR[it.frequency] || '', when, note: [it.form_code, it.ref_code || it.material_code].filter(Boolean).join(' · '),
+      limit: lim || null, per_year: CE.MOONEY[it.method] && months.length ? String(months.length) : ITEM_PER_YEAR[it.frequency] || '', when, note: [it.form_code, it.ref_code || it.material_code].filter(Boolean).join(' · '),
     });
   }
   return [...byEq.values()];

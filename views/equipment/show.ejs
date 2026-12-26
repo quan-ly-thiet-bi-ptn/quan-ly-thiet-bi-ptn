@@ -25,6 +25,7 @@
   </div>
   <div class="actions">
     <% if (canCheck) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> <%= hasQc ? 'Kiểm tra mẫu QC' : 'Ghi kết quả kiểm tra' %></a><% } %>
+    <% if (hasMooney) { %><a class="btn" href="/mooney"><%- icon('gauge') %> Mômen, nhiệt độ mâm</a><% } %>
     <% if (hasCare) { %><a class="btn" href="/care/<%= e.id %>"><%- icon('wrench') %> Bảo trì hằng ngày</a><% } %>
     <% if (features.usage_log && can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
     <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo hư</a><% } %>

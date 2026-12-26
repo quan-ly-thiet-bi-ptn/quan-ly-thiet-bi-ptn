@@ -9,7 +9,11 @@ const n = (v) => (v === null || v === undefined || v === '' ? null : (Number.isF
 const fmt = (v) => (isNum(v) ? String(Math.round(v * 1e6) / 1e6).replace('.', ',') : '—');
 
 const FREQ_LABEL = { each_use: 'Mỗi lần sử dụng', daily: 'Hằng ngày', weekly: '1 tuần', monthly: '1 tháng', '3m': '3 tháng', '6m': '6 tháng', '12m': '12 tháng', procedure: 'Theo HD' };
-const METHOD_LABEL = { indication: 'Sai số chỉ thị (E = x_chỉ thị − x_ref)', setpoint: 'Điểm cài đặt (E = x_ref − cài đặt)', monitor: 'Theo dõi (không tính U)', en: 'Mẫu chuẩn – En', control_limits: 'Mẫu QC – giới hạn kiểm soát Lmin–Lmax', xchart: 'Mẫu QC – X-chart (HD 19-01)' };
+const METHOD_LABEL = { indication: 'Sai số chỉ thị (E = x_chỉ thị − x_ref)', setpoint: 'Điểm cài đặt (E = x_ref − cài đặt)', monitor: 'Theo dõi (không tính U)', en: 'Mẫu chuẩn – En', control_limits: 'Mẫu QC – giới hạn kiểm soát Lmin–Lmax', xchart: 'Mẫu QC – X-chart (HD 19-01)',
+  torque: 'Mooney – mômen bằng quả cân (QF 16-22)', torque_sw: 'Mooney – mômen bằng phần mềm hãng (QF 16-22)', speed: 'Mooney – tốc độ rôto (QF 16-22)', plate_temp: 'Mooney – nhiệt độ mâm (QF 16-23)' };
+// Chỉ tiêu nhập ở trang riêng, không vào phiếu kiểm tra chung.
+const MOONEY = { torque: 'reading_simple', torque_sw: 'simple', speed: 'simple', plate_temp: 'guarded' };
+const OWN_PAGE = ['xchart', ...Object.keys(MOONEY)];
 const RULE_LABEL = { simple: 'Đơn giản (w = 0)', guarded: 'Dải bảo vệ (w = U)', monitor: 'Theo dõi', en: 'En ≤ 1', control_limits: 'Giới hạn kiểm soát', xchart: 'X-chart (CL ± 2σ, ± 3σ)', reading_simple: 'Theo giá trị đọc (HD 16-02 mục 8.3)' };
 
 // Số ngày / tháng tới lần kế tiếp của 1 chỉ tiêu giữa kỳ (hằng ngày / mỗi lần dùng / theo HD → không có hạn).
@@ -202,6 +206,14 @@ function nextDueOf(frequency, lastDate, h) {
   return st.days ? h.addDays(lastDate, st.days) : h.addMonths(lastDate, st.months);
 }
 
+// Hạn của 1 chỉ tiêu. Chỉ tiêu Mooney theo tháng kế hoạch QF 16-05; chưa làm lần nào thì hạn là tháng kế hoạch gần nhất tính từ hôm nay.
+function itemDue(item, last, h) {
+  if (!MOONEY[item.method]) return nextDueOf(item.frequency, last, h);
+  const M = require('./mooney');
+  if (last) return M.nextByPlan(item.plan_months, last) || nextDueOf(item.frequency, last, h);
+  return M.nextByPlan(item.plan_months, h.addDays(`${h.todayVN().slice(0, 7)}-01`, -1));
+}
+
 // Mô tả giới hạn: "± 0,5 °C", "−0,5 / +1 mg", "1,52 – 1,86 mm".
 function limitText(item) {
   const LL = n(item.lower_limit), UL = n(item.upper_limit), u = item.unit ? ` ${item.unit}` : '';
@@ -298,6 +310,11 @@ async function evaluateEntries(db, items, entries, { checkDate, approvedLowTur =
 async function section83(db, item, date) {
   const LL = n(item.lower_limit), UL = n(item.upper_limit);
   const T = isNum(LL) && isNum(UL) ? (UL - LL) / 2 : null;
+  if (item.method === 'torque') {
+    const u = await require('./mooney-store').kitU0(date);
+    if (!u.ok) return { ok: false, U0: null, T, errors: [`Mục 8.3: chưa tính được U₀ (${u.reason})`] };
+    return { U0: u.U0, T, ...D.readingSimpleAllowed({ U0: u.U0, T, approved: true }) };
+  }
   let U = null, k = 2, reason = 'chưa gắn chuẩn và chưa nhập u_khác';
   if (item.reference_equipment_id) {
     const ctx = await refContext(db, item.reference_equipment_id, date);
@@ -314,7 +331,7 @@ async function section83(db, item, date) {
 }
 
 module.exports = {
-  section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
+  MOONEY, OWN_PAGE, itemDue, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
   parseReadings, refPointsInUnit, evaluateItem, overallVerdict, reevaluateApproved, nextDueOf, limitText, nominalText,
   loadItems, refContext, materialContext, controlHistory, evaluateEntries, normUnit,
 };

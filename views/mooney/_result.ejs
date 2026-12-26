@@ -1,0 +1,12 @@
+<%# Kết quả tính: d = dữ liệu biên bản, verdict %>
+<% const tone = L.checkResultTone, lab = L.checkResult, bd = (v) => `<span class="badge no-dot tone-${tone[v]}">${lab[v]}</span>`; const t = d.torque, s = d.speed, p = d.temp && d.temp.plates; %>
+<% if (t && t.verdict) { %><div class="table-wrap"><table class="table"><thead><tr><th>Điểm đo</th><th>Số đọc</th><th>Trung bình</th><th>MU_ref</th><th>E</th><th></th></tr></thead><tbody>
+  <% [...ROWS, ['sw', 'Phần mềm hãng']].forEach(([k, label]) => { const r = t.rows[k]; if (!r) return; %><tr><td><%= label %></td><td class="mono"><%= r.readings.map((x) => h.fmtNum(x)).join(' · ') %></td><td class="mono"><%= f(r.mean) %></td><td class="mono"><%= f(r.ref) %></td><td class="mono"><%= sg(r.E) %></td><td><%- bd(r.verdict) %></td></tr><% }) %>
+  </tbody></table></div>
+  <% if (d.kit) { %><p class="small">m₁ = <%= h.fmtNum(d.kit.m1) %> g; m₂ = <%= h.fmtNum(d.kit.m2) %> g; r = <%= h.fmtNum(d.kit.r) %> mm<% if (d.r_temp) { %> <span class="badge no-dot tone-warning">r tạm – chưa đo</span><% } %>; g = <%= h.fmtNum(d.R.g) %> m/s²; U₀ = <%= f(t.U0) %> MU (giới hạn <%= f(t.T / 2) %>).</p><% } %><% } %>
+<% if (s && s.verdict) { %><p>Tốc độ rôto: trung bình <strong class="mono"><%= f(s.t) %> s</strong>, n = <span class="mono"><%= f(s.n, 3) %></span> v/ph (cho phép <%= f(s.LL) %> – <%= f(s.UL) %> s) <%- bd(s.verdict) %></p><% } %>
+<% if (p) { %><p class="small">Số hiệu chính: kênh 1 <%= sg(d.corr[0]) %> °C, kênh 2 <%= sg(d.corr[1]) %> °C; U phép kiểm tra <%= f(d.U) %> °C. Đạt khi mọi nhiệt độ thực trong <%= f(d.set) %> ± <%= f(d.temp.accept) %> °C.</p>
+  <div class="table-wrap"><table class="table"><thead><tr><th></th><th>Thực: thấp nhất – cao nhất</th><th>Trong cài đặt</th><th>Dao động</th><th>Sai số chỉ thị TB</th></tr></thead><tbody>
+  <% [['top', 'Mâm trên'], ['bottom', 'Mâm dưới']].forEach(([k, label]) => { const x = p[k]; %><tr><td><%= label %></td><td class="mono"><%= f(x.st.actual.min) %> – <%= f(x.st.actual.max) %></td><td><%- bd(x.v.band) %></td><td><span class="mono"><%= f(x.fluct) %></span> <%- bd(x.v.fluct) %></td><td><span class="mono"><%= sg(x.st.err.mean) %></span> <span class="badge no-dot tone-<%= x.v.ind === 'pass' ? 'success' : 'warning' %>"><%= x.v.ind === 'pass' ? 'Đạt' : 'Cần hiệu chỉnh' %></span></td></tr><% }) %>
+  </tbody></table></div><% } %>
+<% (d.warnings || []).forEach((w) => { %><div class="alert alert-warning"><%- icon('alert') %><span><%= w %></span></div><% }) %>

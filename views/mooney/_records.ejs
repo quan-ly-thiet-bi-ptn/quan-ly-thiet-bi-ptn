@@ -1,0 +1,4 @@
+<div class="table-wrap"><table class="table"><thead><tr><th>Ngày</th><th>Máy</th><th>Biên bản</th><th>Kết quả</th><th>Phê duyệt</th></tr></thead><tbody>
+<% if (!records.length) { %><tr class="empty-row"><td colspan="5">Chưa có biên bản.</td></tr><% } %>
+<% records.forEach((r) => { %><tr class="<%= r.cancelled_at ? 'row-muted' : '' %>"><td class="nowrap"><a href="/mooney/records/<%= r.check_id %>"><%= h.fmtDate(r.date) %></a></td><td class="mono"><%= r.code %></td><td class="nowrap"><%= r.form %></td><td><span class="badge no-dot tone-<%= r.cancelled_at ? 'neutral' : L.checkResultTone[r.result] %>"><%= r.cancelled_at ? 'Đã huỷ' : L.checkResult[r.result] %></span></td><td><%= r.cancelled_at ? '—' : r.approved_at ? `${r.approved_by_name || '—'}, ${h.fmtDate(S.vnDay(r.approved_at))}` : 'Chờ duyệt' %></td></tr><% }) %>
+</tbody></table></div>

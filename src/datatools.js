@@ -220,4 +220,36 @@ async function applyTasks(userId, fp, today) {
   });
 }
 
-module.exports = { previewTasks, applyTasks, previewD7, applyD7, convertPoint, previewCalPoints, applyCalPoints, previewD6, applyD6 };
+// D7.9 – phần 4c.
+async function previewMooney(q = db) {
+  const all = async (sql) => (q === db ? db.many(sql) : (await q.query(sql)).rows);
+  const p = require('./d7-seed').planMooney({ equipment: await all('SELECT id, code, status FROM equipment'), items: await all('SELECT equipment_id, method FROM equipment_check_items'), kits: await all('SELECT id FROM mooney_kits') });
+  return { ...p, fp: fingerprint([[p.kit.status, p.kit.r_mm, p.kit.equipment ? p.kit.equipment.id : null], ...p.rows.map((r) => [r.code, r.status, r.ref ? r.ref.id : null, JSON.stringify(r.values)])]) };
+}
+async function applyMooney(userId, fp) {
+  return db.tx(async (t) => {
+    const pre = await previewMooney(t);
+    if (pre.fp !== fp) throw Object.assign(new Error('Dữ liệu đã thay đổi so với lúc chạy thử – hãy xem lại danh sách rồi áp dụng.'), { status: 409 });
+    const log = (entity, id, text) => t.query("INSERT INTO audit_log (user_id, action, entity, entity_id, details) VALUES ($1, 'create', $2, $3, $4)", [userId, entity, id, text]);
+    let items = 0, kits = 0;
+    if (pre.kit.status === 'new') {
+      const k = pre.kit;
+      const x = (await t.query('INSERT INTO mooney_kits (name, weights_equipment_id, m1_name, m1_match, m2_name, m2_match, friction, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id', [k.name, k.equipment.id, k.m1_name, k.m1_match, k.m2_name, k.m2_match, k.friction, userId])).rows[0];
+      await t.query('INSERT INTO mooney_kit_radii (kit_id, r_mm, u_mm, measured, note, created_by) VALUES ($1, $2, $3, FALSE, $4, $5)', [x.id, k.r_mm, k.u_mm, k.note, userId]);
+      await log('mooney_kit', x.id, `Nạp D7.9 – ${k.name}, r tạm ${String(k.r_mm).replace('.', ',')} mm (chưa đo)`);
+      kits = 1;
+    }
+    for (const r of pre.rows.filter((x) => x.status === 'new')) {
+      const v = { ...r.values, equipment_id: r.equipment.id, reference_equipment_id: r.ref ? r.ref.id : null, source: 'D7.9' }, cols = Object.keys(v);
+      const seq = (await t.query('SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM equipment_check_items WHERE equipment_id = $1', [r.equipment.id])).rows[0].s;
+      const x = await t.query(`INSERT INTO equipment_check_items (seq, ${cols.join(', ')}) VALUES (${Number(seq)}, ${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`, cols.map((c) => v[c]));
+      await log('equipment_check_item', x.rows[0].id, `Nạp D7.9 – ${r.code}: ${v.name}`);
+      items += 1;
+    }
+    await t.query(`INSERT INTO settings (key, value, updated_at) VALUES ('datatool.d7c', $1, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify({ at: new Date().toISOString(), by: userId, items, kits })]);
+    return { items, kits };
+  });
+}
+
+module.exports = { previewMooney, applyMooney, previewTasks, applyTasks, previewD7, applyD7, convertPoint, previewCalPoints, applyCalPoints, previewD6, applyD6 };

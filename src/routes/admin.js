@@ -156,10 +156,26 @@ router.post('/settings/calendar', admin, async (req, res) => {
   res.redirect('/settings#calendar');
 });
 
+// D7.5, D7.6: g, hệ số MU, điểm 0, thời gian và giới hạn nhiệt độ mâm.
+const MOONEY_FIELDS = require('../mooney').FIELDS;
+router.post('/settings/mooney', admin, async (req, res) => {
+  const old = await getSetting('mooney_rules'), v = {}, bad = [];
+  for (const [k, label, lo, hi, int] of MOONEY_FIELDS) {
+    const x = Number(String(req.body[k] ?? '').trim().replace(',', '.') || NaN);
+    if (!(x >= lo && x <= hi) || (int && !Number.isInteger(x))) bad.push(`${label} (${lo} – ${hi})`); else v[k] = x;
+  }
+  if (!bad.length && v.temp_minutes % v.temp_step !== 0) bad.push('Thời gian theo dõi phải chia hết cho khoảng cách giữa 2 lần đọc');
+  if (bad.length) { flash(req, 'error', `Chưa lưu. Kiểm tra lại: ${bad.join('; ')}.`); return res.redirect('/settings#mooney'); }
+  await setSetting('mooney_rules', v);
+  await audit(req, 'update', 'settings', null, `Quy tắc máy Mooney: ${MOONEY_FIELDS.filter(([k]) => old[k] !== v[k]).map(([k, label]) => `${label}: ${old[k]} → ${v[k]}`).join('; ') || '(không đổi)'}`.slice(0, 2000));
+  flash(req, 'success', 'Đã lưu quy tắc máy Mooney.');
+  res.redirect('/settings#mooney');
+});
+
 router.get('/settings', admin, async (req, res) => {
   const gd = await filestore.status();
   const [nt, gm, nl] = await Promise.all([getSetting('notify'), gmail.status(), notify.lastResult()]);
-  res.render('admin/settings', { wc: await getSetting('work_calendar'), qr: await getSetting('qc_rules'), QC_FIELDS, nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
+  res.render('admin/settings', { wc: await getSetting('work_calendar'), qr: await getSetting('qc_rules'), QC_FIELDS, mr: await getSetting('mooney_rules'), MOONEY_FIELDS, nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
 });
 
 // ---------- Lưu tệp đính kèm trên Google Drive ----------

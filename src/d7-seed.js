@@ -74,4 +74,20 @@ function planTasks({ equipment, tasks }) {
     return list.map((t, i) => ({ ...t, code, equipment: e, seq: i + 1, status: !e || e.status === 'retired' ? 'missing' : tasks.some((x) => x.equipment_id === e.id && norm(x.name) === norm(t.name)) ? 'exists' : 'new' }));
   });
 }
-module.exports = { planTasks, planD7, MACHINES, MATERIALS, U_LAB };
+// D7.9 (phần 4c) – bộ gá và chỉ tiêu QF 16-22, QF 16-23. Chỉ tạo mới; máy đã có chỉ tiêu cùng loại (kể cả ngừng dùng) thì bỏ qua.
+const KIT = { name: 'Bộ gá hiệu chuẩn mômen Wallace', weights: '46/TB-6,7', m1_name: '46/TB-6', m1_match: 'PC-1', m2_name: '46/TB-7', m2_match: 'PC-2', friction: 0.1, r_mm: 41.465, u_mm: 0.05,
+  note: 'r tạm tính theo thiết kế (HD 16-08 Phụ lục 1); U = 0,05 mm là giả thiết. Thay bằng r đo thực tế.' };
+const base = { category: 'periodic', frequency: '3m', plan_months: '2, 5, 8, 11', reference_mode: 'interpolate', nominal: null, resolution: null, ref_resolution: null, limit_mode: 'relative' };
+const mooneyItems = (mc) => [
+  { ref: null, notes: mc.resolution ? [] : ['Phần mềm hãng, chưa liên kết chuẩn. Độ phân giải: PTN nhập'], methods: ['torque', 'torque_sw'], values: { ...base, group_code: '6d', name: 'Mômen xoắn', form_code: 'QF 16-22', unit: 'MU', lower_limit: -0.5, upper_limit: 0.5, ...(mc.resolution ? { method: 'torque', decision_rule: 'reading_simple', resolution: mc.resolution } : { method: 'torque_sw', decision_rule: 'simple', nominal: 100 }) } },
+  { ref: 'L 1', notes: [], methods: ['speed'], values: { ...base, group_code: '6e', name: 'Tốc độ rôto (thời gian 10 vòng)', form_code: 'QF 16-22', unit: 's', method: 'speed', decision_rule: 'simple', limit_mode: 'absolute', lower_limit: 297, upper_limit: 303 } },
+  { ref: '06/TB', notes: [], methods: ['plate_temp'], values: { ...base, group_code: '6f', name: 'Nhiệt độ mâm', form_code: 'QF 16-23', unit: '°C', method: 'plate_temp', decision_rule: 'guarded', frequency: '6m', plan_months: '10', nominal: 100, lower_limit: -0.5, upper_limit: 0.5, resolution: 0.1, ref_resolution: 0.1 } },
+];
+function planMooney({ equipment, items, kits }) {
+  const find = (code) => equipment.find((x) => String(x.code).replace(/\s+/g, '').toLowerCase() === code.replace(/\s+/g, '').toLowerCase()) || null;
+  const w = find(KIT.weights);
+  const rows = MACHINES.flatMap((mc) => { const e = find(mc.code); return mooneyItems(mc).map((x) => { const ref = x.ref ? find(x.ref) : null;
+    return { code: mc.code, equipment: e, ref, ref_code: x.ref, values: x.values, notes: [...x.notes, ...(x.ref && !ref ? [`Không có chuẩn mã ${x.ref}: PTN chọn sau`] : [])], status: !e || e.status === 'retired' ? 'missing' : items.some((i) => i.equipment_id === e.id && x.methods.includes(i.method)) ? 'exists' : 'new' }; }); });
+  return { kit: { ...KIT, equipment: w, status: kits.length ? 'exists' : w ? 'new' : 'missing' }, rows };
+}
+module.exports = { planMooney, KIT, planTasks, planD7, MACHINES, MATERIALS, U_LAB };

@@ -17,6 +17,8 @@ const DEFAULTS = {
   qc_rules: { ...require('./xchart').RULES },
   // D7.3: lịch làm việc và giờ nhắc việc bảo trì – sửa ở trang Cấu hình.
   work_calendar: { ...require('./maint-tasks').CALENDAR },
+  // D7.5, D7.6: g, hệ số MU, giới hạn hiệu chuẩn mômen và nhiệt độ mâm.
+  mooney_rules: { ...require('./mooney').RULES },
   // F2: email nhắc việc.
   notify: { recipients: [], weekly: true, instant: true },
   // Tính năng bật/tắt. Nhật ký sử dụng tạm ẩn – sẽ dùng lại khi thiết bị kết nối IoT (dữ liệu cũ vẫn giữ).

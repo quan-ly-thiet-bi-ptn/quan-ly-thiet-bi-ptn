@@ -50,15 +50,15 @@ function readEntries(body, items) {
 
 async function formItems(eqId, scope) {
   const every = await CE.loadItems(db, eqId);
-  const all = every.filter((x) => x.method !== 'xchart'); // mẫu QC X-chart nhập ở trang /qc
+  const all = every.filter((x) => !CE.OWN_PAGE.includes(x.method)); // mẫu QC X-chart nhập ở /qc, QF 16-22 / 16-23 ở /mooney
   const sc = scopeOf(scope, all);
-  return { all, scope: sc, items: all.filter((x) => x.category === sc), qc: every.filter((x) => x.method === 'xchart') };
+  return { all, scope: sc, items: all.filter((x) => x.category === sc), qc: every.filter((x) => x.method === 'xchart'), mooney: every.some((x) => CE.MOONEY[x.method]) };
 }
 
 async function renderItemsForm(req, res, status, eq, k, extra = {}) {
   const [refs, mats, f] = await Promise.all([referenceStandards(), activeMaterials(), formItems(eq.id, k.scope)]);
   res.status(status).render('checks/form-items', {
-    title: 'Ghi kết quả kiểm tra', eq, k, refs, mats, items: f.items, all: f.all, scope: f.scope, qc: f.qc, CE, FOLLOWUP, EN_ACTION,
+    title: 'Ghi kết quả kiểm tra', eq, k, refs, mats, items: f.items, all: f.all, scope: f.scope, qc: f.qc, mooney: f.mooney, CE, FOLLOWUP, EN_ACTION,
     errors: extra.errors || {}, today: h.todayVN(),
     evald: extra.evald ? { overall: extra.evald.overall, blockers: extra.evald.blockers, byId: Object.fromEntries(extra.evald.results.map((r) => [r.item.id, publicResult(r)])) } : null,
   });
@@ -86,7 +86,7 @@ function publicResult(r) {
 
 async function evaluateRequest(body, eq) {
   const ids = h.arr(body.item_ids).map(Number).filter((x) => Number.isInteger(x) && x > 0);
-  const items = (await CE.loadItems(db, eq.id)).filter((x) => ids.includes(x.id) && x.method !== 'xchart');
+  const items = (await CE.loadItems(db, eq.id)).filter((x) => ids.includes(x.id) && !CE.OWN_PAGE.includes(x.method));
   const performed = h.str(body.performed_local, 20) || '';
   const checkDate = /^\d{4}-\d{2}-\d{2}/.test(performed) ? performed.slice(0, 10) : h.todayVN();
   const entries = readEntries(body, items);
@@ -105,13 +105,15 @@ router.post('/checks/evaluate', requirePerm('check.create'), async (req, res) =>
 // Hạn kiểm tra giữa kỳ của thiết bị = hạn sớm nhất trong các chỉ tiêu giữa kỳ đã thực hiện (D5 #8).
 async function recomputeNextDue(t, eq, checkDate) {
   const rows = (await t.query(
-    `SELECT i.id, i.frequency, MAX((k.performed_at AT TIME ZONE '${h.TZ}')::date)::text AS last
+    `SELECT i.id, i.frequency, i.method, i.plan_months, MAX((k.performed_at AT TIME ZONE '${h.TZ}')::date)::text AS last
      FROM equipment_check_items i
      JOIN check_values v ON v.check_item_id = i.id
      JOIN checks k ON k.id = v.check_id
      WHERE i.equipment_id = $1 AND i.active AND k.cancelled_at IS NULL AND i.category = 'periodic' AND (v.verdict = 'pass' OR k.decision = 'allow')
-     GROUP BY i.id, i.frequency`, [eq.id])).rows;
-  const dues = rows.map((r) => CE.nextDueOf(r.frequency, r.last, h)).filter(Boolean).sort();
+     GROUP BY i.id`, [eq.id])).rows;
+  // Chỉ tiêu Mooney chưa làm lần nào vẫn tính hạn, để mẫu chuẩn hằng tuần không che mất hiệu chuẩn mômen.
+  const never = rows.length ? (await t.query("SELECT id, frequency, method, plan_months FROM equipment_check_items WHERE equipment_id = $1 AND active AND method = ANY($2)", [eq.id, Object.keys(CE.MOONEY)])).rows.filter((x) => !rows.some((r) => r.id === x.id)) : [];
+  const dues = [...rows, ...never].map((r) => CE.itemDue(r, r.last || null, h)).filter(Boolean).sort();
   let next = dues[0] || null;
   if (!next) {
     // Thiết bị có chỉ tiêu giữa kỳ nhưng chưa làm lần nào theo chỉ tiêu → không đổi hạn (kiểm tra hằng ngày không thay cho giữa kỳ).
@@ -220,6 +222,7 @@ router.get('/checks/:id', async (req, res, next) => {
   const k = await loadCheck(req.params.id);
   if (!k) return next();
   if (k.qc_grade) return res.redirect(`/qc/results/${k.id}`);
+  if (await db.one('SELECT 1 AS x FROM mooney_records WHERE check_id = $1', [k.id])) return res.redirect(`/mooney/records/${k.id}`);
   res.render('checks/show', { title: `Kiểm tra ${k.code} – ${h.fmtDateTime(k.performed_at)}`, k, CE, FOLLOWUP, DECISION, EN_ACTION });
 });
 
@@ -281,7 +284,8 @@ router.post('/checks/:id/decide', requirePerm('plan.approve'), async (req, res, 
     return res.redirect(`/maintenance/new?equipment_id=${k.equipment_id}&kind=incident&from_check=${k.id}`);
   }
   flash(req, 'success', `Đã ghi quyết định: ${DECISION[decision]}.`);
-  res.redirect(`/checks/${k.id}`);
+  const mr = await db.one('SELECT 1 AS x FROM mooney_records WHERE check_id = $1', [k.id]);
+  res.redirect(mr ? `/mooney/records/${k.id}` : `/checks/${k.id}`);
 });
 
 // Trạng thái sử dụng theo kết quả kiểm tra (D4.3): kết quả Không đạt / Không kết luận được còn mở
@@ -326,4 +330,4 @@ function openFromRows(rows) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { newForm, save, hasItems, openCheckIssues, openCheckIssuesMany, openFromRows, loadCheck, FOLLOWUP, DECISION });
+Object.assign(module.exports, { recomputeNextDue, newForm, save, hasItems, openCheckIssues, openCheckIssuesMany, openFromRows, loadCheck, FOLLOWUP, DECISION });

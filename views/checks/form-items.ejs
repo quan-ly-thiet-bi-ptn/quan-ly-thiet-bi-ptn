@@ -19,9 +19,10 @@
     <a class="btn btn-sm btn-ghost" href="/checks/new?equipment_id=<%= eq.id %>&legacy=1">Phiếu cũ (mẫu phiếu)</a>
   </div>
 </div>
-<% if ((hasPer && hasRou) || qc.length) { %>
+<% if ((hasPer && hasRou) || qc.length || mooney) { %>
 <nav class="tabs mb-3" aria-label="Loại kiểm tra">
   <% qc.forEach((q) => { %><a href="/qc/<%= q.id %>"><%- icon('gauge', 16) %> <%= q.name %></a><% }) %>
+  <% if (mooney) { %><a href="/mooney"><%- icon('gauge', 16) %> Mômen, nhiệt độ mâm</a><% } %>
   <% if (hasRou) { %>  <a href="?equipment_id=<%= eq.id %>&scope=routine" class="<%= scope === 'routine' ? 'is-active' : '' %>"<%- scope === 'routine' ? ' aria-current="page"' : '' %>><%- icon('clock', 16) %> Hằng ngày / mỗi lần sử dụng</a><% } %>
   <% if (hasPer) { %>  <a href="?equipment_id=<%= eq.id %>&scope=periodic" class="<%= scope === 'periodic' ? 'is-active' : '' %>"<%- scope === 'periodic' ? ' aria-current="page"' : '' %>><%- icon('calendar', 16) %> Giữa hai kỳ hiệu chuẩn</a><% } %>
 </nav>

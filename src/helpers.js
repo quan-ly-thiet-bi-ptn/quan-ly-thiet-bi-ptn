@@ -35,7 +35,7 @@ const labels = {
   role: { admin: 'Quản trị viên', manager: 'Quản lý thiết bị', approver: 'Trưởng phòng / Người phê duyệt', analyst: 'Kiểm nghiệm viên' },
   condition: { ok: 'Bình thường', issue: 'Bất thường' },
   action: { create: 'Tạo mới', update: 'Cập nhật', delete: 'Xoá', login: 'Đăng nhập', upload: 'Tải tệp lên', finish: 'Kết thúc sử dụng', password: 'Đổi mật khẩu', backup: 'Sao lưu', download: 'Tải về', restore: 'Khôi phục', export: 'Xuất dữ liệu', approve: 'Phê duyệt', release: 'Đưa trở lại sử dụng', merge: 'Gộp danh mục', migrate: 'Chuyển đổi dữ liệu', notify: 'Gửi email' },
-  entity: { equipment: 'Thiết bị', calibration: 'Hiệu chuẩn', maintenance: 'Bảo trì/Sự cố', usage: 'Nhật ký sử dụng', attachment: 'Tệp đính kèm', user: 'Người dùng', backup: 'Sao lưu', settings: 'Cấu hình', audit: 'Nhật ký hệ thống', check: 'Kiểm tra thiết bị', check_template: 'Mẫu phiếu kiểm tra', catalog: 'Danh mục', plan: 'Kế hoạch năm', maintenance_task: 'Việc bảo trì', torque_request: 'Hiệu chuẩn mômen', monthly_review: 'Xem xét tháng' },
+  entity: { equipment: 'Thiết bị', calibration: 'Hiệu chuẩn', maintenance: 'Bảo trì/Sự cố', usage: 'Nhật ký sử dụng', attachment: 'Tệp đính kèm', user: 'Người dùng', backup: 'Sao lưu', settings: 'Cấu hình', audit: 'Nhật ký hệ thống', check: 'Kiểm tra thiết bị', check_template: 'Mẫu phiếu kiểm tra', catalog: 'Danh mục', plan: 'Kế hoạch năm', maintenance_task: 'Việc bảo trì', torque_request: 'Hiệu chuẩn mômen', monthly_review: 'Xem xét tháng', mooney_kit: 'Bộ gá hiệu chuẩn mômen' },
 };
 
 // Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD.
