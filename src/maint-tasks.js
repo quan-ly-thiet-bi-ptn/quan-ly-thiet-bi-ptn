@@ -6,7 +6,7 @@ const { addDays, addMonths } = require('./helpers');
 const FREQ = { ngay: 'Hằng ngày', tuan: 'Hằng tuần', '6_thang': '6 tháng', nam: 'Hằng năm', su_kien: 'Khi có sự kiện' };
 const KIND = { tick: 'Đánh dấu', so: 'Nhập số' };
 // Lịch làm việc mặc định (PTN chốt 26/12/2026): T2–T7, nhắc sau 17:00. Sửa ở trang Cấu hình.
-const CALENDAR = { workdays: [1, 2, 3, 4, 5, 6], late_hour: 17, lookback_days: 7, holidays: [] };
+const CALENDAR = { workdays: [1, 2, 3, 4, 5], late_hour: 17, lookback_days: 7, holidays: [] };
 
 const weekday = (d) => new Date(`${d}T00:00:00Z`).getUTCDay(); // 0 = Chủ nhật
 const isHoliday = (d, cal) => (cal.holidays || []).some((x) => d >= x.from && d <= x.to);

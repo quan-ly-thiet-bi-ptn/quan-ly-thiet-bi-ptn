@@ -68,3 +68,10 @@ test('Ca 11: nội dung QF 16-10 đủ thống kê, lưới, bảo trì, En, cô
   assert.equal(buildMonth({ month: '2027-02' }).days.filter(Boolean).length, 28);
   assert.equal(initialsMap().of(''), '');
 });
+test('Mặc định làm việc T2 – T6: thứ Bảy, Chủ nhật không báo thiếu; hạn tuần rơi thứ Bảy dời sang thứ Hai', () => {
+  const dates = new Set(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']);
+  const t = { ...daily, start_date: '2026-12-21' };
+  assert.equal(S(t, { today: '2026-12-26', hour: 18, dates }).state, 'ok');
+  assert.deepEqual(S(t, { today: '2026-12-28', hour: 17, dates }).missing, ['2026-12-28']);
+  assert.equal(S({ frequency: 'tuan', start_date: '2026-12-01' }, { today: '2026-12-26', dates: new Set(['2026-12-19']) }).due, '2026-12-28');
+});

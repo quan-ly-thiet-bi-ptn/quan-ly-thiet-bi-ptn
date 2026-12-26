@@ -12,7 +12,7 @@ Chỉ thêm 5 bảng, chạy lại nhiều lần an toàn: `maintenance_tasks`, 
 - PT.TB thêm, sửa, ngừng dùng, chép danh sách việc sang máy khác. Việc đã có nhật ký thì không xoá, không đổi tần suất.
 - Ghi nhầm: huỷ dòng có lý do (người ghi trong ngày, hoặc PT.TB), dòng cũ vẫn lưu.
 - **Quá hạn**: việc hằng ngày chưa làm sau 17:00; việc hằng tuần quá 7 ngày. Hiện ở Tổng quan và email tuần.
-- **Lịch làm việc**: thứ Hai – thứ Bảy, giờ nhắc, số ngày ghi bù, ngày nghỉ lễ sửa ở **Cấu hình**. Nút "Hôm nay không sử dụng máy", đánh dấu được nhiều máy, nhiều ngày.
+- **Lịch làm việc**: thứ Hai – thứ Sáu, giờ nhắc, số ngày ghi bù, ngày nghỉ lễ sửa ở **Cấu hình**. Nút "Hôm nay không sử dụng máy", đánh dấu được nhiều máy, nhiều ngày.
 - **Hiệu chuẩn mômen lại, hạn = ngay**: sau tháo khuôn hoặc thay bi, En > 1 (chọn hiệu chuẩn mômen), mẫu QC = K, đóng phiếu sửa chữa hoặc sự cố. Trong ngày: vàng; từ hôm sau: đỏ trên trang QR và tem.
 - **Bản in QF 16-10 lần 02** (nút ở trang Mẫu QC và trang bảo trì): 7 mục, A4 ngang, theo tháng. PT.TB bấm "Đã xem xét tháng" có nhận xét; số liệu đổi sau đó thì bản in ghi rõ.
 - **Công cụ dữ liệu → 4**: chạy thử rồi nạp 45 việc cho 57, 133, 148, 159, 171/TB.
