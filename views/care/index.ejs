@@ -1,0 +1,25 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div>
+  <div class="breadcrumb"><a href="/maintenance">Bảo trì & sự cố</a> / Bảo trì hằng ngày</div>
+  <h1>Bảo trì hằng ngày, hằng tuần</h1>
+  <p class="muted">Việc hằng ngày chưa làm sẽ báo quá hạn sau <%= cal.late_hour %>:00.</p>
+</div></div>
+<% if (!machines.length) { %><section class="card"><p>Chưa có máy nào có danh sách việc bảo trì.</p><% if (can('users.manage')) { %><a class="btn" href="/data-tools/d7b">Nạp danh sách việc cho máy Mooney</a><% } %></section><% } else { %>
+<section class="card card-flush"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Máy</th><th>Hôm nay</th><th>Quá hạn</th><th></th></tr></thead><tbody>
+  <% machines.forEach((m) => { %><tr>
+    <td><a class="cell-title mono" href="/care/<%= m.id %>"><%= m.code %></a><div class="cell-sub"><%= m.name %></div></td>
+    <td><% if (!m.running) { %><span class="badge tone-<%= L.statusTone[m.status] %>"><%= L.status[m.status] %></span><% } else if (m.idle) { %><span class="badge no-dot tone-neutral">Không sử dụng máy</span><% } else if (m.todo) { %><span class="badge no-dot tone-warning">Còn <%= m.todo %> việc</span><% } else if (!m.overdue) { %><span class="badge no-dot tone-success">Đủ</span><% } else { %>—<% } %></td>
+    <td><% if (m.overdue) { %><span class="badge no-dot tone-danger"><%= m.overdue %> việc</span><% } else { %>—<% } %></td>
+    <td><div class="row-actions"><a class="btn btn-sm" href="/care/<%= m.id %>"><%- icon('checklist', 14) %> Ghi / xem</a></div></td></tr><% }) %>
+  </tbody></table></div></section>
+<div class="mt-3"><%- include('./_late', { care: { late, torque, today } }) %></div>
+<% if (can('check.create')) { %>
+<section class="card mt-3"><details><summary class="card-title">Đánh dấu nhiều máy không sử dụng (nghỉ dài ngày, máy dừng)</summary>
+  <form method="post" action="/care/idle" class="mt-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="index">
+    <div class="check-grid"><% machines.forEach((m) => { %><label class="check"><input type="checkbox" name="equipment_ids" value="<%= m.id %>"> <span class="mono"><%= m.code %></span></label><% }) %></div>
+    <div class="form-grid mt-3"><div class="field"><label for="from">Từ ngày</label><input id="from" type="date" name="from" value="<%= today %>" required></div><div class="field"><label for="to">Đến ngày</label><input id="to" type="date" name="to" value="<%= today %>"></div>
+      <div class="field span-2"><label for="reason">Lý do</label><input id="reason" name="reason" maxlength="200"></div></div>
+    <div class="form-actions"><button class="btn" type="submit">Đánh dấu không sử dụng</button></div></form></details></section><% } %>
+<% } %>
+<%- include('../partials/bottom') %>

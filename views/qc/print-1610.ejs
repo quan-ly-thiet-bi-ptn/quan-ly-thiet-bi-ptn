@@ -1,0 +1,61 @@
+<% const mt = month.split('-').reverse().join('/'), u = item.unit ? ' ' + item.unit : '', f2 = (v) => (v === null || v === undefined ? '—' : h.fmtNum(Math.round(v * 100) / 100)), f3 = (v) => h.fmtNum(Math.round(v * 1000) / 1000);
+   const D = m.days, rv = reviews[0], tone = { C: 'cell-c', K: 'cell-k' };
+   const extra = `<a class="btn" href="/qc/${item.id}/print?month=${prev}">‹ Tháng trước</a>${next <= today.slice(0, 7) ? `<a class="btn" href="/qc/${item.id}/print?month=${next}">Tháng sau ›</a>` : ''}`; %>
+<%- include('../print/_head', { docTitle: 'PHIẾU KIỂM TRA MẪU QC VÀ BẢO TRÌ HẰNG NGÀY', dateText: '', noNation: true, landscape: true, backHref: `/qc/${item.id}?month=${month}`, toolbarExtra: extra }) %>
+<p class="print-period">Tháng <%= mt %></p>
+<% if (changed) { %><p class="print-status no-print">Có số liệu được thêm hoặc huỷ sau lần xem xét gần nhất. PT.TB cần xem xét lại.</p><% } %>
+<div class="f1610">
+<table class="print-table"><tbody>
+  <tr><th class="w-label">Thiết bị</th><td class="left"><%= eq.code %> – <%= [eq.name, eq.model].filter(Boolean).join(' ') %></td><th class="w-label">Chỉ tiêu / điều kiện</th><td class="left"><%= item.name %><%= limits[0] && limits[0].test_condition ? ' – ' + limits[0].test_condition : '' %></td></tr>
+  <% if (!limits.length) { %><tr><th>Mẫu QC</th><td class="left" colspan="3">Chưa có lô được duyệt giới hạn trong tháng.</td></tr><% } %>
+  <% limits.forEach((l) => { const b = X.bands({ CL: l.cl, sigma: l.sigma }, l.rules || R), k = l.rules || R; %><tr><th>Mẫu QC</th><td class="left">Lô <%= l.lot_code %><%= l.start_date ? ` (bắt đầu dùng ${h.fmtDate(String(l.start_date).slice(0, 10))})` : '' %></td><th>Giới hạn kiểm soát</th>
+    <td class="left">CL = <%= f2(l.cl) %><%= u %> (<%= (l.initial || []).length %> mẫu ban đầu); σ = <%= f3(l.sigma) %><%= u %> (<%= X.sigmaSourceText(l) %>); cảnh báo ± <%= k.warn_k %>σ = <%= f2(b.warnLow) %> – <%= f2(b.warnHigh) %>; hành động ± <%= k.action_k %>σ = <%= f2(b.actLow) %> – <%= f2(b.actHigh) %><%= u %>. Trạng thái: <strong><%= l.status === 'tam' ? 'TẠM' : 'CHÍNH THỨC' %></strong> – <%= l.approved_by_name || '—' %> duyệt <%= h.fmtDate(Q.vnDay(l.approved_at)) %></td></tr><% }) %>
+</tbody></table>
+
+<h2>1. Biểu đồ kiểm soát giá trị đơn (X-chart)</h2>
+<% if (svg) { %><div class="f1610-chart"><%- svg %></div><p class="note">Vuông = K; hình thoi = C; nét đứt = ± <%= R.warn_k %>σ; nét liền ngoài = ± <%= R.action_k %>σ; vạch đứng = chuyển lô.</p><% } else { %><p>Chưa có kết quả trong tháng.</p><% } %>
+
+<h2>2. Kết quả đo mẫu QC</h2>
+<table class="print-table grid31"><thead><tr><th class="g-label">Ngày</th><% for (let i = 1; i <= 31; i += 1) { %><th><%= i %></th><% } %></tr></thead><tbody>
+  <tr><th class="g-label">Giá trị đo<%= u ? ` (${item.unit})` : '' %></th><% m.grid.forEach((g) => { %><td><% if (!g.cells.length && g.idle) { %>–<% } %><% g.cells.forEach((c) => { %><div><%= c.value %></div><% }) %></td><% }) %></tr>
+  <tr><th class="g-label">Đánh giá (Đ / C / K)</th><% m.grid.forEach((g) => { const w = g.cells.some((c) => c.grade === 'K') ? 'K' : g.cells.some((c) => c.grade === 'C') ? 'C' : ''; %><td class="<%= tone[w] || '' %>"><% g.cells.forEach((c) => { %><div><%= c.letter %></div><% }) %></td><% }) %></tr>
+  <tr><th class="g-label">Đo thêm <%= R.extra_n %> mẫu khi C</th><% m.grid.forEach((g) => { %><td><% g.cells.forEach((c) => { if (c.extra) { %><div><%= c.extra %></div><% } }) %></td><% }) %></tr>
+  <tr><th class="g-label">Người thực hiện</th><% m.grid.forEach((g) => { %><td><%= g.who %></td><% }) %></tr>
+</tbody></table>
+<p class="note">Đ: đạt (trong ± <%= R.warn_k %>σ); C: cảnh báo (ngoài ± <%= R.warn_k %>σ, trong ± <%= R.action_k %>σ, hoặc vi phạm quy tắc xu hướng); K: không đạt (ngoài ± <%= R.action_k %>σ, hoặc có mẫu đo thêm ngoài ± <%= R.warn_k %>σ). Khi C ngoài ± <%= R.warn_k %>σ: đo thêm <%= R.extra_n %> mẫu QC, tất cả trong ± <%= R.warn_k %>σ thì tiếp tục; C do xu hướng: tìm nguyên nhân, ghi xử lý. Khi K: ngừng đo mẫu khách, không đo lại để lấy kết quả đạt. Quy tắc xu hướng: 2/3 điểm liên tiếp ngoài ± <%= R.warn_k %>σ cùng phía; <%= R.run_n %> điểm liên tiếp cùng phía CL (HD 19-01 mục 9). Hai giá trị trong một ô: đo 2 lần trong ngày.</p>
+<table class="print-table"><thead><tr><th>Thống kê tháng</th><th>Số lần đo n</th><th>Trung bình</th><th>Độ lệch chuẩn s</th><th>Số điểm C</th><th>Số điểm K</th><th class="w-wide">Xử lý</th></tr></thead><tbody>
+  <% (m.stats.length ? m.stats : [{ lot: '', n: 0, mean: '', s: '', C: 0, K: 0, handling: [] }]).forEach((s) => { %><tr><td><%= s.lot ? 'Lô ' + s.lot : '' %></td><td><%= s.n %></td><td><%= s.mean %></td><td><%= s.s %></td><td><%= s.C %></td><td><%= s.K %></td><td class="left"><% s.handling.forEach((x) => { %><div><%= x %></div><% }) %></td></tr><% }) %></tbody></table>
+
+<h2>3. Bảo trì hằng ngày</h2>
+<table class="print-table grid31"><thead><tr><th class="g-label">Ngày</th><% for (let i = 1; i <= 31; i += 1) { %><th><%= i %></th><% } %></tr></thead><tbody>
+  <% if (!m.daily.length) { %><tr><td class="left" colspan="32">Máy chưa có danh sách việc hằng ngày.</td></tr><% } %>
+  <% m.daily.forEach((r) => { %><tr><th class="g-label"><%= r.name %></th><% r.cells.forEach((c) => { %><td class="<%= c.bad ? 'cell-k' : '' %>"><%= c.text %></td><% }) %></tr><% }) %>
+  <% if (m.daily.length) { %><tr><th class="g-label">Người thực hiện</th><% m.dailyWho.forEach((w) => { %><td><%= w %></td><% }) %></tr><% } %></tbody></table>
+<p class="note">✓: đã làm, bình thường; ✗: bất thường (xem mục 7)<%= m.hasIdle ? '; –: không sử dụng máy' : '' %>.</p>
+
+<h2>4. Bảo trì hằng tuần</h2>
+<table class="print-table"><thead><tr><th class="w-task">Công việc</th><% ['1–7', '8–14', '15–21', '22–28', '29–31'].forEach((x, i) => { %><th>Tuần <%= i + 1 %> (ngày <%= x %>)</th><% }) %></tr></thead><tbody>
+  <% m.weekly.forEach((r) => { %><tr><td class="left"><%= r.name %></td><% r.cells.forEach((c) => { %><td class="<%= c.bad ? 'cell-k' : '' %>"><%= c.text %></td><% }) %></tr><% }) %>
+  <tr><td class="left">Mẫu chuẩn – En lớn nhất (mục 5)</td><% m.enMax.forEach((c) => { %><td class="<%= c.bad ? 'cell-k' : '' %>"><%= c.text %></td><% }) %></tr>
+  <tr><td class="left">Người thực hiện</td><% m.weeklyWho.forEach((w) => { %><td><%= w %></td><% }) %></tr></tbody></table>
+
+<h2>5. Kiểm tra mẫu chuẩn (HD 16-02 mục 8.4; HD 19-01)</h2>
+<p><% if (m.enInfo.length) { %>Lô mẫu chuẩn: <%= m.enInfo.join('; ') %>. U_PTN (k = 2) = <%= m.uLab %><%= u %>. <% } %>En = |x_TB − x_chuẩn| / √(U_PTN² + U_chuẩn²); Đạt khi En ≤ 1.</p>
+<table class="print-table"><thead><tr><th>Ngày</th><th>Mẫu (x_chuẩn ± U_chuẩn)</th><% for (let i = 1; i <= m.nRead; i += 1) { %><th>Lần <%= i %></th><% } %><th>x_TB</th><th>x_TB − x_chuẩn</th><th>En</th><th>Đánh giá</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead><tbody>
+  <% m.enRows.forEach((r) => { %><tr><td><%= r.date %></td><td class="left"><%= r.material %></td><% r.readings.forEach((x) => { %><td><%= x %></td><% }) %><td><%= r.mean %></td><td><%= r.dev %></td><td><%= r.En %></td><td class="<%= r.verdict === 'K' ? 'cell-k' : '' %>"><%= r.verdict === 'K' ? 'Không đạt' : 'Đ' %></td><td><%= r.who %></td><td class="left"><%= r.notes %></td></tr><% }) %>
+  <% if (!m.enRows.length) { %><tr><td colspan="<%= 8 + m.nRead %>">Không có kết quả trong tháng.</td></tr><% } %></tbody></table>
+<p class="note">Khi En &gt; 1: vệ sinh rôto, khuôn, đo lại; vẫn En &gt; 1 thì hiệu chuẩn mômen (QF 16-22), kiểm tra nhiệt độ mâm (QF 16-23); không khắc phục được thì ngừng sử dụng, lập QF 16-07.</p>
+
+<h2>6. Công việc định kỳ / đột xuất trong tháng</h2>
+<table class="print-table"><thead><tr><th>Ngày</th><th class="w-wide">Nội dung</th><th>Hiệu chuẩn mômen lại (QF 16-22)</th><th>Người thực hiện / đơn vị</th></tr></thead><tbody>
+  <% m.jobs.forEach((j) => { %><tr><td><%= j.date %></td><td class="left"><%= j.text %></td><td><%= j.torque %></td><td><%= j.who %></td></tr><% }) %><% if (!m.jobs.length) { %><tr><td colspan="4">Không có.</td></tr><% } %></tbody></table>
+
+<section class="f1610-review"><h2>7. Xem xét</h2>
+<table class="print-table"><thead><tr><th>Bất thường / phiếu báo hư QF 16-07</th><th>Nhận xét của Phụ trách thiết bị</th><th>Phụ trách thiết bị (ký, ngày)</th></tr></thead><tbody>
+  <tr><td class="left"><% m.abnormal.forEach((x) => { %><div><%= x %></div><% }) %><%= m.abnormal.length ? '' : 'Không' %></td><td class="left pre"><%= rv ? rv.comment : '' %></td><td class="sign-cell"><% if (rv) { %>Đã xem xét<br><strong><%= rv.by || '—' %></strong><br><%= h.fmtDate(Q.vnDay(rv.reviewed_at)) %><% if (changed) { %><br><em>(số liệu có thay đổi sau ngày này)</em><% } %><% } %></td></tr></tbody></table>
+<% if (m.legend.length) { %><p class="note">Người thực hiện: <%= m.legend.map(([a, b]) => `${a} = ${b}`).join('; ') %>.</p><% } %></section>
+</div>
+    <div class="print-code"><span>In từ phần mềm Quản lý thiết bị PTN ngày <%= h.fmtDate(today) %></span><span>TT 16 – QF 16-10 – Lần ban hành 02</span></div>
+  </div>
+</body>
+</html>

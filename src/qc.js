@@ -24,7 +24,7 @@ const itemsOf = (equipmentId) => db.many(`SELECT id, name FROM equipment_check_i
 
 async function limitsFor(itemId) {
   const rows = await db.many(
-    `SELECT l.*, m.code AS lot_code, m.lot_no, m.expiry_date, m.active AS lot_active, m.start_date, c.full_name AS created_by_name, a.full_name AS approved_by_name
+    `SELECT l.*, m.code AS lot_code, m.lot_no, m.expiry_date, m.active AS lot_active, m.start_date, m.test_condition, c.full_name AS created_by_name, a.full_name AS approved_by_name
      FROM qc_limits l JOIN reference_materials m ON m.id = l.lot_id LEFT JOIN users c ON c.id = l.created_by LEFT JOIN users a ON a.id = l.approved_by
      WHERE l.check_item_id = $1 ORDER BY l.approved_at NULLS LAST, l.id`, [itemId]);
   rows.forEach((l) => { for (const c of ['cl', 'sigma', 'mr_bar', 'initial_sd']) l[c] = n(l[c]); });

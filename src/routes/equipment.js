@@ -345,7 +345,8 @@ router.get('/equipment/:id', async (req, res, next) => {
   const checkIssues = await require('./checks-items').openCheckIssues(e.id);
   const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: current.points, checkIssues });
   const hasQc = !!(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active LIMIT 1", [e.id]));
-  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, hasQc, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  const hasCare = !!(await db.one('SELECT 1 AS x FROM maintenance_tasks WHERE equipment_id = $1 AND active LIMIT 1', [e.id]));
+  res.render('equipment/show', { title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------

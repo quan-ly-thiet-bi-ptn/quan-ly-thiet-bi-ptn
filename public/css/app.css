@@ -486,3 +486,37 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .xchart .xc-hit { fill: transparent; }
 .xchart a:focus-visible .xc-hit { stroke: #1e1b3a; stroke-width: 2; }
 @media print { .xchart { min-width: 0; } }
+
+/* D7.3 – bảo trì hằng ngày */
+.care-days { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-4) 0; }
+.care-row { border: 0; border-top: 1px solid var(--color-border); margin: 0; padding: var(--space-3) 0; min-width: 0; }
+.care-row > legend { float: left; width: 100%; font-weight: 600; padding: 0; margin-bottom: 6px; }
+.care-row > legend + * { clear: both; }
+.care-row p { margin: 0 0 6px; }
+.care-opts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: 8px; align-items: center; }
+.care-opt { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; }
+.care-opt input { width: 18px; height: 18px; accent-color: var(--color-primary); }
+.care-opt:has(input:checked) { border-color: var(--color-primary); background: #f3f1fe; }
+.care-opt.is-bad:has(input:checked) { border-color: var(--tone-danger-bd); background: var(--tone-danger-bg); }
+.care-num { width: 120px; min-height: 44px; font-size: 1.15rem; }
+.care-row > input { width: 100%; }
+.care-cancel { display: flex; gap: 8px; margin-top: 6px; }
+.care-cancel input { flex: 1; min-width: 0; }
+
+/* D7.4 – QF 16-10 lần 02 */
+.f1610 { font-size: 11.5px; }
+.f1610 h2 { font-size: 13px; margin: 12px 0 4px; font-family: inherit; break-after: avoid; }
+.f1610 .note { font-size: 10.5px; font-style: italic; margin: 3px 0 0; }
+.f1610 .print-table { margin: 4px 0; font-size: 11px; }
+.f1610 .print-table tr { break-inside: avoid; }
+.f1610 .w-label { width: 9%; } .f1610 .w-wide { width: 42%; } .f1610 .w-task { width: 24%; }
+.f1610 .grid31 { table-layout: fixed; }
+.f1610 .grid31 th, .f1610 .grid31 td { padding: 2px 0; font-size: 9.5px; overflow-wrap: anywhere; }
+.f1610 .grid31 .g-label { width: 118px; text-align: left; padding: 2px 4px; font-size: 10.5px; }
+.f1610 .cell-c { background: #fde9b8 !important; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.f1610 .cell-k { background: #f8c4c4 !important; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.f1610 .sign-cell { height: 70px; }
+.f1610-chart { break-inside: avoid; }
+.f1610-chart .xchart { max-height: 78mm; min-width: 0; }
+.f1610-review { break-inside: avoid; }
+@media screen and (max-width: 1100px) { .landscape .print-page:has(.f1610) { overflow-x: auto; } .f1610 { min-width: 1000px; } }

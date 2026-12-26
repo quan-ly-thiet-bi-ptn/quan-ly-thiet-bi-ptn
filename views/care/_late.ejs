@@ -1,0 +1,10 @@
+<% if (care.late.length || care.torque.length) { %>
+<section class="card card-flush mb-3">
+  <div class="card-head"><h2 class="card-title"><%- icon('wrench') %> Bảo trì: việc chưa làm</h2><a class="btn btn-sm btn-ghost" href="/care">Xem bảo trì hằng ngày</a></div>
+  <% if (care.torque.length) { %><h3 class="list-group-title">Hiệu chuẩn mômen lại (QF 16-22)</h3><%- include('./_torque', { list: care.torque, today: care.today, link: true }) %><% } %>
+  <% if (care.late.length) { %><h3 class="list-group-title">Quá hạn</h3>
+  <ul class="list"><% care.late.slice(0, 15).forEach((x) => { %>
+    <li><div class="list-main"><a class="cell-title mono" href="/care/<%= x.equipment_id %>"><%= x.code %></a> <span><%= x.task %></span><div class="cell-sub"><%= x.freq %> · <%= x.detail %></div></div></li><% }) %>
+    <% if (care.late.length > 15) { %><li><a href="/care">Còn <%= care.late.length - 15 %> việc nữa</a></li><% } %></ul><% } %>
+</section>
+<% } %>

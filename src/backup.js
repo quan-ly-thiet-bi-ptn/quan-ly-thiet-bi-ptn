@@ -11,7 +11,8 @@ const VERSION = 1;
 // Thứ tự chèn khi khôi phục (bảng cha trước). Không sao lưu sessions và backups.
 const TABLES = [
   'users', 'catalog_items', 'check_templates', 'check_template_items', 'equipment', 'calibrations', 'calibration_points',
-  'maintenance', 'usage_logs', 'reference_materials', 'equipment_check_items', 'qc_limits', 'checks', 'check_values', 'attachments', 'plan_approvals', 'audit_log', 'settings',
+  'maintenance', 'usage_logs', 'reference_materials', 'equipment_check_items', 'qc_limits', 'checks', 'check_values', 'attachments', 'plan_approvals',
+  'maintenance_tasks', 'maintenance_task_logs', 'equipment_idle_days', 'torque_requests', 'monthly_reviews', 'audit_log', 'settings',
 ];
 const AUTO_KEEP = Number(process.env.BACKUP_KEEP || 4);
 const AUTO_DAYS = Number(process.env.BACKUP_EVERY_DAYS || 7);

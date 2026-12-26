@@ -210,6 +210,7 @@ router.post('/checks/:id/delete', requirePerm('check.manage'), async (req, res, 
   if (!k) return next();
   if (k.qc_grade) { flash(req, 'error', 'Kết quả mẫu QC không xoá được. Nhập nhầm thì Trưởng phòng huỷ kết quả, có ghi lý do.'); return res.redirect(`/qc/results/${k.id}`); }
   await db.query('DELETE FROM checks WHERE id = $1', [k.id]);
+  await require('../care').withdrawTorque(req, 'en', k.id, 'Phiếu kiểm tra bị xoá');
   await audit(req, 'delete', 'check', k.id, `${k.code}: ${h.fmtDateTime(k.performed_at)} – ${h.labels.checkResult[k.result]}`);
   flash(req, 'success', 'Đã xoá kết quả kiểm tra.');
   res.redirect(`/equipment/${k.equipment_id}?tab=checks`);
@@ -271,7 +272,10 @@ router.get('/checks/:id/print', async (req, res, next) => {
     `SELECT k.*, u.full_name AS performed_by_name, t.title AS tpl_title FROM checks k
      LEFT JOIN users u ON u.id = k.performed_by LEFT JOIN check_templates t ON t.id = k.template_id WHERE k.id = $1`, [req.params.id]);
   if (!k) return next();
-  if (k.qc_grade) return res.redirect(`/qc/results/${k.id}`); // bản in QF 16-10 làm ở phần 4b
+  if (k.qc_grade) {
+    const v = await db.one('SELECT check_item_id FROM check_values WHERE check_id = $1 LIMIT 1', [k.id]);
+    return res.redirect(`/qc/${v.check_item_id}/print?month=${h.tsToLocalInput(k.performed_at).slice(0, 7)}`);
+  }
   const byItems = await db.one('SELECT 1 AS x FROM check_values WHERE check_id = $1 AND check_item_id IS NOT NULL LIMIT 1', [k.id]);
   if (byItems) {
     const full = await itemsForm.loadCheck(k.id);

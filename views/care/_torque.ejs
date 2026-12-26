@@ -1,0 +1,7 @@
+<%# Yêu cầu hiệu chuẩn mômen còn mở. Biến: list, today, link (hiện tên máy) %>
+<ul class="list">
+  <% list.forEach((r) => { const late = r.due_date < today; %>
+    <li><div class="list-main"><% if (locals.link) { %><a class="cell-title mono" href="/care/<%= r.equipment_id %>#torque"><%= r.code %></a> <% } %><span><%= r.reason %></span><div class="cell-sub">Phát sinh <%= h.fmtDate(r.event_date) %> · hạn <%= h.fmtDate(r.due_date) %></div></div>
+      <span class="badge no-dot tone-<%= late ? 'danger' : 'warning' %>"><%= late ? 'Quá hạn – không đo mẫu' : 'Làm trước khi đo mẫu khách' %></span></li>
+  <% }) %>
+</ul>

@@ -25,6 +25,7 @@
   </div>
   <div class="actions">
     <% if (canCheck) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> <%= hasQc ? 'Kiểm tra mẫu QC' : 'Ghi kết quả kiểm tra' %></a><% } %>
+    <% if (hasCare) { %><a class="btn" href="/care/<%= e.id %>"><%- icon('wrench') %> Bảo trì hằng ngày</a><% } %>
     <% if (features.usage_log && can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
     <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo hư</a><% } %>
     <a class="btn" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer') %> In tem QR</a>
@@ -36,6 +37,9 @@
 <% if (ics === 'overdue') { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn kiểm tra giữa kỳ</strong> (<%= h.fmtDate(e.next_intermediate_check_date) %>).</span></div>
 <% } %>
+<% use.stop.filter((x) => x.startsWith('Quá hạn hiệu chuẩn mômen')).forEach((x) => { %>
+  <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>KHÔNG SỬ DỤNG.</strong> <%= x %>. <a href="/care/<%= e.id %>#torque">Xem</a></span></div>
+<% }) %>
 <% if (cs === 'overdue') { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn hiệu chuẩn</strong> (<%= h.fmtDate(e.next_calibration_date) %>). Không sử dụng cho phép thử cho đến khi được hiệu chuẩn lại.</span></div>
 <% } %>

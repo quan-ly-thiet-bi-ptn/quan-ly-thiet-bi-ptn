@@ -197,4 +197,27 @@ async function applyD7(userId, fp) {
   });
 }
 
-module.exports = { previewD7, applyD7, convertPoint, previewCalPoints, applyCalPoints, previewD6, applyD6 };
+// ---------- 4. D7.3 (phần 4b): danh sách việc bảo trì của 5 máy Mooney ----------
+async function previewTasks(q = db) {
+  const all = async (sql) => (q === db ? db.many(sql) : (await q.query(sql)).rows);
+  const rows = require('./d7-seed').planTasks({ equipment: await all('SELECT id, code, status FROM equipment'), tasks: await all('SELECT equipment_id, name FROM maintenance_tasks') });
+  return { rows, fp: fingerprint(rows.map((r) => [r.code, r.name, r.frequency, r.input_kind, r.unit, r.needs_torque_cal, r.status])) };
+}
+async function applyTasks(userId, fp, today) {
+  return db.tx(async (t) => {
+    const pre = await previewTasks(t);
+    if (pre.fp !== fp) throw Object.assign(new Error('Dữ liệu đã thay đổi so với lúc chạy thử – hãy xem lại danh sách rồi áp dụng.'), { status: 409 });
+    let n = 0;
+    for (const r of pre.rows.filter((x) => x.status === 'new')) {
+      const x = await t.query('INSERT INTO maintenance_tasks (equipment_id, name, frequency, input_kind, unit, seq, needs_torque_cal, start_date, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
+        [r.equipment.id, r.name, r.frequency, r.input_kind, r.unit, r.seq, r.needs_torque_cal, today, userId]);
+      await t.query("INSERT INTO audit_log (user_id, action, entity, entity_id, details) VALUES ($1, 'create', 'maintenance_task', $2, $3)", [userId, x.rows[0].id, `Nạp D7.3 – ${r.code}: ${r.name}`]);
+      n += 1;
+    }
+    await t.query(`INSERT INTO settings (key, value, updated_at) VALUES ('datatool.d7b', $1, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify({ at: new Date().toISOString(), by: userId, tasks: n })]);
+    return n;
+  });
+}
+
+module.exports = { previewTasks, applyTasks, previewD7, applyD7, convertPoint, previewCalPoints, applyCalPoints, previewD6, applyD6 };

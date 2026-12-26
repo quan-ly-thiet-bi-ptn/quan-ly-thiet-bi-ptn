@@ -6,7 +6,7 @@
     <h1><%= item.name %> – <span class="mono"><%= item.code %></span></h1>
     <p class="muted"><%= item.eq_name %><%= item.form_code ? ' · ' + item.form_code : '' %></p>
   </div>
-  <div class="actions"><% if (canEnter) { %><a class="btn" href="/qc/<%= item.id %>/limits/new"><%- icon('plus') %> Lập giới hạn lô mới</a><% } %></div>
+  <div class="actions"><a class="btn" href="/qc/<%= item.id %>/print?month=<%= month || h.todayVN().slice(0, 7) %>"><%- icon('printer') %> In QF 16-10</a><% if (canEnter) { %><a class="btn" href="/qc/<%= item.id %>/limits/new"><%- icon('plus') %> Lập giới hạn lô mới</a><% } %></div>
 </div>
 <% if (siblings.length > 1 || hasPeriodic) { %>
 <nav class="tabs mb-3" aria-label="Loại kiểm tra">
@@ -67,6 +67,11 @@
     <% }) %>
     </tbody>
   </table></div>
+</section>
+
+<section class="card mt-3" id="review"><h2 class="card-title"><%- icon('check') %> Xem xét tháng <%= rmonth.split('-').reverse().join('/') %></h2>
+  <% if (reviews.length) { const r = reviews[0]; %><p>Đã xem xét: <strong><%= r.by || '—' %></strong>, <%= h.fmtDateTime(r.reviewed_at) %>. <%= r.comment %></p><% if (reviews.length > 1) { %><p class="small muted">Đã xem xét <%= reviews.length %> lần, bản in dùng lần mới nhất.</p><% } %><% } else { %><p class="muted">Chưa xem xét. Chọn tháng ở mục Biểu đồ để xem tháng khác.</p><% } %>
+  <% if (can('check.manage')) { %><form method="post" action="/qc/<%= item.id %>/review" class="stack mt-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="month" value="<%= rmonth %>"><div class="field"><label for="comment">Nhận xét của PT.TB</label><textarea id="comment" name="comment" rows="2" maxlength="2000" required></textarea></div><div><button class="btn" type="submit">Đã xem xét tháng <%= rmonth.split('-').reverse().join('/') %></button></div></form><% } %>
 </section>
 
 <% if (sp) { %>

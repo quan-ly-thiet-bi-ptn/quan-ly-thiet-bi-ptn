@@ -1,0 +1,59 @@
+<%- include('../partials/top') %>
+<% const isToday = date === today; const enter = can('check.create') && e.status !== 'retired';
+   const GROUPS = [['Hằng ngày', ['ngay']], ['Hằng tuần', ['tuan']], ['6 tháng, hằng năm, khi có sự kiện', ['6_thang', 'nam', 'su_kien']]];
+   const ST = { overdue: ['danger', 'Quá hạn'], todo: ['warning', 'Đến hạn'], ok: ['success', 'Còn hạn'], unknown: ['neutral', 'Chưa biết lần gần nhất'] };
+   const openTq = torque.filter((r) => !r.closed_at); const old = (k) => form[k] || ''; const back = h.addDays(date, -1), fwd = h.addDays(date, 1); %>
+<div class="page-head"><div>
+  <div class="breadcrumb"><a href="/care">Bảo trì hằng ngày</a> / <a class="mono" href="/equipment/<%= e.id %>?tab=maintenance"><%= e.code %></a></div>
+  <h1>Bảo trì – <span class="mono"><%= e.code %></span></h1><p class="muted"><%= e.name %></p></div>
+  <div class="actions"><% if (qc) { %><a class="btn" href="/qc/<%= qc.id %>"><%- icon('gauge') %> Mẫu QC</a><a class="btn" href="/qc/<%= qc.id %>/print?month=<%= date.slice(0, 7) %>"><%- icon('printer') %> In QF 16-10</a><% } %><% if (can('maintenance.write')) { %><a class="btn" href="/care/<%= e.id %>/tasks"><%- icon('edit') %> Danh sách việc</a><% } %></div></div>
+
+<% if (openTq.length) { const late = openTq.some((r) => r.due_date < today); %>
+<section class="<%= late ? 'stop-banner' : 'warn-banner' %>" id="torque" role="alert"><strong><%= late ? 'QUÁ HẠN HIỆU CHUẨN MÔMEN (QF 16-22)' : 'Phải hiệu chuẩn mômen (QF 16-22) trước khi đo mẫu khách' %></strong>
+  <ul><% openTq.forEach((r) => { %><li><%= r.reason %> – ngày <%= h.fmtDate(r.event_date) %>, hạn <%= h.fmtDate(r.due_date) %></li><% }) %></ul></section>
+<% if (can('release.approve')) { %><section class="card mt-3"><h2 class="card-title"><%- icon('stamp') %> Ghi đã hiệu chuẩn mômen</h2>
+  <form method="post" action="/care/torque/<%= openTq[openTq.length - 1].id %>/close"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-grid"><div class="field"><label for="cal_date">Ngày hiệu chuẩn</label><input id="cal_date" type="date" name="cal_date" value="<%= today %>" max="<%= today %>" required></div><div class="field"><label for="close_ref">Số biên bản QF 16-22</label><input id="close_ref" name="close_ref" maxlength="80" required></div>
+      <div class="field span-2"><label for="close_note">Ghi chú</label><input id="close_note" name="close_note" maxlength="500"></div><label class="check span-2"><input type="checkbox" name="passed" value="1" required> <span>Tôi xác nhận kết quả hiệu chuẩn mômen Đạt</span></label></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Ghi nhận, bỏ khoá</button></div></form></section>
+<% } else { %><p class="small muted">Trưởng phòng ghi nhận khi có biên bản QF 16-22 Đạt.</p><% } %>
+<% } %>
+
+<nav class="care-days" aria-label="Chọn ngày"><a class="btn btn-sm" href="/care/<%= e.id %>?date=<%= back %>" aria-label="Ngày trước">‹</a><strong><%= isToday ? 'Hôm nay, ' : '' %><%= h.fmtDate(date) %></strong><% if (!isToday) { %><a class="btn btn-sm" href="/care/<%= e.id %>?date=<%= fwd %>" aria-label="Ngày sau">›</a><a class="btn btn-sm" href="/care/<%= e.id %>">Hôm nay</a><% } %></nav>
+<% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+<% const missed = [...new Set(tasks.flatMap((t) => t.st.missing).filter((d) => d < today))].sort(); if (missed.length && tasks.some((t) => t.running)) { %><div class="alert alert-warning"><%- icon('alert') %><span>Chưa ghi đủ việc hằng ngày: <% missed.forEach((d) => { %><a href="/care/<%= e.id %>?date=<%= d %>"><%= h.fmtDate(d).slice(0, 5) %></a> <% }) %></span></div><% } %>
+<% if (idleDay) { %><div class="alert alert-info"><%- icon('clock') %><span>Ngày này đánh dấu <strong>không sử dụng máy</strong><%= idleDay.reason ? ` (${idleDay.reason})` : '' %>. Không cần ghi việc hằng ngày.</span></div><% } %>
+<% if (!tasks.length) { %><section class="card"><p>Máy này chưa có danh sách việc bảo trì.</p><% if (can('maintenance.write')) { %><a class="btn btn-primary" href="/care/<%= e.id %>/tasks">Lập danh sách việc</a><% } %></section><% } else { %>
+<form method="post" action="/care/<%= e.id %>" novalidate id="care-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="date" value="<%= date %>"></form>
+<% GROUPS.forEach(([title, fs]) => { const list = tasks.filter((t) => fs.includes(t.frequency)); if (!list.length || (idleDay && fs[0] === 'ngay')) return; %>
+<section class="card mt-3"><h2 class="card-title"><%= title %></h2>
+  <% list.forEach((t) => { const l = logBy.get(t.id); %>
+  <fieldset class="care-row"><legend><%= t.name %><%= t.unit ? ` (${t.unit})` : '' %></legend>
+    <% if (t.frequency !== 'ngay') { %><p class="cell-sub"><%= fs.length > 1 ? T.FREQ[t.frequency] + '. ' : '' %><% if (ST[t.st.state]) { %><span class="badge no-dot tone-<%= ST[t.st.state][0] %>"><%= ST[t.st.state][1] %></span> <% } %><%= t.st.last ? `Lần gần nhất ${h.fmtDate(t.st.last)}` : '' %><%= t.st.due ? ` · hạn ${h.fmtDate(t.st.due)}` : '' %><% if (t.needs_torque_cal) { %> Làm xong phải hiệu chuẩn mômen lại.<% } %></p><% } %>
+    <% if (l) { %>
+      <p class="care-done"><span class="badge no-dot tone-<%= l.status === 'ok' ? 'success' : 'danger' %>"><%= l.status === 'ok' ? '✓ Bình thường' : '✗ Bất thường' %></span><% if (l.value !== null) { %> <strong class="mono"><%= h.fmtNum(l.value) %></strong><% } %> <span class="small muted"><%= l.by || '—' %>, <%= h.fmtDateTime(l.created_at) %></span><% if (l.note) { %><br><span class="small"><%= l.note %></span><% } %></p>
+      <% if (enter && (can('maintenance.write') || l.user_id === user.id)) { %><details class="small"><summary>Ghi nhầm? Huỷ dòng này</summary><form method="post" action="/care/logs/<%= l.id %>/cancel" class="care-cancel"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input name="reason" maxlength="500" required placeholder="Lý do huỷ" aria-label="Lý do huỷ"><button class="btn btn-sm" type="submit">Huỷ dòng</button></form></details><% } %>
+    <% } else if (enter) { const s = old('st_' + t.id); %>
+      <div class="care-opts">
+        <% if (t.input_kind === 'so') { %><input form="care-form" class="mono care-num" name="v_<%= t.id %>" value="<%= old('v_' + t.id) %>" inputmode="decimal" autocomplete="off" aria-label="<%= t.name %>: giá trị"><% } %>
+        <label class="care-opt"><input form="care-form" type="radio" name="st_<%= t.id %>" value="ok"<%= s === 'ok' ? ' checked' : '' %>> <span>✓ Bình thường</span></label>
+        <label class="care-opt is-bad"><input form="care-form" type="radio" name="st_<%= t.id %>" value="abnormal"<%= s === 'abnormal' ? ' checked' : '' %>> <span>✗ Bất thường</span></label>
+        <label class="care-opt"><input form="care-form" type="radio" name="st_<%= t.id %>" value=""<%= s ? '' : ' checked' %>> <span>Chưa làm</span></label>
+      </div>
+      <input form="care-form" name="n_<%= t.id %>" value="<%= old('n_' + t.id) %>" maxlength="500" placeholder="Ghi chú (bắt buộc khi bất thường)" aria-label="<%= t.name %>: ghi chú">
+    <% } else { %><p class="muted small">Chưa ghi.</p><% } %>
+  </fieldset><% }) %></section>
+<% }) %>
+<% if (enter && tasks.some((t) => !logBy.has(t.id) && !(idleDay && t.frequency === 'ngay'))) { %><div class="form-actions"><button form="care-form" class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu bảo trì <%= isToday ? 'hôm nay' : h.fmtDate(date) %></button></div><% } %>
+
+<% if (enter) { %><section class="card mt-3"><h2 class="card-title">Không sử dụng máy</h2>
+  <% if (idle.length) { %><ul class="list mb-3"><% idle.forEach((x) => { %><li><div class="list-main"><%= h.fmtDate(x.date) %><%= x.reason ? ` – ${x.reason}` : '' %></div><form method="post" action="/care/<%= e.id %>/idle/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="date" value="<%= x.date %>"><button class="btn btn-sm" type="submit">Bỏ đánh dấu</button></form></li><% }) %></ul><% } %>
+  <% if (!idleDay) { %><form method="post" action="/care/idle" class="stack"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="equipment_ids" value="<%= e.id %>"><input type="hidden" name="from" value="<%= date %>">
+    <div class="field"><label for="idle_reason">Lý do (không bắt buộc)</label><input id="idle_reason" name="reason" maxlength="200"></div><div><button class="btn" type="submit"><%= isToday ? 'Hôm nay' : h.fmtDate(date) %> không sử dụng máy</button></div></form><% } %></section><% } %>
+
+<section class="card card-flush mt-3"><div class="card-head"><h2 class="card-title">Nhật ký gần đây</h2><span class="small muted">Không kể việc hằng ngày bình thường</span></div>
+  <ul class="list"><% if (!recent.length) { %><li class="list-empty">Chưa có.</li><% } %><% recent.forEach((l) => { %><li><div class="list-main"><strong><%= h.fmtDate(l.log_date) %></strong> <%= l.task_name %><%= l.value !== null ? `: ${h.fmtNum(l.value)} ${l.unit || ''}` : '' %><div class="cell-sub"><%= l.by || '—' %><%= l.note ? ` · ${l.note}` : '' %><%= l.cancelled_at ? ` · Huỷ bởi ${l.cancelled_by_name || '—'}: ${l.cancel_reason}` : '' %></div></div>
+    <% if (l.cancelled_at) { %><span class="badge no-dot tone-neutral">Đã huỷ</span><% } else if (l.status === 'abnormal') { %><a class="btn btn-sm" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident&from_care=<%= l.id %>">Lập phiếu báo hư</a><% } %></li><% }) %></ul></section>
+<% } %>
+<% const closed = torque.filter((r) => r.closed_at); if (closed.length) { %><section class="card card-flush mt-3"><div class="card-head"><h2 class="card-title">Lịch sử hiệu chuẩn mômen lại</h2></div><ul class="list"><% closed.slice(0, 20).forEach((r) => { %><li><div class="list-main"><%= r.reason %> (<%= h.fmtDate(r.event_date) %>)<div class="cell-sub"><%= r.withdrawn ? `Đã rút: ${r.close_note}` : `Hiệu chuẩn ${h.fmtDate(r.cal_date)}, ${r.close_ref}, xác nhận: ${r.closed_by_name || '—'}${r.close_note ? ' · ' + r.close_note : ''}` %></div></div></li><% }) %></ul></section><% } %>
+<%- include('../partials/bottom') %>

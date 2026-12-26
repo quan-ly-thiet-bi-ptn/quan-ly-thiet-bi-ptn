@@ -174,7 +174,7 @@ async function renderItem(req, res, status, item, form = {}, error = null) {
   const lotDefault = last && cur.some((l) => l.lot_id === last.qc_lot_id) ? last.qc_lot_id : cur.length ? cur[cur.length - 1].lot_id : null;
   const now = h.nowLocalInput();
   res.status(status).render('qc/item', {
-    title: `Mẫu QC – ${item.code}`, item, limits, cur, siblings, R, month, error, rows: shown.slice().reverse(), blocking: live.find((r) => r.pending) || null, open: Q.openKs(rows),
+    title: `Mẫu QC – ${item.code}`, rmonth: month || today.slice(0, 7), reviews: await db.many('SELECT r.*, u.full_name AS by FROM monthly_reviews r LEFT JOIN users u ON u.id = r.reviewed_by WHERE r.check_item_id = $1 AND r.month = $2 ORDER BY r.reviewed_at DESC, r.id DESC', [item.id, month || today.slice(0, 7)]), item, limits, cur, siblings, R, month, error, rows: shown.slice().reverse(), blocking: live.find((r) => r.pending) || null, open: Q.openKs(rows),
     k: { performed_local: now, session: Number(now.slice(11, 13)) < 12 ? 'sang' : 'chieu', lot_id: lotDefault, value: '', notes: '', ...form },
     svg: renderChart(shown.filter((r) => !r.cancelled_at).map(chartPoint), R, { unit: item.unit || '', title: `X-chart ${item.name} ${item.code}` }),
     sp: await Q.sigmaProposal(item, limits, rows, R, today), hasPeriodic: !!(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND active AND method <> 'xchart' LIMIT 1", [item.equipment_id])), ...VIEW,
@@ -235,12 +235,16 @@ router.post('/qc/:itemId', enter, async (req, res, next) => {
   await audit(req, 'create', 'check', id, `${item.code} – ${item.name}, lô ${lim.lot_code}, ${Q.SESSION[k.session].toLowerCase()}: ${h.fmtNum(value)} ${item.unit || ''} → ${ev.grade}${ev.reasons.length ? ` (${ev.reasons.join('; ')})` : ''}; CL ${f(lim.cl)}, σ ${f(lim.sigma)}`);
   const step = offStep(value, item.resolution) ? ` Lưu ý: ${h.fmtNum(value)} không đúng bậc đọc ${h.fmtNum(item.resolution)} của máy, kiểm tra lại số đã ghi.` : '';
   if (ev.grade === 'K') {
+    await torqueK(req, item, id, date);
     require('../notify').checkFail(req, id);
     flash(req, 'error', `KHÔNG ĐẠT (K). Ngừng sử dụng ${item.code}. Ghi hướng xử lý và gửi phiếu hành động khắc phục.${step}`);
   } else if (ev.grade === 'C') flash(req, 'warning', `CẢNH BÁO (C). ${ev.needExtra ? `Đo thêm ${R.extra_n} mẫu QC trước khi đo mẫu thử.` : 'Ghi hướng xử lý cảnh báo xu hướng.'}${step}`);
   else { flash(req, step ? 'warning' : 'success', `Đạt (Đ): ${h.fmtNum(value)} ${item.unit || ''}.${step}`); return res.redirect(`/qc/${item.id}`); }
   res.redirect(`/qc/results/${id}`);
 });
+
+// D7.5: mẫu QC = K → hiệu chuẩn mômen lại (chỉ máy có việc bảo trì gắn cờ này).
+const torqueK = (req, item, id, date) => require('../care').requestTorque(req, { equipmentId: item.equipment_id, source: 'qc', sourceId: id, eventDate: date, reason: 'Mẫu QC Không đạt (K)' });
 
 // ---------- Một kết quả ----------
 async function loadResult(id) {
@@ -294,7 +298,7 @@ router.post('/qc/results/:id/extra', ...act(enter, async (req, res, d, stop, bac
   });
   if (!verdict) return stop('Đã có người nhập kết quả đo thêm.', 'info');
   await audit(req, 'update', 'check', k.id, `${item.code}: đo thêm QC ${xs.map((v) => h.fmtNum(v)).join('; ')} → ${r.grade === 'K' ? `K (${r.text})` : r.text}`);
-  if (r.grade === 'K') { require('../notify').checkFail(req, k.id); return stop(`${r.text} → KHÔNG ĐẠT (K). Ngừng sử dụng ${item.code}. Ghi hướng xử lý và gửi phiếu hành động khắc phục.`); }
+  if (r.grade === 'K') { await torqueK(req, item, k.id, k.date); require('../notify').checkFail(req, k.id); return stop(`${r.text} → KHÔNG ĐẠT (K). Ngừng sử dụng ${item.code}. Ghi hướng xử lý và gửi phiếu hành động khắc phục.`); }
   return stop(verdict === 'pass' ? 'C – đã xử lý. Được phép đo mẫu.' : 'Mẫu đo thêm đạt. Còn cảnh báo xu hướng: ghi hướng xử lý.', verdict === 'pass' ? 'success' : 'warning');
 }));
 
@@ -352,6 +356,7 @@ router.post('/qc/results/:id/cancel', ...act(approveCA, async (req, res, d, stop
   const reason = h.str(req.body.reason, 500);
   if (!reason) return stop('Ghi lý do huỷ.');
   await db.query('UPDATE checks SET cancelled_by = $2, cancelled_at = now(), cancel_reason = $3 WHERE id = $1 AND cancelled_at IS NULL', [d.k.id, req.user.id, reason]);
+  await require('../care').withdrawTorque(req, 'qc', d.k.id, `Kết quả QC bị huỷ: ${reason}`);
   await audit(req, 'update', 'check', d.k.id, `${d.item.code}: HUỶ kết quả QC ${h.fmtNum(d.k.value)} (${d.k.qc_grade}, ${h.fmtDateTime(d.k.performed_at)}) – ${reason}`);
   return stop('Đã huỷ kết quả. Giá trị vẫn lưu trong hồ sơ, không tính vào biểu đồ.', 'success');
 }));

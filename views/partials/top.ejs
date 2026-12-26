@@ -19,7 +19,7 @@
     { href: '/equipment', label: 'Thiết bị', icon: 'microscope', match: (p) => p.startsWith('/equipment') },
     { href: '/calibrations', label: 'Hiệu chuẩn', icon: 'gauge', match: (p) => p.startsWith('/calibrations') },
     { href: '/checks', label: 'Kiểm tra thiết bị', icon: 'checklist', match: (p) => p.startsWith('/checks') || p.startsWith('/qc') || p.startsWith('/check-templates') || p.startsWith('/reference-materials') || p.startsWith('/check-items') },
-    { href: '/maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', match: (p) => p.startsWith('/maintenance') || p.startsWith('/plans/maintenance') || p.startsWith('/plans/rarely-used') },
+    { href: '/maintenance', label: 'Bảo trì & sự cố', icon: 'wrench', match: (p) => p.startsWith('/maintenance') || p.startsWith('/care') || p.startsWith('/plans/maintenance') || p.startsWith('/plans/rarely-used') },
   ];
   nav.push({ href: '/reports', label: 'Báo cáo & biểu mẫu', icon: 'printer', match: (p) => p.startsWith('/reports') || p.startsWith('/labels') });
   if (features.usage_log) nav.push({ href: '/usage', label: 'Nhật ký sử dụng', icon: 'clipboard', match: (p) => p.startsWith('/usage') });

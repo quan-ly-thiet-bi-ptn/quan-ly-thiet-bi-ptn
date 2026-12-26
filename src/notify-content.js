@@ -50,7 +50,7 @@ function render({ heading, intro, sections, url, org }) {
   return { html, text: `${text}\n${foot}\n` };
 }
 
-function buildDigest({ today, equipment, issues, pending, url, org }) {
+function buildDigest({ today, equipment, issues, pending, care = [], url, org }) {
   const due = dueLists(equipment, today);
   const row = (x) => [x.label, x.code, x.name, x.location || '', h.fmtDate(x.due), x.days < 0 ? `quá ${-x.days} ngày` : x.days === 0 ? 'hôm nay' : `còn ${x.days} ngày`];
   const cols = ['Nội dung', 'Mã hiệu', 'Tên thiết bị', 'Vị trí', 'Hạn', ''];
@@ -59,9 +59,10 @@ function buildDigest({ today, equipment, issues, pending, url, org }) {
     { title: `Đến hạn trong ${h.ALERT_DAYS} ngày tới`, columns: cols, rows: due.soon.map(row) },
     { title: 'Sự cố, sửa chữa đang mở', alert: true, columns: ['Mã hiệu', 'Tên thiết bị', 'Nội dung', 'Ngày báo', 'Trạng thái'], rows: issues.map((m) => [m.code, m.name, m.title, h.fmtDate(m.reported_date), h.labels.maintStatus[m.status]]) },
     { title: 'Chờ phê duyệt', columns: ['Loại', 'Mã hiệu', 'Tên thiết bị', 'Ngày'], rows: pending.map((p) => [p.what, p.code, p.name, h.fmtDate(p.date)]) },
+    ...(care.length ? [{ title: 'Việc bảo trì chưa làm', alert: true, columns: ['Mã hiệu', 'Tên thiết bị', 'Việc', 'Tần suất', 'Thiếu'], rows: care.map((x) => [x.code, x.name, x.task, x.freq, x.detail]) }] : []),
   ];
   const n = { overdue: due.overdue.length, soon: due.soon.length, open: issues.length, pending: pending.length };
-  const parts = [n.overdue && `${n.overdue} quá hạn`, n.soon && `${n.soon} sắp đến hạn`, n.open && `${n.open} sự cố mở`, n.pending && `${n.pending} chờ duyệt`].filter(Boolean);
+  const parts = [n.overdue && `${n.overdue} quá hạn`, n.soon && `${n.soon} sắp đến hạn`, n.open && `${n.open} sự cố mở`, n.pending && `${n.pending} chờ duyệt`, care.length && `${care.length} việc bảo trì chưa làm`].filter(Boolean);
   const extra = due.noDate.length ? ` Có ${due.noDate.length} mục chưa có hạn trong hồ sơ (xem Báo cáo định kỳ).` : '';
   return {
     counts: n,

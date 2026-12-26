@@ -545,3 +545,87 @@ ALTER TABLE checks ADD COLUMN IF NOT EXISTS en_action VARCHAR(12) CHECK (en_acti
 ALTER TABLE attachments ALTER COLUMN equipment_id DROP NOT NULL;
 ALTER TABLE attachments ADD COLUMN IF NOT EXISTS reference_material_id INTEGER REFERENCES reference_materials(id) ON DELETE CASCADE;
 ALTER TABLE attachments ADD COLUMN IF NOT EXISTS check_id INTEGER REFERENCES checks(id) ON DELETE CASCADE;
+
+-- ===== Đợt 4b (26/12/2026) – D7.3, D7.4: việc bảo trì theo thiết bị, yêu cầu hiệu chuẩn mômen, xem xét tháng =====
+-- Chỉ THÊM bảng. Hướng rollback: db/rollback/2026-12-26-dot-4b.sql.
+CREATE TABLE IF NOT EXISTS maintenance_tasks (
+  id               SERIAL PRIMARY KEY,
+  equipment_id     INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  name             VARCHAR(160) NOT NULL,
+  frequency        VARCHAR(10) NOT NULL CHECK (frequency IN ('ngay', 'tuan', '6_thang', 'nam', 'su_kien')),
+  input_kind       VARCHAR(5) NOT NULL DEFAULT 'tick' CHECK (input_kind IN ('tick', 'so')),
+  unit             VARCHAR(20),
+  seq              INTEGER NOT NULL DEFAULT 1,
+  needs_torque_cal BOOLEAN NOT NULL DEFAULT FALSE,  -- làm xong phải hiệu chuẩn mômen lại (QF 16-22)
+  start_date       DATE NOT NULL,                   -- bắt đầu theo dõi, trước ngày này không báo thiếu
+  last_done_date   DATE,                            -- lần làm gần nhất trước khi dùng phần mềm (6 tháng / năm)
+  active           BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_maint_tasks ON maintenance_tasks (equipment_id, seq);
+
+-- Nhật ký làm việc: không sửa, không xoá – ghi nhầm thì huỷ có lý do. Tên / tần suất chụp lại lúc ghi.
+CREATE TABLE IF NOT EXISTS maintenance_task_logs (
+  id            SERIAL PRIMARY KEY,
+  task_id       INTEGER NOT NULL REFERENCES maintenance_tasks(id) ON DELETE CASCADE,
+  equipment_id  INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  log_date      DATE NOT NULL,
+  value         NUMERIC,
+  status        VARCHAR(10) NOT NULL DEFAULT 'ok' CHECK (status IN ('ok', 'abnormal')),
+  note          VARCHAR(500),
+  task_name     VARCHAR(160) NOT NULL,
+  frequency     VARCHAR(10) NOT NULL,
+  unit          VARCHAR(20),
+  user_id       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cancelled_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancelled_at  TIMESTAMPTZ,
+  cancel_reason VARCHAR(500)
+);
+CREATE INDEX IF NOT EXISTS idx_maint_task_logs ON maintenance_task_logs (equipment_id, log_date);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_maint_task_logs_day ON maintenance_task_logs (task_id, log_date) WHERE cancelled_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS equipment_idle_days (
+  id            SERIAL PRIMARY KEY,
+  equipment_id  INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  idle_date     DATE NOT NULL,
+  reason        VARCHAR(200),
+  created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (equipment_id, idle_date)
+);
+
+-- "Hạn QF 16-22 = ngay": sau tháo khuôn / thay bi, En > 1, mẫu QC = K, đóng phiếu sửa chữa.
+CREATE TABLE IF NOT EXISTS torque_requests (
+  id            SERIAL PRIMARY KEY,
+  equipment_id  INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  source        VARCHAR(10) NOT NULL CHECK (source IN ('task', 'en', 'qc', 'repair')),
+  source_id     INTEGER NOT NULL,
+  event_date    DATE NOT NULL,
+  due_date      DATE NOT NULL,
+  reason        VARCHAR(300) NOT NULL,
+  created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cal_date      DATE,
+  close_ref     VARCHAR(80),
+  close_note    VARCHAR(500),
+  withdrawn     BOOLEAN NOT NULL DEFAULT FALSE,  -- sự kiện gốc bị huỷ
+  closed_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  closed_at     TIMESTAMPTZ,
+  UNIQUE (source, source_id)
+);
+CREATE INDEX IF NOT EXISTS idx_torque_open ON torque_requests (equipment_id) WHERE closed_at IS NULL;
+
+-- PT.TB xem xét QF 16-10 hằng tháng; xem xét lại = dòng mới, giữ lịch sử.
+CREATE TABLE IF NOT EXISTS monthly_reviews (
+  id             SERIAL PRIMARY KEY,
+  equipment_id   INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  check_item_id  INTEGER NOT NULL REFERENCES equipment_check_items(id) ON DELETE CASCADE,
+  month          VARCHAR(7) NOT NULL,
+  comment        VARCHAR(2000) NOT NULL,
+  reviewed_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_monthly_reviews ON monthly_reviews (check_item_id, month, reviewed_at DESC);

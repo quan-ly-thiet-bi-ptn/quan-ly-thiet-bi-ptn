@@ -94,7 +94,9 @@ async function main() {
   app.use(require('./routes/usage'));
   app.use(require('./routes/checks'));
   app.use(require('./routes/checks-items'));
+  app.use(require('./routes/qc-month'));
   app.use(require('./routes/qc'));
+  app.use(require('./routes/care'));
   app.use(require('./routes/catalogs'));
   app.use(require('./routes/plans'));
   app.use(require('./routes/labels'));

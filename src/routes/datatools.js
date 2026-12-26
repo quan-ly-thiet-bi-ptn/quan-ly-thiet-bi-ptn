@@ -60,4 +60,19 @@ router.post('/data-tools/d7/apply', admin, async (req, res) => {
   res.redirect('/data-tools/d7');
 });
 
+// D7.3 – phần 4b: danh sách việc bảo trì.
+router.get('/data-tools/d7b', admin, async (req, res) => {
+  res.render('admin/datatools-d7b', { title: 'Nạp việc bảo trì máy Mooney (D7.3)', pre: await tools.previewTasks(), T: require('../maint-tasks') });
+});
+router.post('/data-tools/d7b/apply', admin, async (req, res) => {
+  if (req.body.confirm !== 'on') { flash(req, 'error', 'Hãy đánh dấu ô xác nhận đã xem danh sách.'); return res.redirect('/data-tools/d7b'); }
+  try {
+    flash(req, 'success', `Đã nạp ${await tools.applyTasks(req.user.id, String(req.body.fp || ''), require('../helpers').todayVN())} việc bảo trì.`);
+  } catch (e) {
+    if (e.status !== 409) throw e;
+    flash(req, 'error', e.message);
+  }
+  res.redirect('/data-tools/d7b');
+});
+
 module.exports = router;

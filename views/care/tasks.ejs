@@ -1,0 +1,25 @@
+<%- include('../partials/top') %>
+<% const v = (k) => (form[k] === null || form[k] === undefined ? '' : form[k]); const lock = form.n_logs > 0; %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/care">Bảo trì hằng ngày</a> / <a class="mono" href="/care/<%= e.id %>"><%= e.code %></a></div><h1>Danh sách việc bảo trì – <span class="mono"><%= e.code %></span></h1></div></div>
+<% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Việc</th><th>Tần suất</th><th>Kiểu nhập</th><th>Theo dõi từ</th><th></th></tr></thead><tbody>
+  <% if (!tasks.length) { %><tr class="empty-row"><td colspan="6">Chưa có việc nào.</td></tr><% } %>
+  <% tasks.forEach((t) => { %><tr class="<%= t.active ? '' : 'row-muted' %>"><td><%= t.seq %></td><td><%= t.name %><% if (t.needs_torque_cal) { %><div class="cell-sub">Hiệu chuẩn mômen lại sau khi làm</div><% } %><% if (!t.active) { %><div class="cell-sub">Ngừng dùng</div><% } %></td><td><%= T.FREQ[t.frequency] %></td><td><%= T.KIND[t.input_kind] %><%= t.unit ? ` (${t.unit})` : '' %></td>
+    <td class="nowrap"><%= h.fmtDate(t.start_date) %><% if (['6_thang', 'nam'].includes(t.frequency)) { %><div class="cell-sub">Lần gần nhất: <%= t.last_done_date ? h.fmtDate(t.last_done_date) : 'chưa nhập' %></div><% } %></td>
+    <td><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/care/<%= e.id %>/tasks?edit=<%= t.id %>#form" aria-label="Sửa <%= t.name %>"><%- icon('edit', 16) %></a><% if (!t.n_logs) { %><form method="post" action="/care/<%= e.id %>/tasks/<%= t.id %>/delete" class="inline-form" data-confirm="Xoá việc &quot;<%= t.name %>&quot;?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= t.name %>"><%- icon('x', 16) %></button></form><% } %></div></td></tr><% }) %>
+</tbody></table></div></section>
+<section class="card mt-3" id="form"><h2 class="card-title"><%= form.id ? 'Sửa việc' : 'Thêm việc' %></h2>
+  <form method="post" action="/care/<%= e.id %>/tasks"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (form.id) { %><input type="hidden" name="task_id" value="<%= form.id %>"><% } %>
+  <div class="form-grid">
+    <div class="field span-2"><label for="name">Tên việc</label><input id="name" name="name" value="<%= v('name') %>" maxlength="160" required></div>
+    <div class="field"><label for="frequency">Tần suất</label><select id="frequency" name="frequency"><% Object.entries(T.FREQ).forEach(([k, l]) => { if (lock && k !== form.frequency) return; %><option value="<%= k %>"<%= form.frequency === k ? ' selected' : '' %>><%= l %></option><% }) %></select><% if (lock) { %><span class="help">Đã có nhật ký nên không đổi được.</span><% } %></div>
+    <div class="field"><label for="input_kind">Kiểu nhập</label><select id="input_kind" name="input_kind"><% Object.entries(T.KIND).forEach(([k, l]) => { if (lock && k !== form.input_kind) return; %><option value="<%= k %>"<%= form.input_kind === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+    <div class="field"><label for="unit">Đơn vị (khi nhập số)</label><input id="unit" name="unit" value="<%= v('unit') %>" maxlength="20"></div>
+    <div class="field"><label for="seq">Thứ tự</label><input id="seq" name="seq" value="<%= v('seq') %>" inputmode="numeric"></div>
+    <div class="field"><label for="start_date">Theo dõi từ ngày</label><input id="start_date" type="date" name="start_date" value="<%= v('start_date') %>" required></div>
+    <div class="field"><label for="last_done_date">Lần làm gần nhất (6 tháng, năm)</label><input id="last_done_date" type="date" name="last_done_date" value="<%= v('last_done_date') %>"></div>
+    <label class="check span-2"><input type="checkbox" name="needs_torque_cal" value="1"<%= form.needs_torque_cal ? ' checked' : '' %>> <span>Làm xong phải hiệu chuẩn mômen lại (QF 16-22)</span></label>
+    <label class="check span-2"><input type="checkbox" name="active" value="1"<%= form.active ? ' checked' : '' %>> <span>Đang dùng</span></label></div>
+  <div class="form-actions"><% if (form.id) { %><a class="btn" href="/care/<%= e.id %>/tasks">Huỷ</a><% } %><button class="btn btn-primary" type="submit">Lưu</button></div></form></section>
+<% if (others.length) { %><section class="card mt-3"><h2 class="card-title">Chép danh sách từ máy khác</h2><form method="post" action="/care/<%= e.id %>/tasks/copy" class="stack"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="field"><label for="from_id">Máy nguồn</label><select id="from_id" name="from_id"><% others.forEach((o) => { %><option value="<%= o.id %>"><%= o.code %> – <%= o.name %></option><% }) %></select></div><div><button class="btn" type="submit">Chép việc còn thiếu</button></div></form></section><% } %>
+<%- include('../partials/bottom') %>

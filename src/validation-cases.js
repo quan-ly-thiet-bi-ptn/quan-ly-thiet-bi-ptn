@@ -41,6 +41,11 @@ const CASES = [
     const a = D.evaluateEn({ measured: D.mean([43.2, 43.6]), assigned: 42.5, U_lab: 0.9129, U_ref: 1.4 }), b = D.evaluateEn({ measured: 62.3, assigned: 59.6, U_lab: 0.9129, U_ref: 1.6 });
     return [near('E&G: En', a.En, 0.54, 2), same('E&G', a.verdict, 'pass'), near('F&H: En', b.En, 1.47, 2), same('F&H', b.verdict, 'fail')];
   } },
+  { id: 10, name: 'Bảo trì – việc quá hạn và hạn hiệu chuẩn mômen lại', run() {
+    const T = require('./maint-tasks'), t = { frequency: 'ngay', start_date: '2026-03-02' }, rq = [{ due_date: '2026-03-02', reason: 'Tháo khuôn vệ sinh' }];
+    return [same('Việc hằng ngày chưa làm, 16:00', T.taskState(t, { today: '2026-03-02', hour: 16 }).state, 'todo'), same('Việc hằng ngày chưa làm, 17:00', T.taskState(t, { today: '2026-03-02', hour: 17 }).state, 'overdue'),
+      same('Tháo khuôn: trong ngày', T.torqueState(rq, '2026-03-02').level, 'warn'), same('Tháo khuôn: hôm sau', T.torqueState(rq, '2026-03-03').level, 'stop')];
+  } },
 ];
 
 module.exports = { CASES, INITIAL, DAILY };

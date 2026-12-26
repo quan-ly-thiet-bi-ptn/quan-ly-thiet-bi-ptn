@@ -15,6 +15,8 @@ const DEFAULTS = {
   },
   // D7.1: quy tắc mẫu QC (X-chart) – sửa ở trang Cấu hình.
   qc_rules: { ...require('./xchart').RULES },
+  // D7.3: lịch làm việc và giờ nhắc việc bảo trì – sửa ở trang Cấu hình.
+  work_calendar: { ...require('./maint-tasks').CALENDAR },
   // F2: email nhắc việc.
   notify: { recipients: [], weekly: true, instant: true },
   // Tính năng bật/tắt. Nhật ký sử dụng tạm ẩn – sẽ dùng lại khi thiết bị kết nối IoT (dữ liệu cũ vẫn giữ).

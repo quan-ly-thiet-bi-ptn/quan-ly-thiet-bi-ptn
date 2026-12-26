@@ -186,6 +186,7 @@ async function save(req, res) {
   const summary = filled.map((r) => `${r.item.name}: ${r.label}${r.row.error_value !== null ? ` (${r.item.method === 'en' ? 'En' : 'E'} = ${h.fmtNum(r.row.error_value)}${r.row.expanded_u !== null ? `, U = ${h.fmtNum(r.row.expanded_u)}` : ''})` : ''}`).join('; ');
   await audit(req, 'create', 'check', id, `${eq.code}: ${h.labels.checkResult[result]} – ${summary}${enFail ? ` · En > 1: ${EN_ACTION[k.en_action]}` : ''}${nextDue ? ` · hạn kế tiếp ${h.fmtDate(nextDue)}` : ''}`.slice(0, 2000));
   if (result === 'fail') {
+    if (enFail && k.en_action === 'torque_cal') await require('../care').requestTorque(req, { equipmentId: eq.id, source: 'en', sourceId: id, eventDate: checkDate, reason: 'Mẫu chuẩn En > 1' });
     require('../notify').checkFail(req, id);
     if (enFail && k.en_action !== 'stop' && !filled.some((r) => r.item.method !== 'en' && r.verdict === 'fail')) {
       flash(req, 'error', `${eq.code}: En > 1 – KHÔNG ĐẠT. Hướng xử lý: ${EN_ACTION[k.en_action]}. Máy bị khoá tới khi mẫu chuẩn này có kết quả En ≤ 1.`);
@@ -300,7 +301,10 @@ async function openCheckIssuesMany(ids) {
      WHERE k.equipment_id = ANY($1::int[]) AND k.cancelled_at IS NULL GROUP BY k.id ORDER BY k.performed_at DESC, k.id DESC`, [ids]);
   const by = new Map();
   all.forEach((r) => { if (!by.has(r.equipment_id)) by.set(r.equipment_id, []); by.get(r.equipment_id).push(r); });
-  return new Map([...by].map(([id, rows]) => [id, openFromRows(rows)]));
+  const out = new Map([...by].map(([id, rows]) => [id, openFromRows(rows)]));
+  // D7.3: yêu cầu hiệu chuẩn mômen còn mở → cùng đi vào băng trạng thái.
+  (await require('../care').torqueIssues(ids)).forEach((t, id) => out.set(id, [...(out.get(id) || []), t]));
+  return out;
 }
 
 // rows: các lần kiểm tra của 1 thiết bị, mới → cũ.

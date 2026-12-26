@@ -26,6 +26,9 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   if (e.requires_calibration && e.next_calibration_date && e.next_calibration_date < today) stop.push('Quá hạn hiệu chuẩn');
   if (e.requires_intermediate_check && e.next_intermediate_check_date && e.next_intermediate_check_date < today) stop.push('Quá hạn kiểm tra giữa kỳ');
   // D4.3: kết quả kiểm tra Không đạt (hoặc Trưởng phòng quyết định ngừng) còn mở → KHÔNG SỬ DỤNG.
+  // D7.3: hiệu chuẩn mômen lại – trong ngày: vàng; từ hôm sau: đỏ.
+  const torque = (checkIssues || []).find((c) => c.kind === 'torque');
+  if (torque && torque.level === 'stop') stop.push(`Quá hạn hiệu chuẩn mômen (QF 16-22), hạn ${fmtDate(torque.due)} – ${torque.reasons.join('; ')}`);
   const failed4 = (checkIssues || []).filter((c) => c.result === 'fail' || c.decision === 'stop');
   if (failed4.some((c) => !c.qc_grade && !c.en_action)) stop.push('Kết quả kiểm tra Không đạt – chờ sửa chữa và kiểm tra lại');
   // D7.1: mẫu QC Không đạt (K) – khoá tới khi phiếu hành động khắc phục được duyệt và có QC đạt sau đó.
@@ -34,6 +37,7 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   failed4.filter((c) => !c.qc_grade && c.en_action).forEach((c) => { const s = `Mẫu chuẩn En > 1 – ${EN_ACTION[c.en_action].toLowerCase()}, chờ kết quả En ≤ 1`; if (!stop.includes(s)) stop.push(s); });
 
   const warn = [];
+  if (torque && torque.level === 'warn') warn.push({ title: 'Phải hiệu chuẩn mômen (QF 16-22) trước khi đo mẫu khách', items: torque.reasons });
   // (a) Có yêu cầu nhưng chưa có hạn → chưa đủ thông tin để khẳng định được phép sử dụng.
   const missing = [];
   if (e.requires_calibration && !e.next_calibration_date) missing.push('Chưa có hạn hiệu chuẩn');

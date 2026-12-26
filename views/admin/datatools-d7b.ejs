@@ -1,0 +1,12 @@
+<%- include('../partials/top') %>
+<% const n = pre.rows.filter((r) => r.status === 'new').length, ST = { new: ['success', 'Tạo mới'], exists: ['neutral', 'Đã có – bỏ qua'], missing: ['danger', 'Bỏ qua'] }; %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/data-tools">Công cụ dữ liệu</a> / Việc bảo trì máy Mooney (D7.3)</div>
+  <h1>Chạy thử: danh sách việc bảo trì</h1><p class="muted"><strong><%= n %></strong> việc sẽ tạo · <%= pre.rows.length - n %> bỏ qua. Theo dõi từ hôm nay, không báo thiếu các ngày trước.</p></div></div>
+<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Máy</th><th>Việc</th><th>Tần suất</th><th>Kiểu nhập</th><th>Hiệu chuẩn mômen lại</th><th></th></tr></thead><tbody>
+  <% pre.rows.forEach((r) => { %><tr class="<%= r.status === 'exists' ? 'row-muted' : r.status === 'missing' ? 'row-bad' : '' %>"><td class="mono"><%= r.code %></td><td><%= r.name %></td><td><%= T.FREQ[r.frequency] %></td><td><%= T.KIND[r.input_kind] %><%= r.unit ? ` (${r.unit})` : '' %></td><td><%= r.needs_torque_cal ? 'Có' : '—' %></td><td><span class="badge no-dot tone-<%= ST[r.status][0] %>"><%= ST[r.status][1] %></span></td></tr><% }) %>
+</tbody></table></div></section>
+<div class="alert alert-info mt-3"><%- icon('alert') %><span>PTN tự bổ sung: việc 6 tháng và hằng năm của 148/TB; ngày thay dầu hộp số, thay ổ bi gần nhất của 4 máy Wallace; danh sách của máy P0/PRI.</span></div>
+<% if (n) { %><section class="card mt-3"><h2 class="card-title"><%- icon('check') %> Áp dụng</h2><form method="post" action="/data-tools/d7b/apply" class="stack" data-confirm="Tạo <%= n %> việc bảo trì?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="fp" value="<%= pre.fp %>">
+  <label class="check"><input type="checkbox" name="confirm" required> Tôi đã xem toàn bộ danh sách và đồng ý áp dụng.</label><div><button class="btn btn-primary" type="submit">Áp dụng</button> <span class="small muted">Mã kiểm tra danh sách: <span class="mono"><%= pre.fp %></span></span></div></form></section>
+<% } else { %><div class="alert alert-success mt-3"><%- icon('check') %><span>Không còn gì để nạp.</span></div><% } %>
+<%- include('../partials/bottom') %>

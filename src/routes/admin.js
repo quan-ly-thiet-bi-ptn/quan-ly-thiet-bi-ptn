@@ -140,10 +140,26 @@ router.post('/settings/qc', admin, async (req, res) => {
   res.redirect('/settings#qc');
 });
 
+// D7.3: lịch làm việc, giờ nhắc, ngày nghỉ lễ.
+router.post('/settings/calendar', admin, async (req, res) => {
+  const { parseHolidays } = require('../maint-tasks');
+  const workdays = [...new Set(h.arr(req.body.workdays).map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
+  const late = h.intOrNull(req.body.late_hour), back = h.intOrNull(req.body.lookback_days), hol = parseHolidays(req.body.holidays), bad = [];
+  if (!workdays.length) bad.push('chọn ít nhất 1 ngày làm việc');
+  if (late === null || late < 0 || late > 23) bad.push('giờ báo quá hạn 0 – 23');
+  if (back === null || back < 1 || back > 31) bad.push('số ngày ghi bù 1 – 31');
+  if (hol.bad.length) bad.push(`ngày nghỉ không hợp lệ: ${hol.bad.slice(0, 3).join(', ')}`);
+  if (bad.length) { flash(req, 'error', `Chưa lưu. Kiểm tra lại: ${bad.join('; ')}.`); return res.redirect('/settings#calendar'); }
+  await setSetting('work_calendar', { workdays, late_hour: late, lookback_days: back, holidays: hol.list });
+  await audit(req, 'update', 'settings', null, `Lịch làm việc: ${workdays.map((d) => (d ? `T${d + 1}` : 'CN')).join(', ')}; quá hạn sau ${late}:00; ghi bù ${back} ngày; nghỉ lễ: ${hol.list.map((x) => `${h.fmtDate(x.from)}–${h.fmtDate(x.to)}`).join(', ') || 'không'}`.slice(0, 2000));
+  flash(req, 'success', 'Đã lưu lịch làm việc.');
+  res.redirect('/settings#calendar');
+});
+
 router.get('/settings', admin, async (req, res) => {
   const gd = await filestore.status();
   const [nt, gm, nl] = await Promise.all([getSetting('notify'), gmail.status(), notify.lastResult()]);
-  res.render('admin/settings', { qr: await getSetting('qc_rules'), QC_FIELDS, nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
+  res.render('admin/settings', { wc: await getSetting('work_calendar'), qr: await getSetting('qc_rules'), QC_FIELDS, nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
 });
 
 // ---------- Lưu tệp đính kèm trên Google Drive ----------

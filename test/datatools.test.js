@@ -55,3 +55,13 @@ test('D7.9 (4a): chỉ sửa 5 máy Mooney, giữ ô đã có giá trị, chạy
   assert.ok(again.rows.every((r) => r.status === 'exists'));
   assert.ok(again.materials.every((m) => m.status === 'exists'));
 });
+
+test('D7.3: danh sách việc khởi tạo – 4 Wallace 10 việc, Montech 5 việc, chạy lại không tạo trùng', () => {
+  const { planTasks } = require('../src/d7-seed');
+  const equipment = ['57/TB', '133/TB', '159/TB', '171/TB', '148/TB', '90/TB'].map((code, i) => ({ id: i + 1, code, status: 'in_use' }));
+  const p = planTasks({ equipment, tasks: [] });
+  assert.equal(p.length, 45); assert.ok(p.every((r) => r.status === 'new'));
+  assert.equal(p.filter((r) => r.needs_torque_cal).length, 9);
+  assert.ok(!p.some((r) => r.code === '148/TB' && /U|EP320/.test(r.name)));
+  assert.ok(planTasks({ equipment, tasks: p.map((r) => ({ equipment_id: r.equipment.id, name: r.name })) }).every((r) => r.status === 'exists'));
+});

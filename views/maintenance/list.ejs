@@ -5,6 +5,7 @@
     <p class="muted">Kế hoạch bảo trì định kỳ, sửa chữa và xử lý sự cố thiết bị.</p>
   </div>
   <div class="actions">
+    <a class="btn" href="/care"><%- icon('checklist') %> Bảo trì hằng ngày</a>
     <a class="btn" href="/plans/maintenance"><%- icon('calendar') %> Kế hoạch năm (QF 16-02)</a>
     <a class="btn" href="/plans/rarely-used"><%- icon('calendar') %> Thiết bị ít sử dụng (QF 16-21)</a>
     <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?kind=incident"><%- icon('alert') %> Báo hư</a><% } %>

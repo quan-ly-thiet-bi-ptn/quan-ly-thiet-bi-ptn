@@ -34,7 +34,8 @@ router.get('/', async (req, res) => {
   const st = require('../storage');
   const storage = req.user && req.user.role === 'admin' ? await st.storageUsage().catch(() => null) : null;
   const qcTodo = (await require('../qc').overview(today)).todo;
-  res.render('dashboard', { title: 'Tổng quan', qcTodo, counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today, storage, fmtBytes: st.fmtBytes });
+  const care = await require('../care').overview();
+  res.render('dashboard', { title: 'Tổng quan', qcTodo, care, counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today, storage, fmtBytes: st.fmtBytes });
 });
 
 module.exports = router;

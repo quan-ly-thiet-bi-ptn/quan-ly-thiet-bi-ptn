@@ -2,6 +2,41 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 4b – Máy Mooney: bảo trì hằng ngày, hiệu chuẩn mômen lại, bản in QF 16-10 (D7.3, D7.4)
+
+### Thay đổi CSDL
+Chỉ thêm 5 bảng, chạy lại nhiều lần an toàn: `maintenance_tasks`, `maintenance_task_logs`, `equipment_idle_days`, `torque_requests`, `monthly_reviews` (đều có trong bản sao lưu). Rollback: `db/rollback/2026-12-26-dot-4b.sql` (tự dừng nếu đã có dữ liệu ghi nhận).
+
+### Đã làm
+- **Bảo trì & sự cố → Bảo trì hằng ngày**: mỗi máy một danh sách việc (hằng ngày, hằng tuần, 6 tháng, hằng năm, khi có sự kiện), đánh dấu Bình thường / Bất thường hoặc nhập số. Bất thường phải ghi mô tả, có nút lập phiếu báo hư điền sẵn.
+- PT.TB thêm, sửa, ngừng dùng, chép danh sách việc sang máy khác. Việc đã có nhật ký thì không xoá, không đổi tần suất.
+- Ghi nhầm: huỷ dòng có lý do (người ghi trong ngày, hoặc PT.TB), dòng cũ vẫn lưu.
+- **Quá hạn**: việc hằng ngày chưa làm sau 17:00; việc hằng tuần quá 7 ngày. Hiện ở Tổng quan và email tuần.
+- **Lịch làm việc**: thứ Hai – thứ Bảy, giờ nhắc, số ngày ghi bù, ngày nghỉ lễ sửa ở **Cấu hình**. Nút "Hôm nay không sử dụng máy", đánh dấu được nhiều máy, nhiều ngày.
+- **Hiệu chuẩn mômen lại, hạn = ngay**: sau tháo khuôn hoặc thay bi, En > 1 (chọn hiệu chuẩn mômen), mẫu QC = K, đóng phiếu sửa chữa hoặc sự cố. Trong ngày: vàng; từ hôm sau: đỏ trên trang QR và tem.
+- **Bản in QF 16-10 lần 02** (nút ở trang Mẫu QC và trang bảo trì): 7 mục, A4 ngang, theo tháng. PT.TB bấm "Đã xem xét tháng" có nhận xét; số liệu đổi sau đó thì bản in ghi rõ.
+- **Công cụ dữ liệu → 4**: chạy thử rồi nạp 45 việc cho 57, 133, 148, 159, 171/TB.
+
+### Nghiệm thu (D7.11)
+1. Công cụ dữ liệu → 4: xem 45 việc, áp dụng; mở lại thấy "Không còn gì để nạp".
+2. Ca 10: máy 171/TB, đánh dấu "Tháo khuôn vệ sinh" → báo phải hiệu chuẩn mômen, hạn hôm nay; quét QR thấy vàng.
+3. Ca 10: để trống một việc hằng ngày tới sau 17:00 → việc đó ở mục Quá hạn.
+4. Trưởng phòng nhập ngày hiệu chuẩn, số biên bản QF 16-22, xác nhận Đạt → hết báo.
+5. Ca 11: in QF 16-10 của tháng có dữ liệu ca 1 – 5 → đủ 7 mục, trạng thái TẠM, ô C vàng, ô K đỏ, En ở mục 5.
+6. PT.TB bấm "Đã xem xét tháng" → bản in có tên, ngày.
+
+### Làm khác tài liệu / cần biết
+- Chưa có màn hình QF 16-22 (phần 4c) nên Trưởng phòng ghi số biên bản giấy để đóng yêu cầu. Một lần hiệu chuẩn đóng mọi yêu cầu phát sinh từ ngày đó trở về trước.
+- Kết quả hiệu chuẩn mômen Không đạt không đóng được yêu cầu: lập phiếu báo hư.
+- Chỉ máy có việc gắn cờ "hiệu chuẩn mômen lại" mới bị yêu cầu; thiết bị khác không bị ảnh hưởng.
+- Máy hỏng, đang sửa hoặc đi hiệu chuẩn: không nhắc việc bảo trì.
+- Việc 6 tháng, hằng năm chưa có ngày làm gần nhất thì ghi "Chưa biết lần gần nhất", không báo quá hạn. PT.TB nhập ngày.
+- Tháng còn kết quả QC chưa xử lý xong thì chưa bấm "Đã xem xét" được.
+- Theo dõi từ ngày nạp, không báo thiếu các ngày trước đó.
+
+### Chưa làm (các phần sau)
+- Tính và in QF 16-22, QF 16-23 (4c); đánh giá GCN nhiệt độ, trang Xác nhận tính toán (4d).
+
 ## Đợt 4a – Máy Mooney: mẫu QC X-chart, mẫu chuẩn En, chấp nhận theo giá trị đọc (D7.1, D7.2, D7.8)
 
 ### Thay đổi CSDL

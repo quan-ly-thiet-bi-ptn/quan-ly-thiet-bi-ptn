@@ -29,5 +29,12 @@
     <p class="small muted"><%= d7 ? `Lần áp dụng gần nhất: ${h.fmtDateTime(d7.updated_at)} – ${d7.value.mats} mẫu chuẩn, ${d7.value.items} chỉ tiêu.` : 'Chưa áp dụng lần nào.' %></p>
     <a class="btn btn-primary" href="/data-tools/d7"><%- icon('search') %> Chạy thử – xem danh sách</a>
   </section>
+  <section class="card">
+    <h2 class="card-title"><%- icon('wrench') %> 4. Máy Mooney: danh sách việc bảo trì (D7.3)</h2>
+    <p class="small">Tạo việc hằng ngày, hằng tuần, 6 tháng, hằng năm và khi có sự kiện cho 5 máy 57, 133, 148, 159, 171/TB. Sau khi nạp, PT.TB sửa được trên giao diện.</p>
+    <% const d7b = last['datatool.d7b']; %>
+    <p class="small muted"><%= d7b ? `Lần áp dụng gần nhất: ${h.fmtDateTime(d7b.updated_at)} – ${d7b.value.tasks} việc.` : 'Chưa áp dụng lần nào.' %></p>
+    <a class="btn btn-primary" href="/data-tools/d7b"><%- icon('search') %> Chạy thử – xem danh sách</a>
+  </section>
 </div>
 <%- include('../partials/bottom') %>

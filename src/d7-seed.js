@@ -55,4 +55,23 @@ function planD7({ equipment, items, materials }) {
   }
   return { materials: matPlan, rows };
 }
-module.exports = { planD7, MACHINES, MATERIALS, U_LAB };
+// D7.3 mục 5 (phần 4b) – việc bảo trì ban đầu. (*) = hiệu chuẩn mômen lại.
+const W = (name, frequency, o = {}) => ({ name, frequency, input_kind: 'tick', unit: null, needs_torque_cal: false, ...o });
+const WALLACE = [
+  W('Vệ sinh rôto, khuôn sau mỗi mẫu', 'ngay'), W('Áp suất khí', 'ngay', { input_kind: 'so', unit: 'bar' }), W('Tra dầu bi dầm chữ U', 'ngay'), W('Rôto quay tự do, không tiếng lạ', 'ngay'),
+  W('Kiểm tra mức dầu hộp số (EP320)', 'tuan'), W('Vệ sinh khoang khuôn', 'tuan'), W('Thay dầu hộp số', '6_thang'), W('Thay ổ bi trục đứng', 'nam'),
+  W('Tháo khuôn vệ sinh', 'su_kien', { needs_torque_cal: true }), W('Thay bi dầm chữ U', 'su_kien', { needs_torque_cal: true }),
+];
+const MONTECH = [
+  W('Vệ sinh rôto, khuôn', 'ngay'), W('Áp suất khí', 'ngay', { input_kind: 'so', unit: 'bar' }), W('Rôto quay tự do', 'ngay'), W('Vệ sinh khoang khuôn', 'tuan'), W('Tháo khuôn vệ sinh', 'su_kien', { needs_torque_cal: true }),
+];
+const TASKS = { '57/TB': WALLACE, '133/TB': WALLACE, '159/TB': WALLACE, '171/TB': WALLACE, '148/TB': MONTECH };
+// tasks: việc đã có (kể cả ngừng dùng) → trùng tên trên cùng máy thì bỏ qua.
+function planTasks({ equipment, tasks }) {
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  return Object.entries(TASKS).flatMap(([code, list]) => {
+    const e = equipment.find((x) => norm(x.code) === norm(code)) || null;
+    return list.map((t, i) => ({ ...t, code, equipment: e, seq: i + 1, status: !e || e.status === 'retired' ? 'missing' : tasks.some((x) => x.equipment_id === e.id && norm(x.name) === norm(t.name)) ? 'exists' : 'new' }));
+  });
+}
+module.exports = { planTasks, planD7, MACHINES, MATERIALS, U_LAB };

@@ -7,6 +7,9 @@ const { storageGuard } = require('../storage');
 const { releaseEvidence } = require('./equipment');
 
 const router = express.Router();
+const care = require('../care');
+// D7.5: đóng phiếu sửa chữa / sự cố → phải hiệu chuẩn mômen lại (máy có việc bảo trì gắn cờ này).
+const torqueRepair = (req, m) => care.requestTorque(req, { equipmentId: m.equipment_id, source: 'repair', sourceId: m.id, eventDate: m.performed_date || h.todayVN(), dueDate: h.todayVN(), reason: `Sau ${h.labels.maintKind[m.kind].toLowerCase()}: ${m.title}`.slice(0, 300) });
 const KINDS = Object.keys(h.labels.maintKind);
 const STATUSES = Object.keys(h.labels.maintStatus);
 const EQ_STATUSES = Object.keys(h.labels.status);
@@ -101,6 +104,10 @@ router.get('/maintenance/new', requirePerm('incident.create'), async (req, res) 
     m.title = `Kết quả kiểm tra không đạt${hint ? ': ' + hint : ''}`;
     m.description = `Từ kết quả kiểm tra #${h.intOrNull(req.query.from_check)}.`;
   }
+  if (req.query.from_care) {
+    const l = await db.one('SELECT task_name, note, log_date FROM maintenance_task_logs WHERE id = $1', [h.intOrNull(req.query.from_care) || 0]);
+    if (l) { m.title = `Bất thường khi bảo trì: ${l.task_name}`.slice(0, 200); m.description = `Ngày ${h.fmtDate(l.log_date)}: ${l.note || ''}`; }
+  }
   await renderForm(res, 200, kind === 'incident' ? 'Phiếu báo hư thiết bị' : 'Thêm bản ghi bảo trì', m, {}, { eqStatus: kind === 'incident' ? 'broken' : '' });
 });
 
@@ -123,6 +130,7 @@ router.post('/maintenance', requirePerm('incident.create'), upload.array('files'
   if (eqStatus && eqStatus !== eq.status) await db.query('UPDATE equipment SET status = $2, updated_at = now() WHERE id = $1', [eq.id, eqStatus]);
   await recomputeNextMaintenance(eq.id);
   await audit(req, 'create', 'maintenance', r.id, `${eq.code}: [${h.labels.maintKind[m.kind]}] ${m.title}`);
+  if (m.kind !== 'preventive' && m.status === 'done') await torqueRepair(req, { ...m, id: r.id });
   if (m.kind === 'incident') require('../notify').incident(req, r.id);
   flash(req, 'success', m.kind === 'incident' ? `Đã gửi phiếu báo hư ${eq.code}. Người quản lý thiết bị sẽ xử lý.` : `Đã lưu bản ghi cho ${eq.code}.`);
   res.redirect(`/equipment/${eq.id}?tab=maintenance`);
@@ -175,6 +183,7 @@ router.post('/maintenance/:id', requirePerm('maintenance.write'), upload.array('
   if (eqStatus && eqStatus !== eq.status) await db.query('UPDATE equipment SET status = $2, updated_at = now() WHERE id = $1', [eq.id, eqStatus]);
   await recomputeNextMaintenance(eq.id);
   await audit(req, 'update', 'maintenance', current.id, `${eq.code}: ${m.title} → ${h.labels.maintStatus[m.status]}${m.impact ? ', ' + h.labels.impact[m.impact] : ''}`);
+  if (m.kind !== 'preventive' && m.status === 'done' && current.status !== 'done') await torqueRepair(req, { ...m, id: current.id });
   flash(req, 'success', 'Đã cập nhật bản ghi.');
   res.redirect(`/maintenance/${current.id}/edit`);
 });
@@ -198,6 +207,7 @@ router.post('/maintenance/:id/release', requirePerm('release.approve'), async (r
     );
     await t.query("UPDATE equipment SET status = 'in_use', updated_at = now() WHERE id = $1", [eq.id]);
   });
+  if (m.kind !== 'preventive' && m.status !== 'done') await torqueRepair(req, m);
   await audit(req, 'release', 'equipment', eq.id, `${eq.code}: đưa trở lại sử dụng (phiếu #${m.id}), căn cứ ${proof}`);
   flash(req, 'success', `Đã đưa ${eq.code} trở lại sử dụng.`);
   res.redirect(`/equipment/${eq.id}?tab=maintenance`);
@@ -234,6 +244,7 @@ router.post('/maintenance/:id/delete', requirePerm('maintenance.write'), async (
   if (!m) return next();
   await db.query('DELETE FROM maintenance WHERE id = $1', [m.id]);
   await recomputeNextMaintenance(m.equipment_id);
+  await care.withdrawTorque(req, 'repair', m.id, 'Phiếu sửa chữa bị xoá');
   await audit(req, 'delete', 'maintenance', m.id, m.title);
   flash(req, 'success', 'Đã xoá bản ghi.');
   res.redirect(`/equipment/${m.equipment_id}?tab=maintenance`);
