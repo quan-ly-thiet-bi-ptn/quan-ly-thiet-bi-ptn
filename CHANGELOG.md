@@ -22,7 +22,7 @@ Không có.
 
 ### Làm khác tài liệu / cần biết
 - **U tối đa khi áp dụng số hiệu chính là 0,5 °C theo quyết định của PTN ngày 28/12/2026. Tài liệu D7.7 và HD 16-08 mục 6 ghi 0,25 °C.** PTN cần sửa HD 16-08 hoặc ghi lại căn cứ. Đổi lại 0,25 °C ở trang Cấu hình.
-- D7.7 ghi tiêu chí (2) luôn cảnh báo vàng. Theo yêu cầu của PTN, máy đã được duyệt dùng số hiệu chính thì đổi thành băng xanh có ghi chú. Chỉ áp dụng cho nhiệt độ mâm; tem thiết bị vẫn in "SỬ DỤNG CÓ ĐIỀU KIỆN".
+- D7.7 ghi tiêu chí (2) luôn cảnh báo vàng. Theo yêu cầu của PTN, máy đã được duyệt dùng số hiệu chính thì đổi thành băng xanh có ghi chú. Tem thiết bị cũng đổi từ "SỬ DỤNG CÓ ĐIỀU KIỆN" sang "ĐẠT – Đã sử dụng số hiệu chính nhiệt độ mâm". Chỉ áp dụng cho nhiệt độ mâm máy Mooney.
 - Cột "Đánh giá" của QF 16-06 vẫn theo công thức (d) ≤ (e), chỉ có Đạt / Không đạt. "Không kết luận được" nằm ở bảng D7.7.
 - Bảng D7.7 tính theo giới hạn đang cấu hình, nên đổi cấu hình thì phiếu in lại cũng đổi.
 - Các ca ở trang Xác nhận tính toán dùng giới hạn mặc định của tài liệu, không dùng giới hạn PTN tự sửa.

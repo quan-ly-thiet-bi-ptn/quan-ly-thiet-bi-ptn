@@ -49,6 +49,10 @@ test('G9: trạng thái trên tem', () => {
   assert.match(s({}, [{ ...cert, approved_at: null }]).note, /chưa phê duyệt/);
   assert.equal(s({}, []).level, 'warn');
   assert.match(s({}, [cert], { points: [{ evaluation: 'fail' }] }).note, /số hiệu chính/);
+  const cc = { ...cert, id: 7, result: 'conditional' }, pl = (applied) => ({ calibration_id: 7, evaluation: 'fail', plate: { need: true, applied } });
+  assert.deepEqual(s({}, [cc], { points: [pl(true)] }), { level: 'ok', title: 'ĐẠT', note: 'Đã sử dụng số hiệu chính nhiệt độ mâm', shc: true });
+  assert.equal(s({}, [cc], { points: [pl(false)] }).level, 'warn'); assert.equal(s({}, [cc, { ...cc, id: 8 }], { points: [pl(true)] }).level, 'warn');
+  assert.equal(s({ status: 'broken' }, [cc], { points: [pl(true)] }).level, 'stop');
   assert.equal(s({}, [cert], { checkIssues: [{ result: 'fail' }] }).level, 'stop');
   assert.equal(s({}, [cert], { checkIssues: [{ result: 'inconclusive' }] }).level, 'warn');
   assert.equal(s({ requires_intermediate_check: true, next_intermediate_check_date: null }).level, 'ok');

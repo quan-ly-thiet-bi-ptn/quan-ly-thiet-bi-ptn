@@ -55,13 +55,16 @@ function labelStatus(e, today, { current = { certs: [] }, points = [], checkIssu
     if (!certs.length) warn.push('Chưa có GCN hiệu chuẩn');
     else if (!e.next_calibration_date) warn.push('Chưa có hạn hiệu chuẩn');
     if (certs.some((c) => !c.approved_at)) warn.push('GCN chưa phê duyệt');
-    if (points.some((p) => p.evaluation === 'fail')) warn.push('Bắt buộc áp dụng số hiệu chính');
-    else if (certs.some((c) => c.result === 'conditional')) warn.push('Hiệu chuẩn Đạt có điều kiện');
+    // Nhiệt độ mâm đã được duyệt sử dụng với số hiệu chính (p.plate.applied) → không còn là điều kiện chờ, chỉ ghi chú.
+    const open = points.filter((p) => (p.evaluation === 'fail' || (p.plate && p.plate.need)) && !(p.plate && p.plate.applied));
+    if (open.length) warn.push('Bắt buộc áp dụng số hiệu chính');
+    else if (certs.some((c) => c.result === 'conditional' && !points.some((p) => p.calibration_id === c.id && p.plate && p.plate.applied))) warn.push('Hiệu chuẩn Đạt có điều kiện');
   }
   // Kết quả kiểm tra "Không kết luận được" còn chờ xử lý. Chỉ thiếu hạn kiểm tra giữa kỳ thì KHÔNG in lên tem
   // (việc bổ sung hồ sơ, đã nhắc ở trang tra cứu và báo cáo).
   if (checkIssues.some((c) => c.result === 'inconclusive')) warn.push('Chờ kết luận kiểm tra');
   if (warn.length) return { level: 'warn', title: 'SỬ DỤNG CÓ ĐIỀU KIỆN', note: [...new Set(warn)].join('; ') };
+  if (e.requires_calibration && points.some((p) => p.plate && p.plate.applied)) return { level: 'ok', title: 'ĐẠT', note: 'Đã sử dụng số hiệu chính nhiệt độ mâm', shc: true };
   if (e.requires_calibration) return { level: 'ok', title: 'ĐẠT', note: `Hạn HC: ${h.fmtDate(e.next_calibration_date)}` };
   return { level: 'ok', title: 'ĐƯỢC SỬ DỤNG', note: 'Không yêu cầu hiệu chuẩn' };
 }

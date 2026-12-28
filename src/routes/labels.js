@@ -4,7 +4,7 @@ const QRCode = require('qrcode');
 const db = require('../db');
 const h = require('../helpers');
 const T = require('../labels');
-const { pickCurrent } = require('../cal-current');
+const { pickCurrent, attachPlate } = require('../cal-current');
 const { readListQuery, buildFilter, baseUrl, formOptions } = require('./equipment');
 const { openCheckIssuesMany } = require('./checks-items');
 
@@ -20,6 +20,7 @@ async function withStatus(list) {
   const cur = new Map(list.map((e) => [e.id, pickCurrent(cals.filter((c) => c.equipment_id === e.id), today)]));
   const certIds = [...cur.values()].flatMap((c) => c.certs.map((x) => x.id));
   const pts = await db.many('SELECT * FROM calibration_points WHERE calibration_id = ANY($1::int[]) ORDER BY calibration_id, seq, id', [certIds]);
+  await Promise.all(list.map((e) => { const cs = cur.get(e.id).certs, my = new Set(cs.map((c) => c.id)); return attachPlate(db, e.id, pts.filter((p) => my.has(p.calibration_id)), cs); }));
   return list.map((e) => {
     const current = cur.get(e.id);
     const my = new Set(current.certs.map((c) => c.id));

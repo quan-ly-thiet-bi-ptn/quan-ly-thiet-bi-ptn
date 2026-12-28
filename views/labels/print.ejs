@@ -32,7 +32,7 @@
           <% if (e.requires_intermediate_check && e.next_intermediate_check_date) { %><div class="tem-line tem-extra">Hạn KT: <%= h.fmtDate(e.next_intermediate_check_date) %></div><% } %>
         </div>
       </div>
-      <div class="tem-band"><strong><%= st.title %></strong><% if (!(st.level === 'ok' && e.requires_calibration)) { %><span><%= st.note %></span><% } %><em>In <%= h.fmtDate(today) %></em></div>
+      <div class="tem-band"><strong><%= st.title %></strong><% if (!(st.level === 'ok' && e.requires_calibration && !st.shc)) { %><span><%= st.note %></span><% } %><em>In <%= h.fmtDate(today) %></em></div>
     </div>
     <% }) %>
   </div>
