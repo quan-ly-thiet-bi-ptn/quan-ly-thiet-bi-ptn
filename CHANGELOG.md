@@ -2,6 +2,9 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Chỉnh sửa ngày 28/12/2026
+- Chân trang bản in QF 16-22, QF 16-23 chỉ còn mã biểu mẫu, bỏ số biên bản.
+
 ## Đợt 4d – Đánh giá giấy chứng nhận nhiệt độ mâm (D7.7), Xác nhận tính toán (D7.10)
 
 ### Thay đổi CSDL
