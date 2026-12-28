@@ -1,0 +1,12 @@
+<%- include('../print/_head', { docTitle: 'PHIẾU XÁC NHẬN TÍNH TOÁN CỦA PHẦN MỀM', dateText: h.fmtDate(h.todayVN()), backHref: '/validation' }) %>
+<div class="f1622">
+<p>Phần mềm: <strong><%= appName %></strong>. Phiên bản: <strong><%= v.version %></strong>. Mã phần tính toán: <strong><%= v.calcHash %></strong></p>
+<p>Thời điểm chạy: <%= h.fmtDateTime(v.at) %>. Căn cứ: ISO/IEC 17025 mục 7.11; các ca kiểm thử D7.11.</p>
+<table class="print-table"><thead><tr><th>Nội dung</th><th>Mong đợi</th><th>Thực tế</th><th>Đánh giá</th></tr></thead><tbody>
+<% v.cases.forEach((c) => { %><tr><th colspan="4" class="left">Ca <%= c.id %>. <%= c.name %></th></tr>
+<% c.rows.forEach((r) => { %><tr><td class="left"><%= r.what %></td><td><%= r.expect %></td><td><%= r.actual %></td><td class="<%= r.ok ? '' : 'cell-k' %>"><%= r.ok ? 'Đạt' : 'Không đạt' %></td></tr><% }) %><% }) %>
+</tbody></table>
+<p><strong>KẾT LUẬN: <%= v.ok ? 'Đạt' : 'Không đạt' %></strong> (<%= v.passed %>/<%= v.total %> phép so sánh đúng)</p>
+</div>
+<%- include('../print/_sign', { signs: [{ title: 'NGƯỜI THỰC HIỆN', name: by }, { title: 'PHỤ TRÁCH THIẾT BỊ' }, { title: 'TRƯỞNG PHÒNG' }] }) %>
+<%- include('../print/_foot', { formCode: 'Hồ sơ xác nhận phần mềm' }) %>

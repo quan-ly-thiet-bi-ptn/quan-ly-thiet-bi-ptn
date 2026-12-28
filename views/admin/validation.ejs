@@ -1,0 +1,23 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div><h1>Xác nhận tính toán</h1><p class="muted">Chạy lại các ca kiểm thử D7.11 trên bản đang chạy (ISO/IEC 17025 mục 7.11). Các ca dùng số liệu cố định, không đọc và không sửa dữ liệu của PTN.</p></div>
+  <div class="page-actions">
+    <a class="btn" href="/validation/print" target="_blank" rel="noopener"><%- icon('printer') %> In / lưu PDF</a>
+    <a class="btn" href="/validation.xlsx"><%- icon('download') %> Tải Excel</a>
+  </div>
+</div>
+<div class="alert alert-<%= v.ok ? 'success' : 'error' %>" role="status"><%- icon(v.ok ? 'check' : 'alert') %><span><strong><%= v.ok ? 'Đạt' : 'Không đạt' %></strong>: <%= v.passed %>/<%= v.total %> phép so sánh đúng, <%= v.cases.length %> ca. Phiên bản <%= v.version %>, mã phần tính toán <span class="mono"><%= v.calcHash %></span>.</span></div>
+<section class="card mt-3">
+  <h2 class="card-title">Lần ghi nhận gần nhất</h2>
+  <p><% if (!last) { %>Chưa ghi nhận lần nào.<% } else { %><%= h.fmtDateTime(last.at) %>, <%= last.by %>: <strong><%= last.ok ? 'Đạt' : 'Không đạt' %></strong> <%= last.passed %>/<%= last.total %>, phiên bản <%= last.version %>.<% } %></p>
+  <% if (last && !last.current) { %><p class="warn-text">Phần tính toán đã thay đổi sau lần ghi nhận này. Hãy ghi nhận lại và lưu hồ sơ.</p><% } %>
+  <form method="post" action="/validation"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-primary" type="submit">Ghi nhận kết quả lần chạy này</button></form>
+</section>
+<% v.cases.forEach((c) => { %>
+<section class="card card-flush mt-3">
+  <div class="card-head"><h2 class="card-title">Ca <%= c.id %>. <%= c.name %></h2><span class="badge tone-<%= c.ok ? 'success' : 'danger' %>"><%= c.ok ? 'Đạt' : 'Không đạt' %></span></div>
+  <div class="table-wrap"><table class="table table-compact"><thead><tr><th>Nội dung</th><th>Mong đợi</th><th>Thực tế</th><th>Đánh giá</th></tr></thead>
+    <tbody><% c.rows.forEach((r) => { %><tr><td><%= r.what %></td><td class="mono"><%= r.expect %></td><td class="mono"><%= r.actual %></td><td><%= r.ok ? 'Đạt' : 'Không đạt' %></td></tr><% }) %></tbody></table></div>
+</section>
+<% }) %>
+<%- include('../partials/bottom') %>

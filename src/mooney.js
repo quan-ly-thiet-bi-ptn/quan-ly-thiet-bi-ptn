@@ -10,10 +10,11 @@ const le = (a, b) => a <= b + 1e-9;
 const worst = (vs) => (vs.includes('fail') ? 'fail' : vs.includes('inconclusive') ? 'inconclusive' : 'pass');
 
 // Giá trị mặc định – sửa ở trang Cấu hình (settings.mooney_rules).
-const RULES = { g: 9.7821, u_g: 0.0005, mu_factor: 0.083, zero_max: 0.5, revs: 10, ind_max: 0.25, fluct_max: 0.5, temp_minutes: 10, temp_step: 2 };
+const RULES = { g: 9.7821, u_g: 0.0005, mu_factor: 0.083, zero_max: 0.5, revs: 10, ind_max: 0.25, fluct_max: 0.5, temp_minutes: 10, temp_step: 2, cal_corr_max: 0.25, cal_u_max: 0.5 };
 const FIELDS = [['g', 'Gia tốc trọng trường g tại PTN (m/s²)', 9.7, 9.9], ['u_g', 'Độ KĐBĐ chuẩn của g (m/s²)', 0, 0.01], ['mu_factor', 'Hệ số N·m cho 1 MU', 0.05, 0.1], ['zero_max', 'Điểm 0: giới hạn ± (MU)', 0.1, 5],
   ['revs', 'Số vòng khi đo tốc độ rôto', 1, 100, true], ['ind_max', 'Nhiệt độ mâm: sai số chỉ thị trung bình tối đa (°C)', 0.05, 5], ['fluct_max', 'Nhiệt độ mâm: dao động tối đa (°C)', 0.05, 5],
-  ['temp_minutes', 'Nhiệt độ mâm: thời gian theo dõi (phút)', 2, 60, true], ['temp_step', 'Nhiệt độ mâm: khoảng cách giữa 2 lần đọc (phút)', 1, 30, true]];
+  ['temp_minutes', 'Nhiệt độ mâm: thời gian theo dõi (phút)', 2, 60, true], ['temp_step', 'Nhiệt độ mâm: khoảng cách giữa 2 lần đọc (phút)', 1, 30, true],
+  ['cal_corr_max', 'GCN nhiệt độ mâm: |số hiệu chính| tối đa khi không phải áp dụng (°C)', 0.05, 5], ['cal_u_max', 'GCN nhiệt độ mâm: U tối đa khi áp dụng số hiệu chính (°C)', 0.05, 5]];
 const minutesOf = (R) => { const o = []; for (let t = 0; t <= R.temp_minutes; t += R.temp_step) o.push(t); return o; };
 
 const METHODS = { torque: 'Bộ quả cân (HD 16-08 mục 9.4)', torque_sw: 'Chức năng Calibrate của phần mềm máy (HD 16-08 mục 9.5)' };
@@ -97,6 +98,20 @@ function evaluateTemp({ set, T, U, top, bottom, corrTop, corrBottom, R = RULES }
   return { verdict: worst([plates.top.verdict, plates.bottom.verdict]), plates, warnings, errors: [], set, T, U, accept: T - U, reject: T + U };
 }
 
+// D7.7 – đánh giá điểm nhiệt độ mâm trên GCN theo 2 tiêu chí (TCVN 6090-1 mục 4.4, 4.5.3; HD 16-08 mục 6).
+// (1) dải bảo vệ |SHC| + U ≤ T; (2) |SHC| ≤ cal_corr_max, nếu không thì phải áp dụng SHC và khi đó U ≤ cal_u_max. (2) không đổi kết luận (1).
+function evaluatePlateCal({ correction, U, T, at = null, R = RULES }) {
+  if (!isNum(correction) || !isNum(U) || !(T > 0)) return null;
+  const c = Math.abs(correction), sg = `${correction > 0 ? '+' : ''}${vn(correction)}`;
+  const v1 = D.evaluateCalibrationPoint({ correction, U, accuracy: T }).verdict, need = !le(c, R.cal_corr_max), uOk = le(U, R.cal_u_max);
+  const out = { correction, U, T, sum: r2(c + U), verdict: v1, verdictLabel: D.VERDICT_LABEL[v1], corrMax: R.cal_corr_max, uMax: R.cal_u_max, need, uOk, setpoint: isNum(at) ? r2(at - correction) : null };
+  out.text1 = `|${vn(correction)}| + ${vn(U)} = ${vn(out.sum)} ${le(c + U, T) ? '≤' : '>'} ${vn(T)} °C`;
+  out.text2 = need
+    ? `|${vn(correction)}| > ${vn(R.cal_corr_max)} °C: áp dụng số hiệu chính ${sg} °C khi cài đặt${out.setpoint !== null ? ` (máy hiển thị ${vn(out.setpoint)} °C thì khuôn đạt ${vn(at)} °C)` : ''} hoặc hiệu chỉnh offset. U của GCN ${vn(U)} °C ${uOk ? '≤' : '>'} ${vn(R.cal_u_max)} °C: ${uOk ? 'dùng được khi đã áp dụng số hiệu chính' : 'chưa đủ để chỉ áp dụng số hiệu chính, phải hiệu chỉnh offset hoặc hiệu chuẩn lại'}`
+    : `|${vn(correction)}| ≤ ${vn(R.cal_corr_max)} °C`;
+  return out;
+}
+
 // Hạn kế tiếp theo tháng kế hoạch QF 16-05 ("2, 5, 8, 11"): ngày cuối của tháng kế hoạch gần nhất SAU tháng vừa làm.
 function nextByPlan(planMonths, lastDate) {
   const ms = String(planMonths || '').split(',').map((x) => parseInt(x, 10)).filter((m) => m >= 1 && m <= 12).sort((a, b) => a - b);
@@ -106,4 +121,4 @@ function nextByPlan(planMonths, lastDate) {
   return new Date(Date.UTC(ny, mm, 0)).toISOString().slice(0, 10);
 }
 
-module.exports = { RULES, FIELDS, METHODS, REASONS, SOURCE_REASON, minutesOf, torqueNm, muRef, momentU0, evaluateTorque, evaluateSoftware, evaluateSpeed, evaluatePlate, evaluateTemp, tempU, nextByPlan, worst, r2 };
+module.exports = { RULES, FIELDS, METHODS, REASONS, SOURCE_REASON, minutesOf, torqueNm, muRef, momentU0, evaluateTorque, evaluateSoftware, evaluateSpeed, evaluatePlate, evaluateTemp, evaluatePlateCal, tempU, nextByPlan, worst, r2 };

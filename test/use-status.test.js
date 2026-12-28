@@ -87,3 +87,16 @@ test('D7.1: mẫu QC = K → đỏ, ghi rõ bước còn thiếu; C chưa xử l
   assert.match(c.warn[0].title, /Mẫu QC cảnh báo/);
   assert.match(useStatus(e, '2026-12-25', { checkIssues: [{ result: 'fail', en_action: 'torque_cal' }] }).stop[0], /En > 1 – hiệu chuẩn mômen/);
 });
+
+test('D7.7: nhiệt độ mâm – 2 tiêu chí, cảnh báo vàng, không đổi kết luận đã lưu', () => {
+  const M = require('../src/mooney'), { useStatus } = require('../src/use-status');
+  const g = (correction, U, R) => M.evaluatePlateCal({ correction, U, T: 0.5, at: 100, R: { ...M.RULES, ...R } });
+  assert.deepEqual([g(0.2, 0.3).verdict, g(0.2, 0.3).need], ['pass', false]);
+  assert.deepEqual([g(0.4, 0.3).verdict, g(0.4, 0.3).setpoint], ['inconclusive', 99.6]);
+  assert.equal(g(-0.9, 0.3).verdict, 'fail'); assert.equal(g(0.3, 0.1).verdict, 'pass'); assert.equal(g(0.3, 0.1).need, true);
+  assert.match(g(0.4, 0.6).text2, /chưa đủ/); assert.equal(g(null, 0.3), null);
+  const e = { status: 'in_use' }, u = (p) => useStatus(e, '2026-12-28', { calPoints: [p] });
+  const a = u({ quantity: 'Upper', evaluation: 'fail', plate: g(0.4, 0.3) });
+  assert.equal(a.level, 'warn'); assert.match(a.warn[0].items[0], /^Điểm không đạt: Upper\. .*99,6 °C/);
+  assert.equal(u({ quantity: 'Upper', evaluation: 'pass', plate: g(0.3, 0.1) }).level, 'warn'); assert.equal(u({ quantity: 'Upper', evaluation: 'pass', plate: g(0, 0.3) }).level, 'ok');
+});

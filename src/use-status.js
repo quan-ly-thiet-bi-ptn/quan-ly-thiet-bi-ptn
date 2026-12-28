@@ -48,9 +48,10 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
     warn.push({ title: 'Chưa có hạn kiểm tra giữa kỳ', items: [...(calOk ? [`Hiệu chuẩn còn hạn đến ${fmtDate(e.next_calibration_date)}`] : []), 'Cần ghi lần kiểm tra giữa kỳ gần nhất hoặc nhập hạn kiểm tra'] });
   } else if (missing.length) warn.push({ title: 'Chưa có thông tin hiệu chuẩn / kiểm tra', items: missing });
   // (b) Lần hiệu chuẩn mới nhất có điểm Không đạt → chỉ dùng có điều kiện, bắt buộc áp dụng số hiệu chính.
-  const failed = (calPoints || []).filter((p) => p.evaluation === 'fail');
+  // D7.7: nhiệt độ mâm có |số hiệu chính| vượt giới hạn cũng phải áp dụng số hiệu chính.
+  const failed = (calPoints || []).filter((p) => p.evaluation === 'fail' || (p.plate && p.plate.need));
   if (failed.length) {
-    warn.push({ title: 'Sử dụng có điều kiện – bắt buộc áp dụng số hiệu chính', items: failed.map((p) => `Điểm không đạt: ${pointLabel(p)}`) });
+    warn.push({ title: 'Sử dụng có điều kiện – bắt buộc áp dụng số hiệu chính', items: failed.map((p) => `${p.evaluation === 'fail' ? 'Điểm không đạt: ' : ''}${pointLabel(p)}${p.plate && p.plate.need ? `. ${p.plate.text2}` : ''}`) });
   }
 
   // D4.3: Không kết luận được → sử dụng có điều kiện (vàng) trong thời gian chờ.

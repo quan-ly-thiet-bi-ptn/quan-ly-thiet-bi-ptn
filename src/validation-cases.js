@@ -1,5 +1,5 @@
 'use strict';
-// Các ca kiểm thử D7.11 – dùng chung cho unit test và trang "Xác nhận tính toán" (D7.10, làm ở phần 4d).
+// Các ca kiểm thử D7.11 – dùng chung cho unit test và trang "Xác nhận tính toán" (D7.10, src/routes/validation.js).
 // Mỗi ca: { id, name, run() → [{ what, expect, actual, ok }] }.
 const X = require('./xchart');
 const D = require('./decision');
@@ -56,10 +56,29 @@ const CASES = [
     const g = (xs, off) => M.evaluateTemp({ set: 100, T: 0.5, U: 0.15, corrTop: 0, corrBottom: 0, top: rows(xs, off), bottom: rows(ok) });
     return [near('Dải chấp nhận ±', g(ok).accept, 0.35, 2), same('99,8 – 100,3', g([99.8, 100, 100.1, 100.3, 100, 99.9]).verdict, 'pass'), same('Một lần 100,4', g([99.8, 100, 100.4, 100.3, 100, 99.9]).verdict, 'inconclusive'), same('Sai số chỉ thị +0,3: cảnh báo vàng', g(ok, 0.3).warnings.length, 1)];
   } },
+  { id: 9, name: 'Giấy chứng nhận nhiệt độ mâm (C2)', run() {
+    const M = require('./mooney'), g = (correction, R) => M.evaluatePlateCal({ correction, U: 0.3, T: 0.5, at: 100, R: { ...M.RULES, ...R } }), a = g(0), b = g(0.4);
+    return [same('57/TB (0,0; U 0,3): (1)', a.verdict, 'pass'), same('57/TB: (2) phải áp dụng số hiệu chính', a.need, false), near('148/TB (+0,4; U 0,3): |SHC| + U', b.sum, 0.7, 1), same('148/TB: (1)', b.verdict, 'inconclusive'),
+      same('148/TB: (2) cảnh báo vàng', b.need, true), same('U tối đa 0,5 °C: áp số hiệu chính là đủ', g(0.4, { cal_u_max: 0.5 }).uOk, true), same('U tối đa 0,25 °C: áp số hiệu chính là đủ', g(0.4, { cal_u_max: 0.25 }).uOk, false)];
+  } },
   { id: 10, name: 'Bảo trì – việc quá hạn và hạn hiệu chuẩn mômen lại', run() {
     const T = require('./maint-tasks'), t = { frequency: 'ngay', start_date: '2026-03-02' }, rq = [{ due_date: '2026-03-02', reason: 'Tháo khuôn vệ sinh' }];
     return [same('Việc hằng ngày chưa làm, 16:00', T.taskState(t, { today: '2026-03-02', hour: 16 }).state, 'todo'), same('Việc hằng ngày chưa làm, 17:00', T.taskState(t, { today: '2026-03-02', hour: 17 }).state, 'overdue'),
       same('Tháo khuôn: trong ngày', T.torqueState(rq, '2026-03-02').level, 'warn'), same('Tháo khuôn: hôm sau', T.torqueState(rq, '2026-03-03').level, 'stop')];
+  } },
+  { id: 11, name: 'Nội dung bản in QF 16-10', run() {
+    const { buildMonth } = require('./month-1610'), { renderChart } = require('./xchart-svg'), l = lim1(), P = 'Người Thử';
+    const xs = [78.9, 79.1, 79.4], results = xs.map((value, i) => { const r = X.evaluateX({ value, ...l }); return { date: day(i + 1), value, qc_grade: r.grade, qc: { reasons: r.reasons || [] }, qc_extra: r.grade === 'C' ? { values: [78.6, 78.8] } : null, handling: r.grade === 'K' ? 'Đo lại' : '', lot_code: 'QC-1', performed_by_name: P }; });
+    const en = D.evaluateEn({ measured: 43.4, assigned: 42.5, U_lab: 0.9129, U_ref: 1.4 });
+    const task = { id: 1, name: 'Vệ sinh khuôn', frequency: 'ngay', input_kind: 'tick', active: true }, week = { id: 2, name: 'Kiểm tra khí nén', frequency: 'tuan', input_kind: 'tick', active: true };
+    const m = buildMonth({ month: '2026-03', results, tasks: [task, week], en: [{ date: day(2), material: 'E&G', assigned: 42.5, U_ref: 1.4, U_lab: 0.9129, readings: [43.2, 43.6], measured: 43.4, En: en.En, verdict: en.verdict, by: P }],
+      logs: [{ id: 1, task_id: 1, log_date: day(1), status: 'done', frequency: 'ngay', task_name: task.name, by: P }, { id: 2, task_id: 2, log_date: day(1), status: 'done', frequency: 'tuan', task_name: week.name, by: P }, { id: 3, task_id: 3, log_date: day(3), status: 'done', frequency: 'su_kien', task_name: 'Tháo khuôn vệ sinh', by: P }],
+      torque: [{ source: 'task', source_id: 3, due_date: day(3) }] });
+    const letters = m.grid.filter((c) => c.cells.length).map((c) => c.cells[0].letter).join(' ');
+    return [same('Mục 2: chữ Đ / C / K', letters, 'Đ C K'), same('Mục 2: số ô C và K', `${m.stats[0].C} và ${m.stats[0].K}`, '1 và 1'), same('Mục 3: việc hằng ngày', m.daily[0].cells[1].text, '✓'), same('Mục 4: việc hằng tuần', m.weekly[0].cells[0].text.includes('✓'), true),
+      same('Mục 5: En', m.enRows[0].En, '0,54'), same('Mục 6: việc theo sự kiện, còn nợ hiệu chuẩn mômen', m.jobs.length === 1 && /CHƯA LÀM/.test(m.jobs[0].torque), true), same('Mục 7: bất thường có mẫu QC K', m.abnormal.some((x) => /\(K\)/.test(x)), true), 
+      same('Biểu đồ: nhãn GIỚI HẠN TẠM khi chưa có σ chính thức', renderChart(xs.map((value, i) => ({ value, grade: 'D', date: day(i + 1), lot: 'QC-1', ...l, tam: true }))).includes('GIỚI HẠN TẠM'), true),
+      same('Biểu đồ: σ chính thức thì hết nhãn', renderChart(xs.map((value, i) => ({ value, grade: 'D', date: day(i + 1), lot: 'QC-1', ...l, tam: false }))).includes('GIỚI HẠN TẠM'), false)];
   } },
 ];
 

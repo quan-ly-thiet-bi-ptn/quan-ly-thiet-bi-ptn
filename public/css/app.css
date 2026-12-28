@@ -541,3 +541,5 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .f1622 .small { font-size: 11px; }
 .f1622 .w-crit { width: 44%; } .f1622 .w-plate { width: 17%; }
 .alert code { overflow-wrap: anywhere; }
+.print-table .left { text-align: left; } .print-table .cell-warn { background: #fde9b8 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.plate-list { margin: 6px 0 0; padding-left: 18px; } .plate-list li { margin: 6px 0; }
