@@ -11,6 +11,9 @@
     <% if (w.items && w.items.length) { %><ul><% w.items.forEach((it) => { %><li><%= it %></li><% }) %></ul><% } %>
   </div>
 <% }) %>
-<% if (use.level === 'ok' && !locals.compact) { %>
+<% const okNotes = use.level === 'stop' ? [] : use.notes || []; if (okNotes.length) { %>
+  <div class="ok-banner ok-note" role="status"><% if (use.level === 'ok') { %><div><%- icon('check') %> Thiết bị được phép sử dụng</div><% } %>
+    <% okNotes.forEach((w) => { %><div><strong><%= w.title %></strong><ul><% w.items.forEach((it) => { %><li><%= it %></li><% }) %></ul></div><% }) %></div>
+<% } else if (use.level === 'ok' && !locals.compact) { %>
   <div class="ok-banner" role="status"><%- icon('check') %> Thiết bị được phép sử dụng</div>
 <% } %>

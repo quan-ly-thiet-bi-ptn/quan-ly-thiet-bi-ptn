@@ -98,5 +98,7 @@ test('D7.7: nhiệt độ mâm – 2 tiêu chí, cảnh báo vàng, không đổ
   const e = { status: 'in_use' }, u = (p) => useStatus(e, '2026-12-28', { calPoints: [p] });
   const a = u({ quantity: 'Upper', evaluation: 'fail', plate: g(0.4, 0.3) });
   assert.equal(a.level, 'warn'); assert.match(a.warn[0].items[0], /^Điểm không đạt: Upper\. .*99,6 °C/);
+  const b = u({ quantity: 'Upper', evaluation: 'fail', plate: { ...g(0.4, 0.3), applied: true } });
+  assert.deepEqual([b.level, b.warn.length], ['ok', 0]); assert.match(b.notes[0].items[0], /^Upper: số hiệu chính \+0,4 °C, máy hiển thị 99,6 °C/);
   assert.equal(u({ quantity: 'Upper', evaluation: 'pass', plate: g(0.3, 0.1) }).level, 'warn'); assert.equal(u({ quantity: 'Upper', evaluation: 'pass', plate: g(0, 0.3) }).level, 'ok');
 });

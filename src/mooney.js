@@ -106,6 +106,7 @@ function evaluatePlateCal({ correction, U, T, at = null, R = RULES }) {
   const v1 = D.evaluateCalibrationPoint({ correction, U, accuracy: T }).verdict, need = !le(c, R.cal_corr_max), uOk = le(U, R.cal_u_max);
   const out = { correction, U, T, sum: r2(c + U), verdict: v1, verdictLabel: D.VERDICT_LABEL[v1], corrMax: R.cal_corr_max, uMax: R.cal_u_max, need, uOk, setpoint: isNum(at) ? r2(at - correction) : null };
   out.text1 = `|${vn(correction)}| + ${vn(U)} = ${vn(out.sum)} ${le(c + U, T) ? '≤' : '>'} ${vn(T)} °C`;
+  out.applyText = `số hiệu chính ${sg} °C${out.setpoint !== null ? `, máy hiển thị ${vn(out.setpoint)} °C thì khuôn đạt ${vn(at)} °C` : ''}`;
   out.text2 = need
     ? `|${vn(correction)}| > ${vn(R.cal_corr_max)} °C: áp dụng số hiệu chính ${sg} °C khi cài đặt${out.setpoint !== null ? ` (máy hiển thị ${vn(out.setpoint)} °C thì khuôn đạt ${vn(at)} °C)` : ''} hoặc hiệu chỉnh offset. U của GCN ${vn(U)} °C ${uOk ? '≤' : '>'} ${vn(R.cal_u_max)} °C: ${uOk ? 'dùng được khi đã áp dụng số hiệu chính' : 'chưa đủ để chỉ áp dụng số hiệu chính, phải hiệu chỉnh offset hoặc hiệu chuẩn lại'}`
     : `|${vn(correction)}| ≤ ${vn(R.cal_corr_max)} °C`;

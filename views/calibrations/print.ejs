@@ -29,7 +29,7 @@ Ngày hiệu chuẩn: <%= h.fmtDate(c.performed_date) %> · Đơn vị: <%= c.pr
 <p class="print-meta"><strong>Nhiệt độ mâm theo TCVN 6090-1 (HD 16-08 mục 6)</strong></p>
 <table class="print-table">
   <thead><tr><th>Điểm</th><th>(1) |b| + |c| ≤ <%= h.fmtNum(plates[0].plate.T) %> °C (mục 4.4)</th><th>Kết luận (1)</th><th>(2) |b| ≤ <%= h.fmtNum(plates[0].plate.corrMax) %> °C (mục 4.5.3)</th></tr></thead>
-  <tbody><% plates.forEach((p) => { %><tr><td><%= [p.quantity, p.point].filter(Boolean).join(' – ') %></td><td><%= p.plate.text1 %></td><td><%= p.plate.verdictLabel %></td><td class="<%= p.plate.need ? 'cell-warn' : '' %>"><%= p.plate.text2 %></td></tr><% }) %></tbody>
+  <tbody><% plates.forEach((p) => { %><tr><td><%= [p.quantity, p.point].filter(Boolean).join(' – ') %></td><td><%= p.plate.text1 %></td><td><%= p.plate.verdictLabel %></td><td class="<%= p.plate.need && !p.plate.applied ? 'cell-warn' : '' %>"><%= p.plate.text2 %><% if (p.plate.applied) { %>. <strong>Đã sử dụng số hiệu chính</strong><% } %></td></tr><% }) %></tbody>
 </table>
 <% } %>
 <p class="print-meta">Kết luận: <strong><%= L.calResult[c.result] %></strong><%= c.due_date ? ' · Hạn hiệu chuẩn kế tiếp: ' + h.fmtDate(c.due_date) : '' %><% if (c.notes) { %><br>Ghi chú: <%= c.notes %><% } %></p>

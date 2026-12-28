@@ -27,7 +27,7 @@
   <strong>Nhiệt độ mâm theo TCVN 6090-1 (HD 16-08 mục 6)</strong>
   <ul class="plate-list"><% plates.forEach((p) => { const x = p.plate; %>
     <li><%= [p.quantity, p.point].filter(Boolean).join(' – ') %>: (1) <%= x.text1 %>: <span class="badge tone-<%= { pass: 'success', inconclusive: 'warning', fail: 'danger' }[x.verdict] %>"><%= x.verdictLabel %></span>
-      <span class="<%= x.need ? 'warn-text' : '' %>">(2) <%= x.text2 %>.</span></li><% }) %></ul>
+      <span class="<%= x.need && !x.applied ? 'warn-text' : '' %>">(2) <%= x.text2 %>.</span><% if (x.applied) { %> <span class="badge tone-success">Đã sử dụng số hiệu chính</span><% } %></li><% }) %></ul>
 </div>
 <% } %>
 <% } %>

@@ -543,3 +543,4 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .alert code { overflow-wrap: anywhere; }
 .print-table .left { text-align: left; } .print-table .cell-warn { background: #fde9b8 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .plate-list { margin: 6px 0 0; padding-left: 18px; } .plate-list li { margin: 6px 0; }
+.ok-note { display: block; } .ok-note ul { margin: 4px 0 0; padding-left: 20px; font-weight: 400; } .ok-note > div + div { margin-top: 6px; }

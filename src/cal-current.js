@@ -28,22 +28,25 @@ function pickCurrent(rows, today) {
 }
 
 // D7.7: điểm nhiệt độ mâm (đơn vị °C, có đủ số) của máy có chỉ tiêu "nhiệt độ mâm" → gắn p.plate. Kết luận đã lưu trên GCN không đổi.
-async function attachPlate(db, equipmentId, pts) {
+// Trưởng phòng đã duyệt "Đạt có điều kiện", điểm đánh dấu bắt buộc áp dụng SHC và U đạt giới hạn → p.plate.applied (băng xanh kèm ghi chú).
+async function attachPlate(db, equipmentId, pts, cals) {
   const temp = pts.filter((p) => p.correction_unit === '°C' && p.uncertainty_unit === '°C' && p.accuracy_unit === '°C');
   if (!temp.length || !(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND active AND method = 'plate_temp' LIMIT 1", [equipmentId]))) return pts;
   const R = await require('./settings').getSetting('mooney_rules'), n = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
-  temp.forEach((p) => { p.plate = require('./mooney').evaluatePlateCal({ correction: n(p.correction_value), U: n(p.uncertainty_value), T: Math.abs(n(p.accuracy_value)), at: p.point_unit === '°C' ? n(p.point_value) : null, R }); });
+  temp.forEach((p) => { p.plate = require('./mooney').evaluatePlateCal({ correction: n(p.correction_value), U: n(p.uncertainty_value), T: Math.abs(n(p.accuracy_value)), at: p.point_unit === '°C' ? n(p.point_value) : null, R });
+    const c = cals.find((x) => x.id === p.calibration_id);
+    if (p.plate) p.plate.applied = !!(c && c.approved_at && c.result === 'conditional' && p.mandatory && p.plate.correction !== 0 && p.plate.uOk); });
   return pts;
 }
 
 async function currentCertificates(db, equipmentId, today) {
   const rows = await db.many(
-    `SELECT id, type, performed_date, due_date, certificate_no, label_no, provider, approved_at FROM calibrations
+    `SELECT id, type, result, performed_date, due_date, certificate_no, label_no, provider, approved_at FROM calibrations
      WHERE equipment_id = $1 AND type <> 'intermediate_check'`, [equipmentId]);
   const res = pickCurrent(rows, today);
   if (res.certs.length) {
     const pts = await db.many(`SELECT * FROM calibration_points WHERE calibration_id = ANY($1::int[]) ORDER BY calibration_id, seq, id`, [res.certs.map((c) => c.id)]);
-    await attachPlate(db, equipmentId, pts);
+    await attachPlate(db, equipmentId, pts, res.certs);
     res.certs.forEach((c) => { c.points = pts.filter((p) => p.calibration_id === c.id); });
   }
   res.points = res.certs.flatMap((c) => c.points);

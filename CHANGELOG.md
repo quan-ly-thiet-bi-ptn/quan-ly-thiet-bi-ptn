@@ -9,18 +9,20 @@ Không có.
 
 ### Đã làm
 - **D7.7**: điểm nhiệt độ mâm trên giấy chứng nhận của máy có chỉ tiêu "nhiệt độ mâm" (5 máy Mooney) được xét thêm 2 tiêu chí: (1) |số hiệu chính| + U ≤ 0,5 °C; (2) |số hiệu chính| ≤ 0,25 °C, vượt thì cảnh báo vàng. Hiện trên phiếu QF 16-06, hồ sơ thiết bị và trang QR.
+- **Băng xanh "Đã sử dụng số hiệu chính"** (yêu cầu ngày 28/12/2026): khi giấy chứng nhận là "Đạt có điều kiện", Trưởng phòng đã duyệt, điểm có đánh dấu bắt buộc áp dụng số hiệu chính và U trong giới hạn, trang QR và hồ sơ thiết bị hiện băng xanh, ghi rõ số hiệu chính và nhiệt độ hiển thị cần đặt. Thiếu một điều kiện thì vẫn là băng vàng.
 - Kết luận đã duyệt giữ nguyên. Phần D7.7 là dòng bổ sung bên dưới.
 - Cấu hình → Máy Mooney có thêm 2 giới hạn: |số hiệu chính| tối đa (0,25 °C) và U tối đa khi áp dụng số hiệu chính (0,5 °C).
 - **D7.10, trang Xác nhận tính toán** (quản trị viên): chạy lại 11 ca D7.11 trên bản đang chạy, in PDF, tải Excel, ghi nhận lần xác nhận. Phần tính toán đổi sau lần ghi nhận thì trang nhắc làm lại.
 - **D7.9**: đã nạp đủ qua công cụ 3, 4, 5. Máy P0/PRI không đổi, theo quyết định của PTN.
 
 ### Nghiệm thu (D7.11)
-1. Ca 9: hồ sơ 57/TB mâm trên → (1) Đạt, (2) không cảnh báo. Hồ sơ 148/TB mâm trên → (1) 0,7 > 0,5: Không kết luận được, (2) cảnh báo vàng, máy hiển thị 99,6 °C thì khuôn đạt 100 °C.
+1. Ca 9: hồ sơ 57/TB mâm trên → (1) Đạt, (2) không cảnh báo. Hồ sơ 148/TB mâm trên → (1) 0,7 > 0,5: Không kết luận được, (2) phải áp dụng số hiệu chính. Trang QR: băng xanh "Đã sử dụng số hiệu chính", máy hiển thị 99,6 °C thì khuôn đạt 100 °C.
 2. In QF 16-06 của 148/TB: có bảng 2 tiêu chí, kết luận "Đạt có điều kiện" giữ nguyên.
 3. Xác nhận tính toán: 65/65, 11 ca Đạt. In PDF, tải Excel, bấm "Ghi nhận".
 
 ### Làm khác tài liệu / cần biết
 - **U tối đa khi áp dụng số hiệu chính là 0,5 °C theo quyết định của PTN ngày 28/12/2026. Tài liệu D7.7 và HD 16-08 mục 6 ghi 0,25 °C.** PTN cần sửa HD 16-08 hoặc ghi lại căn cứ. Đổi lại 0,25 °C ở trang Cấu hình.
+- D7.7 ghi tiêu chí (2) luôn cảnh báo vàng. Theo yêu cầu của PTN, máy đã được duyệt dùng số hiệu chính thì đổi thành băng xanh có ghi chú. Chỉ áp dụng cho nhiệt độ mâm; tem thiết bị vẫn in "SỬ DỤNG CÓ ĐIỀU KIỆN".
 - Cột "Đánh giá" của QF 16-06 vẫn theo công thức (d) ≤ (e), chỉ có Đạt / Không đạt. "Không kết luận được" nằm ở bảng D7.7.
 - Bảng D7.7 tính theo giới hạn đang cấu hình, nên đổi cấu hình thì phiếu in lại cũng đổi.
 - Các ca ở trang Xác nhận tính toán dùng giới hạn mặc định của tài liệu, không dùng giới hạn PTN tự sửa.

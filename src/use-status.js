@@ -49,7 +49,10 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
   } else if (missing.length) warn.push({ title: 'Chưa có thông tin hiệu chuẩn / kiểm tra', items: missing });
   // (b) Lần hiệu chuẩn mới nhất có điểm Không đạt → chỉ dùng có điều kiện, bắt buộc áp dụng số hiệu chính.
   // D7.7: nhiệt độ mâm có |số hiệu chính| vượt giới hạn cũng phải áp dụng số hiệu chính.
-  const failed = (calPoints || []).filter((p) => p.evaluation === 'fail' || (p.plate && p.plate.need));
+  const failed = (calPoints || []).filter((p) => (p.evaluation === 'fail' || (p.plate && p.plate.need)) && !(p.plate && p.plate.applied));
+  // Đã được duyệt sử dụng với số hiệu chính → không cảnh báo, chỉ ghi chú trên băng xanh.
+  const applied = (calPoints || []).filter((p) => p.plate && p.plate.applied);
+  const notes = applied.length ? [{ title: 'Đã sử dụng số hiệu chính nhiệt độ mâm, Trưởng phòng đã duyệt', items: applied.map((p) => `${pointLabel(p)}: ${p.plate.applyText}`) }] : [];
   if (failed.length) {
     warn.push({ title: 'Sử dụng có điều kiện – bắt buộc áp dụng số hiệu chính', items: failed.map((p) => `${p.evaluation === 'fail' ? 'Điểm không đạt: ' : ''}${pointLabel(p)}${p.plate && p.plate.need ? `. ${p.plate.text2}` : ''}`) });
   }
@@ -61,7 +64,7 @@ function useStatus(e, today, { calPoints = [], checkIssues = [] } = {}) {
     warn.push({ title: 'Sử dụng có điều kiện – kết quả kiểm tra "Không kết luận được"', items: pending.map((c) => (c.decision === 'recheck' || c.followup === 'repeat' || c.followup === 'better_ref' ? 'Chờ kiểm tra lại' : 'Chờ Trưởng phòng quyết định')) });
   }
   const level = stop.length ? 'stop' : warn.length ? 'warn' : 'ok';
-  return { level, stop, warn };
+  return { level, stop, warn, notes };
 }
 
 module.exports = { useStatus, pointLabel, EN_ACTION };

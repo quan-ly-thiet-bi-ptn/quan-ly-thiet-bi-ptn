@@ -284,7 +284,7 @@ router.get('/calibrations/:id/print', async (req, res, next) => {
     c.evaluated_by ? db.one('SELECT full_name FROM users WHERE id = $1', [c.evaluated_by]) : null,
     c.approved_by ? db.one('SELECT full_name FROM users WHERE id = $1', [c.approved_by]) : null,
   ]);
-  await require('../cal-current').attachPlate(db, eq.id, points);
+  await require('../cal-current').attachPlate(db, eq.id, points, [c]);
   res.render('calibrations/print', { c, eq, points, evaluator: ev && ev.full_name, approver: ap && ap.full_name });
 });
 
