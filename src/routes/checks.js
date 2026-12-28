@@ -7,6 +7,8 @@ const { attachCheckValues } = require('../services');
 const { sendXlsx } = require('../xlsx');
 const itemsForm = require('./checks-items');
 
+const { canUse } = require('../scope');
+
 const router = express.Router();
 
 const eqCols = `e.id, e.code, e.name, e.status, e.location, e.intermediate_check_interval, e.intermediate_check_samples, e.intermediate_check_form,
@@ -98,8 +100,9 @@ async function renderNew(req, res, status, k, errors) {
     db.many('SELECT id, form_code, title, description FROM check_templates WHERE active ORDER BY form_code, title'),
   ]);
   const eq = equipment.find((x) => x.id === k.equipment_id) || null;
+  const mine = equipment.filter((x) => canUse(req.user, x.id));
   const refs = eq ? await referenceStandards(eq.id) : [];
-  res.status(status).render('checks/form', { title: 'Ghi kết quả kiểm tra', k, errors, equipment, templates, eq, icLabel, refs, today: h.todayVN() });
+  res.status(status).render('checks/form', { title: 'Ghi kết quả kiểm tra', k, errors, equipment: mine, templates, eq, icLabel, refs, today: h.todayVN() });
 }
 
 router.get('/checks/new', requirePerm('check.create'), async (req, res) => {

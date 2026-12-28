@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const session = require('express-session');
 const db = require('./db');
 const h = require('./helpers');
+const { loadScope, canUse } = require('./scope');
 
 // ---- Phân quyền ----
 const PERMS = {
@@ -48,6 +49,7 @@ async function loadUser(req, res, next) {
   if (req.session && req.session.userId) {
     req.user = await db.one('SELECT id, username, full_name, email, role FROM users WHERE id = $1 AND active = TRUE', [req.session.userId]);
     if (!req.user) delete req.session.userId;
+    else req.user.scope = await loadScope(req.user);
   }
   next();
 }
@@ -84,6 +86,7 @@ function flash(req, type, message) {
 function locals(req, res, next) {
   res.locals.user = req.user;
   res.locals.can = (perm) => can(req.user, perm);
+  res.locals.canOn = (perm, equipmentId) => can(req.user, perm) && canUse(req.user, equipmentId); // thao tác trên 1 thiết bị cụ thể
   res.locals.csrfToken = csrfToken(req);
   res.locals.currentPath = req.path;
   res.locals.flash = req.session.flash || null;

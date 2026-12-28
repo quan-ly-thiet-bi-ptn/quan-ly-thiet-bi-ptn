@@ -2,6 +2,30 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Phân quyền kiểm nghiệm viên theo chỉ tiêu (28/12/2026)
+
+### Thay đổi CSDL
+Chỉ thêm, chạy lại nhiều lần an toàn: 3 bảng `test_params`, `test_param_equipment`, `user_test_params` (đều có trong bản sao lưu). Đường lùi: `db/rollback/2026-12-28-chi-tieu.sql`.
+
+### Đã làm
+- Trang **Chỉ tiêu thử nghiệm** (PT.TB, quản trị viên): chỉ tiêu nào dùng thiết bị nào; một thiết bị thuộc được nhiều chỉ tiêu; nhóm thiết bị dùng chung.
+- **Bảng đề xuất** 30 dòng (quản trị viên): xem, sửa dấu chọn rồi mới áp dụng.
+- **Người dùng**: quản trị viên cấp chỉ tiêu cho từng kiểm nghiệm viên. Mô tả vai trò viết lại.
+- Kiểm nghiệm viên xem được mọi hồ sơ, chỉ ghi nhật ký, báo hỏng, kiểm tra, bảo trì trên thiết bị thuộc chỉ tiêu được cấp và thiết bị dùng chung. Máy chủ chặn cả khi gửi thẳng đường dẫn.
+- Danh sách thiết bị lọc được theo chỉ tiêu; hồ sơ thiết bị và trang Tài khoản hiện chỉ tiêu.
+
+### Nghiệm thu
+1. Chỉ tiêu thử nghiệm → Bảng đề xuất: sửa, Áp dụng.
+2. Người dùng → sửa hoặc thêm một kiểm nghiệm viên, chọn chỉ tiêu.
+3. Chỉ tiêu thử nghiệm → Bật giới hạn.
+4. Đăng nhập bằng tài khoản đó: máy thuộc chỉ tiêu có nút thao tác, máy khác chỉ xem.
+
+### Cần biết
+- Giới hạn mặc định TẮT cho đến khi quản trị viên bật.
+- Quản lý thiết bị, Trưởng phòng, quản trị viên không bị giới hạn.
+- Lượt sử dụng đã bắt đầu thì người bắt đầu vẫn kết thúc được dù sau đó bị bỏ cấp chỉ tiêu.
+- Nhật ký sử dụng đang tắt mặc định, bật ở trang Cấu hình.
+
 ## Chỉnh sửa ngày 28/12/2026
 - Chân trang mọi bản in: bên trái mã biểu mẫu (ví dụ QF 16-10), bên phải "Trang x/y". Phía trên để trống. Bỏ "TT 16", số biên bản, dòng "In từ phần mềm" và "Lần ban hành 02". Tệp Excel theo biểu mẫu đổi giống vậy.
 - Đánh số trang cần Chrome hoặc Edge 131 trở lên. Trình duyệt khác vẫn in mã biểu mẫu nhưng không có số trang.

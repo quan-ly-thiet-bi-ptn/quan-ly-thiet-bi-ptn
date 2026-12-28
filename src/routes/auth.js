@@ -47,8 +47,9 @@ router.post('/logout', (req, res) => {
   });
 });
 
-router.get('/account', requireLogin, (req, res) => {
-  res.render('account', { title: 'Tài khoản của tôi', error: null });
+const myParams = async (u) => (u.role !== 'analyst' ? null : db.many('SELECT p.id, p.name, p.shared FROM test_params p WHERE p.active AND (p.shared OR EXISTS (SELECT 1 FROM user_test_params x WHERE x.param_id = p.id AND x.user_id = $1)) ORDER BY p.shared, p.group_name, p.id', [u.id]));
+router.get('/account', requireLogin, async (req, res) => {
+  res.render('account', { params: await myParams(req.user), title: 'Tài khoản của tôi', error: null });
 });
 
 router.post('/account/password', requireLogin, async (req, res) => {
@@ -58,7 +59,7 @@ router.post('/account/password', requireLogin, async (req, res) => {
   if (!(await bcrypt.compare(String(cur || ''), u.password_hash))) error = 'Mật khẩu hiện tại không đúng.';
   else if (!pw || String(pw).length < 8) error = 'Mật khẩu mới phải có ít nhất 8 ký tự.';
   else if (pw !== pw2) error = 'Xác nhận mật khẩu không khớp.';
-  if (error) return res.status(400).render('account', { title: 'Tài khoản của tôi', error });
+  if (error) return res.status(400).render('account', { params: await myParams(req.user), title: 'Tài khoản của tôi', error });
   await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.user.id, await bcrypt.hash(String(pw), 10)]);
   await audit(req, 'password', 'user', req.user.id);
   flash(req, 'success', 'Đã đổi mật khẩu.');

@@ -8,7 +8,7 @@
   </div>
   <div class="actions">
     <a class="btn" href="/reference-materials"><%- icon('flask') %> Chất chuẩn</a>
-    <% if (can('check.create') && (per.length || rou.length)) { %><a class="btn" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> Ghi kết quả</a><% } %>
+    <% if (canOn('check.create', e.id) && (per.length || rou.length)) { %><a class="btn" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> Ghi kết quả</a><% } %>
     <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/<%= e.id %>/check-items/new"><%- icon('plus') %> Thêm chỉ tiêu</a><% } %>
   </div>
 </div>

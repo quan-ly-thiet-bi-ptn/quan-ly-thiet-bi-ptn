@@ -29,7 +29,7 @@
   </dl>
 </section>
 
-<% if (k.pending === 'extra' && can('check.create')) { %>
+<% if (k.pending === 'extra' && canOn('check.create', item.equipment_id)) { %>
 <form class="card mt-3" method="post" action="/qc/results/<%= k.id %>/extra" novalidate>
   <h2 class="card-title">Đo thêm <%= R.extra_n %> mẫu QC</h2>
   <p class="small muted">Tất cả trong ± <%= R.warn_k %>σ: được đo mẫu. Có 1 kết quả ngoài ± <%= R.warn_k %>σ: chuyển thành Không đạt (K). Lưu rồi không sửa được.</p>
@@ -38,7 +38,7 @@
   <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu kết quả đo thêm</button></div>
 </form>
 <% } %>
-<% if (k.pending === 'handling' && can('check.create')) { %>
+<% if (k.pending === 'handling' && canOn('check.create', item.equipment_id)) { %>
 <form class="card mt-3 stack" method="post" action="/qc/results/<%= k.id %>/handling">
   <h2 class="card-title"><%= K ? 'Bước 1: ghi hướng xử lý' : 'Ghi xử lý cảnh báo xu hướng' %></h2>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -46,7 +46,7 @@
   <div><button class="btn btn-primary" type="submit">Lưu hướng xử lý</button></div>
 </form>
 <% } %>
-<% if (K && !k.cancelled_at && k.handling && !k.ca_submitted_at && can('check.create')) { %>
+<% if (K && !k.cancelled_at && k.handling && !k.ca_submitted_at && canOn('check.create', item.equipment_id)) { %>
 <form class="card mt-3" method="post" action="/qc/results/<%= k.id %>/ca" enctype="multipart/form-data">
   <h2 class="card-title">Bước 2: gửi phiếu hành động khắc phục</h2>
   <% if (k.ca_return_note) { %><div class="alert alert-warning"><%- icon('alert') %><span>Trưởng phòng trả lại: <%= k.ca_return_note %></span></div><% } %>
@@ -69,7 +69,7 @@
 <% } %>
 <div class="actions mt-3">
   <a class="btn" href="/qc/<%= item.id %>">Về biểu đồ</a>
-  <% if (K && !k.cancelled_at && can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= item.equipment_id %>&kind=incident&from_check=<%= k.id %>"><%- icon('alert') %> Lập phiếu báo hư (QF 16-07)</a><% } %>
+  <% if (K && !k.cancelled_at && canOn('incident.create', item.equipment_id)) { %><a class="btn" href="/maintenance/new?equipment_id=<%= item.equipment_id %>&kind=incident&from_check=<%= k.id %>"><%- icon('alert') %> Lập phiếu báo hư (QF 16-07)</a><% } %>
 </div>
 <% if (!k.cancelled_at && can('release.approve')) { %>
 <details class="card mt-3"><summary>Huỷ kết quả nhập nhầm</summary>

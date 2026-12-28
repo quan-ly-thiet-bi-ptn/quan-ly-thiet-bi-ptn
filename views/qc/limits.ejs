@@ -5,7 +5,7 @@
   <h1>Giới hạn lô <%= l.lot_code %> <span class="badge tone-<%= { approved: 'success', proposed: 'warning', rejected: 'danger', draft: 'neutral' }[l.state] %>"><%= Q.STATE[l.state] %></span></h1>
   <p class="muted"><%= item.code %> – <%= item.name %> · lập bởi <%= l.created_by_name || '—' %></p>
 </div></div>
-<% if (l.state === 'draft' && can('check.create')) { %>
+<% if (l.state === 'draft' && canOn('check.create', item.equipment_id)) { %>
 <form class="card" method="post" action="/qc/limits/<%= l.id %>/values" novalidate>
   <h2 class="card-title">Kết quả ban đầu (<%= vals.length %>/<%= R.init_n %>)</h2>
   <p class="small muted">Nhập dần cũng được: bấm “Lưu tạm”, hôm sau vào lại nhập tiếp.</p>

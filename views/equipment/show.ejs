@@ -13,7 +13,7 @@
     { key: 'files', label: 'Tài liệu', icon: 'upload', n: files.length },
   ].filter(Boolean);
   const blocked = ['broken', 'retired'].includes(e.status);
-  const canCheck = can('check.create') && (e.requires_intermediate_check || e.check_template_id) && e.status !== 'retired';
+  const canCheck = canOn('check.create', e.id) && (e.requires_intermediate_check || e.check_template_id) && e.status !== 'retired';
   const icLabel = e.intermediate_check_interval === 'samples' && e.intermediate_check_samples ? e.intermediate_check_samples + ' mẫu/lần' : (L.icInterval[e.intermediate_check_interval] || '');
   const dd = (label, val, cls) => val ? `<dt>${label}</dt><dd${cls ? ` class="${cls}"` : ''}>${h.esc(val)}</dd>` : '';
 %>
@@ -27,13 +27,14 @@
     <% if (canCheck) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist') %> <%= hasQc ? 'Kiểm tra mẫu QC' : 'Ghi kết quả kiểm tra' %></a><% } %>
     <% if (hasMooney) { %><a class="btn" href="/mooney"><%- icon('gauge') %> Mômen, nhiệt độ mâm</a><% } %>
     <% if (hasCare) { %><a class="btn" href="/care/<%= e.id %>"><%- icon('wrench') %> Bảo trì hằng ngày</a><% } %>
-    <% if (features.usage_log && can('usage.create') && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
-    <% if (can('incident.create')) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo hư</a><% } %>
+    <% if (features.usage_log && canOn('usage.create', e.id) && !blocked) { %><a class="btn btn-success" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
+    <% if (canOn('incident.create', e.id)) { %><a class="btn" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert') %> Báo hư</a><% } %>
     <a class="btn" href="/equipment/<%= e.id %>/label" target="_blank" rel="noopener"><%- icon('printer') %> In tem QR</a>
     <% if (can('equipment.write')) { %><a class="btn" href="/equipment/<%= e.id %>/edit"><%- icon('edit') %> Sửa</a><% } %>
   </div>
 </div>
 
+<% if (user.scope && !user.scope.has(e.id)) { %><div class="alert alert-info" role="status"><%- icon('alert') %><span>Thiết bị ngoài chỉ tiêu bạn được cấp: chỉ xem hồ sơ.</span></div><% } %>
 <% if (use.warn.length || use.notes.length) { %><div class="eq-use-status"><%- include('../partials/use-status', { use: { level: use.level === 'ok' ? 'ok' : 'warn', stop: [], warn: use.warn, notes: use.level === 'stop' ? [] : use.notes }, compact: true }) %></div><% } %>
 <% if (ics === 'overdue') { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn kiểm tra giữa kỳ</strong> (<%= h.fmtDate(e.next_intermediate_check_date) %>).</span></div>
@@ -99,6 +100,7 @@
       <%- dd('Nhà cung cấp', e.supplier) %>
       <%- dd('Phần mềm / firmware', e.software_version) %>
       <%- dd('Mục đích sử dụng', e.purpose, 'prewrap') %>
+      <%- dd('Chỉ tiêu thử nghiệm', testParams.map((p) => p.name).join(', ')) %>
       <dt>Vị trí</dt><dd><%= e.location || '—' %></dd>
       <%- dd('Bộ phận', e.department) %>
       <dt>Người kiểm soát</dt><dd><%= [e.responsible_name, e.controller_title].filter(Boolean).join(' – ') || '—' %></dd>
@@ -230,7 +232,7 @@
   <div class="card-head">
     <h2 class="card-title">Bảo trì, sửa chữa & sự cố</h2>
     <div class="actions">
-      <% if (can('incident.create')) { %><a class="btn btn-sm" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert', 16) %> Báo sự cố</a><% } %>
+      <% if (canOn('incident.create', e.id)) { %><a class="btn btn-sm" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert', 16) %> Báo sự cố</a><% } %>
       <% if (can('maintenance.write')) { %><a class="btn btn-primary btn-sm" href="/maintenance/new?equipment_id=<%= e.id %>"><%- icon('plus', 16) %> Thêm bản ghi</a><% } %>
     </div>
   </div>
@@ -298,7 +300,7 @@
 <section class="card card-flush">
   <div class="card-head">
     <h2 class="card-title">Nhật ký sử dụng (100 lượt gần nhất)</h2>
-    <% if (can('usage.create') && !blocked) { %><a class="btn btn-success btn-sm" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play', 16) %> Bắt đầu sử dụng</a><% } %>
+    <% if (canOn('usage.create', e.id) && !blocked) { %><a class="btn btn-success btn-sm" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play', 16) %> Bắt đầu sử dụng</a><% } %>
   </div>
   <div class="table-wrap">
     <table class="table">

@@ -1,5 +1,5 @@
 <%- include('../partials/top') %>
-<% const u = item.unit ? ' ' + item.unit : ''; const G = (g) => (g === 'D' ? 'Đ' : g); const canEnter = can('check.create') && item.active && item.eq_status !== 'retired'; %>
+<% const u = item.unit ? ' ' + item.unit : ''; const G = (g) => (g === 'D' ? 'Đ' : g); const canEnter = canOn('check.create', item.equipment_id) && item.active && item.eq_status !== 'retired'; %>
 <div class="page-head">
   <div>
     <div class="breadcrumb"><a href="/qc">Mẫu QC</a> / <a href="/equipment/<%= item.equipment_id %>?tab=checks" class="mono"><%= item.code %></a></div>

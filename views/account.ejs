@@ -10,6 +10,7 @@
       <dt>Họ tên</dt><dd><%= user.full_name %></dd>
       <dt>Email</dt><dd><%= user.email || '—' %></dd>
       <dt>Vai trò</dt><dd><%= L.role[user.role] %></dd>
+      <% if (params) { %><dt>Chỉ tiêu được cấp</dt><dd><% params.forEach((p, i) => { %><%= i ? ', ' : '' %><a href="/equipment?param=<%= p.id %>"><%= p.name %></a><% }) %><%= params.some((p) => !p.shared) ? '' : ' Chưa cấp chỉ tiêu riêng. Liên hệ quản trị viên.' %></dd><% } %>
     </dl>
   </section>
   <section class="card">

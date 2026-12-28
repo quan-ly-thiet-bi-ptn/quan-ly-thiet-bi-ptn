@@ -24,6 +24,7 @@
   nav.push({ href: '/reports', label: 'Báo cáo & biểu mẫu', icon: 'printer', match: (p) => p.startsWith('/reports') || p.startsWith('/labels') });
   if (features.usage_log) nav.push({ href: '/usage', label: 'Nhật ký sử dụng', icon: 'clipboard', match: (p) => p.startsWith('/usage') });
   if (can('catalog.manage')) nav.push({ href: '/catalogs', label: 'Danh mục', icon: 'list', match: (p) => p.startsWith('/catalogs') });
+  if (can('catalog.manage')) nav.push({ href: '/test-params', label: 'Chỉ tiêu thử nghiệm', icon: 'flask', match: (p) => p.startsWith('/test-params') });
   if (can('users.manage')) nav.push({ href: '/users', label: 'Người dùng', icon: 'users', match: (p) => p.startsWith('/users') });
   if (can('audit.view')) nav.push({ href: '/audit', label: 'Nhật ký hệ thống', icon: 'shield', match: (p) => p.startsWith('/audit') });
   if (can('users.manage')) nav.push({ href: '/backups', label: 'Sao lưu dữ liệu', icon: 'database', match: (p) => p.startsWith('/backups') });

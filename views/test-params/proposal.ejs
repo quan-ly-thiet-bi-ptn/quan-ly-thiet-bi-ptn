@@ -1,0 +1,14 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/test-params">Chỉ tiêu thử nghiệm</a></div><h1>Bảng đề xuất chỉ tiêu – thiết bị</h1>
+  <p class="muted">Lập từ mục đích sử dụng trên hồ sơ thiết bị, điểm nhiệt độ kiểm tra của tủ sấy và các HD A21, B21, C21. Chưa ghi gì vào phần mềm. Bỏ dấu chọn chỗ chưa đúng rồi bấm Áp dụng. Sau đó vẫn thêm, sửa được ở từng chỉ tiêu.</p></div></div>
+<form method="post" action="/test-params/proposal"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Chỉ tiêu</th><th>Thiết bị đề xuất</th><th>Căn cứ / ghi chú</th></tr></thead><tbody>
+<% rows.forEach((r) => { %><tr class="<%= r.exists ? 'row-muted' : '' %>">
+  <td><label class="check"><input type="checkbox" name="use_<%= r.i %>" value="1"<%= r.exists ? ' disabled' : ' checked' %>> <span><strong><%= r.name %></strong></span></label><div class="cell-sub"><%= r.group %><%= r.exists ? ' · đã có, bỏ qua' : '' %></div></td>
+  <td><% r.found.forEach((e) => { %><label class="check"><input type="checkbox" name="eq_<%= r.i %>" value="<%= e.id %>"<%= r.exists ? ' disabled' : ' checked' %>> <span><strong class="mono"><%= e.code %></strong> <%= e.name %></span></label><% }) %><%= r.found.length ? '' : '—' %><% if (r.missing.length) { %><div class="cell-sub">Không còn quản lý: <%= r.missing.join(', ') %></div><% } %></td>
+  <td><%= r.note || '' %></td></tr><% }) %>
+</tbody></table></div></section>
+<% if (left.length) { %><section class="card mt-3"><h2 class="card-title">Chưa đề xuất vào chỉ tiêu nào (<%= left.length %>)</h2><p><%= left.map((e) => `${e.code} ${e.name}`).join('; ') %>.</p><p class="small muted">Gồm chuẩn đo lường và thiết bị chưa rõ dùng cho chỉ tiêu nào. Thêm vào ở trang sửa từng chỉ tiêu.</p></section><% } %>
+<div class="form-actions"><a class="btn" href="/test-params">Quay lại</a><button class="btn btn-primary" type="submit">Áp dụng các dòng đã chọn</button></div>
+</form>
+<%- include('../partials/bottom') %>

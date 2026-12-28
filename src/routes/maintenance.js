@@ -6,6 +6,8 @@ const { upload, saveFiles, recomputeNextMaintenance, sendRecordFiles, removeFile
 const { storageGuard } = require('../storage');
 const { releaseEvidence } = require('./equipment');
 
+const { canUse } = require('../scope');
+
 const router = express.Router();
 const care = require('../care');
 // D7.5: đóng phiếu sửa chữa / sự cố → phải hiệu chuẩn mômen lại (máy có việc bảo trì gắn cờ này).
@@ -93,7 +95,7 @@ async function validate(m, eq, eqStatus, user) {
 
 async function renderForm(res, status, title, m, errors, extra = {}) {
   const [equipment, users] = await Promise.all([equipmentOptions(), userOptions()]);
-  res.status(status).render('maintenance/form', { title, m, errors, eqStatus: '', files: [], equipment, users, release: null, ...extra });
+  res.status(status).render('maintenance/form', { title, m, errors, eqStatus: '', files: [], equipment: equipment.filter((x) => canUse(res.locals.user, x.id)), users, release: null, ...extra });
 }
 
 router.get('/maintenance/new', requirePerm('incident.create'), async (req, res) => {
@@ -115,6 +117,7 @@ router.post('/maintenance', requirePerm('incident.create'), upload.array('files'
   const { m, eqStatus } = readMaint(req.body, req.user);
   const eq = m.equipment_id ? await db.one('SELECT * FROM equipment WHERE id = $1', [m.equipment_id]) : null;
   const errors = await validate(m, eq, eqStatus, req.user);
+  if (eq && !canUse(req.user, eq.id)) errors.equipment_id = `${eq.code} không thuộc chỉ tiêu bạn được cấp.`;
   if (Object.keys(errors).length) {
     return renderForm(res, 400, 'Thêm bản ghi', m, errors, { eqStatus: req.body.equipment_status || '' });
   }

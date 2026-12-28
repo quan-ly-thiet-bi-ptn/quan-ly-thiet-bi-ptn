@@ -8,7 +8,7 @@
   </div>
   <div class="actions">
     <a class="btn" href="/checks/<%= k.id %>/print" target="_blank" rel="noopener"><%- icon('printer') %> In phiếu</a>
-    <% if (can('check.create')) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= k.equipment_id %>&scope=periodic"><%- icon('plus') %> Kiểm tra lại</a><% } %>
+    <% if (canOn('check.create', k.equipment_id)) { %><a class="btn btn-primary" href="/checks/new?equipment_id=<%= k.equipment_id %>&scope=periodic"><%- icon('plus') %> Kiểm tra lại</a><% } %>
   </div>
 </div>
 

@@ -1,0 +1,17 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/test-params">Chỉ tiêu thử nghiệm</a></div><h1><%= x.id ? 'Sửa chỉ tiêu' : 'Thêm chỉ tiêu' %></h1></div></div>
+<% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+<form class="card" method="post" action="/test-params<%= x.id ? '/' + x.id : '' %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field"><label for="name">Tên chỉ tiêu <span class="req">*</span></label><input id="name" name="name" value="<%= x.name || '' %>" maxlength="120" required></div>
+    <div class="field"><label for="group_name">Nhóm</label><input id="group_name" name="group_name" value="<%= x.group_name || '' %>" maxlength="80" list="groups" placeholder="VD: Cao su cốm"><datalist id="groups"><% groups.forEach((g) => { %><option value="<%= g %>"><% }) %></datalist></div>
+    <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= x.notes || '' %>" maxlength="500"></div>
+    <label class="check"><input type="checkbox" name="active" value="1"<%= x.active ? ' checked' : '' %>> <span>Đang dùng</span></label>
+    <label class="check"><input type="checkbox" name="shared" value="1"<%= x.shared ? ' checked' : '' %>> <span>Thiết bị dùng chung: mọi kiểm nghiệm viên đều thao tác được</span></label>
+  </div>
+  <h2 class="card-title mt-3">Thiết bị</h2>
+  <div class="check-grid"><% eqs.forEach((e) => { %><label class="check"><input type="checkbox" name="equipment_ids" value="<%= e.id %>"<%= x.eq.includes(e.id) ? ' checked' : '' %>> <span><strong class="mono"><%= e.code %></strong> <%= e.name %></span></label><% }) %></div>
+  <div class="form-actions"><a class="btn" href="/test-params">Huỷ</a><button class="btn btn-primary" type="submit">Lưu</button></div>
+</form>
+<%- include('../partials/bottom') %>

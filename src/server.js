@@ -88,6 +88,7 @@ async function main() {
   app.use(require('./routes/public'));
   app.use(require('./routes/auth'));
   app.use(mw.requireLogin);
+  app.use(require('./scope').guard);
   app.use(require('./routes/dashboard'));
   app.use(require('./routes/equipment'));
   app.use(require('./routes/calibrations'));
@@ -104,6 +105,7 @@ async function main() {
   app.use(require('./routes/plans'));
   app.use(require('./routes/labels'));
   app.use(require('./routes/users'));
+  app.use(require('./routes/test-params'));
   app.use(require('./routes/admin'));
   app.use(require('./routes/datatools'));
   app.use(require('./routes/validation'));

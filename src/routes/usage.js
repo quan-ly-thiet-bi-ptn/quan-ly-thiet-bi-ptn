@@ -3,6 +3,8 @@ const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, flash, audit, can } = require('../middleware');
 
+const { canUse } = require('../scope');
+
 const router = express.Router();
 
 // Nhật ký sử dụng đang tạm ẩn (bật lại ở trang Cấu hình khi áp dụng IoT).
@@ -55,6 +57,8 @@ router.get('/usage/export.csv', async (req, res) => {
 const equipmentOptions = () => db.many(`SELECT id, code, name, status, next_calibration_date, requires_calibration, requires_intermediate_check, next_intermediate_check_date
   FROM equipment WHERE status NOT IN ('retired', 'broken') ORDER BY ${h.eqOrder('')}`);
 
+const myEquipment = async (req) => (await equipmentOptions()).filter((x) => canUse(req.user, x.id));
+
 // E4: cảnh báo khi bắt đầu sử dụng thiết bị quá hạn hiệu chuẩn / kiểm tra giữa kỳ hoặc đang hiệu chuẩn / bảo trì.
 function usageWarnings(eq, today = h.todayVN()) {
   if (!eq) return [];
@@ -67,7 +71,7 @@ function usageWarnings(eq, today = h.todayVN()) {
 
 router.get('/usage/new', requirePerm('usage.create'), async (req, res) => {
   const l = { equipment_id: h.intOrNull(req.query.equipment_id), start_local: h.nowLocalInput(), condition_before: 'ok' };
-  const equipment = await equipmentOptions();
+  const equipment = await myEquipment(req);
   const eq = equipment.find((x) => x.id === l.equipment_id);
   if (l.equipment_id && !eq) {
     // E4: thiết bị hỏng / ngưng sử dụng → chặn, không cho ghi nhật ký sử dụng.
@@ -100,7 +104,7 @@ router.post('/usage', requirePerm('usage.create'), async (req, res) => {
   const warnings = usageWarnings(eq);
   if (warnings.length && !l.override_reason) errors.override_reason = 'Thiết bị đang có cảnh báo – nhập lý do vẫn sử dụng (hoặc chọn thiết bị khác).';
   if (Object.keys(errors).length) {
-    return res.status(400).render('usage/form', { title: 'Bắt đầu sử dụng thiết bị', l, errors, equipment: await equipmentOptions(), warnings });
+    return res.status(400).render('usage/form', { title: 'Bắt đầu sử dụng thiết bị', l, errors, equipment: await myEquipment(req), warnings });
   }
   const r = await db.one(
     `INSERT INTO usage_logs (equipment_id, user_id, start_at, purpose, sample_ref, condition_before, notes, override_reason)

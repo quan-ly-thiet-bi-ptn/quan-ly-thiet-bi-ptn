@@ -165,6 +165,7 @@ function readListQuery(query) {
     category: h.str(query.category, 100) || '',
     location: h.str(query.location, 160) || '',
     due: h.str(query.due, 20) || '',
+    param: h.intOrNull(query.param) || '',
     sort: SORTS[query.sort] ? query.sort : '',
     dir: query.dir === 'desc' ? 'desc' : '',
   };
@@ -184,6 +185,7 @@ function buildFilter(q) {
   else if (!q.status) where.push("e.status <> 'retired'");
   if (q.category) { params.push(q.category); where.push(`e.category = $${params.length}`); }
   if (q.location) { params.push(q.location); where.push(`e.location = $${params.length}`); }
+  if (q.param) { params.push(q.param); where.push(`EXISTS (SELECT 1 FROM test_param_equipment x WHERE x.equipment_id = e.id AND x.param_id = $${params.length})`); }
   if (q.due === 'cal_overdue') { params.push(today); where.push(`e.requires_calibration AND e.next_calibration_date < $${params.length}`); }
   if (q.due === 'cal_soon') { params.push(today, soon); where.push(`e.requires_calibration AND e.next_calibration_date BETWEEN $${params.length - 1} AND $${params.length}`); }
   if (q.due === 'maint_due') { params.push(soon); where.push(`e.requires_maintenance AND e.next_maintenance_date <= $${params.length}`); }
@@ -202,7 +204,7 @@ router.get('/equipment', async (req, res) => {
     f.params,
   );
   const opts = await formOptions();
-  res.render('equipment/list', { title: 'Thiết bị', items, q, ...opts });
+  res.render('equipment/list', { title: 'Thiết bị', items, q, testParams: await db.many('SELECT id, name FROM test_params WHERE active ORDER BY shared DESC, group_name, id'), ...opts });
 });
 
 // A7: xuất đầy đủ mọi trường của hồ sơ thiết bị (CSV hoặc Excel).
@@ -347,7 +349,8 @@ router.get('/equipment/:id', async (req, res, next) => {
   const hasQc = !!(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active LIMIT 1", [e.id]));
   const hasCare = !!(await db.one('SELECT 1 AS x FROM maintenance_tasks WHERE equipment_id = $1 AND active LIMIT 1', [e.id]));
   const hasMooney = !!(await db.one('SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = ANY($2) AND active LIMIT 1', [e.id, Object.keys(require('../check-eval').MOONEY)]));
-  res.render('equipment/show', { hasMooney, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  const testParams = await db.many('SELECT p.id, p.name FROM test_params p JOIN test_param_equipment x ON x.param_id = p.id WHERE x.equipment_id = $1 AND p.active ORDER BY p.shared DESC, p.id', [e.id]);
+  res.render('equipment/show', { hasMooney, testParams, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------

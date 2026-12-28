@@ -54,6 +54,10 @@
         <% locations.forEach((c) => { %><option<%= q.location === c ? ' selected' : '' %>><%= c %></option><% }) %>
       </select>
     </div>
+    <% if (testParams.length) { %><div class="field">
+      <label for="f-param">Chỉ tiêu</label>
+      <select id="f-param" name="param" data-autosubmit><option value="">Tất cả chỉ tiêu</option><% testParams.forEach((p) => { %><option value="<%= p.id %>"<%= q.param === p.id ? ' selected' : '' %>><%= p.name %></option><% }) %></select>
+    </div><% } %>
     <div class="field">
       <label for="f-due">Cảnh báo</label>
       <select id="f-due" name="due" data-autosubmit>

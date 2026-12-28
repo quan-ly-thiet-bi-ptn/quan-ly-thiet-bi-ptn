@@ -677,3 +677,28 @@ CREATE TABLE IF NOT EXISTS mooney_records (
   approve_note  VARCHAR(500)
 );
 ALTER TABLE torque_requests ADD COLUMN IF NOT EXISTS close_check_id INTEGER REFERENCES checks(id) ON DELETE SET NULL;
+
+-- ===== Phân quyền Kiểm nghiệm viên theo chỉ tiêu thử nghiệm (28/12/2026) =====
+-- Chỉ THÊM bảng. Hướng rollback: db/rollback/2026-12-28-chi-tieu.sql.
+CREATE TABLE IF NOT EXISTS test_params (
+  id          SERIAL PRIMARY KEY,
+  name        VARCHAR(120) NOT NULL,
+  group_name  VARCHAR(80),
+  shared      BOOLEAN NOT NULL DEFAULT FALSE,  -- thiết bị dùng chung: mọi KNV được thao tác
+  active      BOOLEAN NOT NULL DEFAULT TRUE,
+  notes       VARCHAR(500),
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_test_params_name ON test_params (lower(name));
+CREATE TABLE IF NOT EXISTS test_param_equipment (
+  param_id      INTEGER NOT NULL REFERENCES test_params(id) ON DELETE CASCADE,
+  equipment_id  INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  PRIMARY KEY (param_id, equipment_id)
+);
+CREATE INDEX IF NOT EXISTS idx_test_param_eq ON test_param_equipment (equipment_id);
+CREATE TABLE IF NOT EXISTS user_test_params (
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  param_id  INTEGER NOT NULL REFERENCES test_params(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, param_id)
+);

@@ -24,6 +24,11 @@
     <div class="field"><span class="label">Trạng thái</span>
       <label class="check"><input type="checkbox" name="active" value="1"<%= u.active ? ' checked' : '' %>> <span>Tài khoản đang hoạt động</span></label><%- err('active') %></div>
   </div>
+  <fieldset class="mt-3"><legend class="card-title">Chỉ tiêu được cấp (chỉ dùng cho vai trò Kiểm nghiệm viên)</legend>
+    <p class="small muted">Kiểm nghiệm viên chỉ thao tác trên thiết bị thuộc chỉ tiêu được chọn và thiết bị dùng chung.</p>
+    <% if (!paramList.length) { %><p>Chưa có danh mục. <a href="/test-params">Lập bảng chỉ tiêu thử nghiệm</a></p><% } %>
+    <% [...new Set(paramList.map((p) => p.group_name))].forEach((g) => { %><p class="mt-2"><strong><%= g || 'Khác' %></strong></p><div class="check-grid"><% paramList.filter((p) => p.group_name === g).forEach((p) => { %><label class="check"><input type="checkbox" name="param_ids" value="<%= p.id %>"<%= u.params.includes(p.id) ? ' checked' : '' %>> <span><%= p.name %> <span class="muted">(<%= p.n %> thiết bị)</span></span></label><% }) %></div><% }) %>
+  </fieldset>
   <div class="form-actions">
     <a class="btn" href="/users">Huỷ</a>
     <button class="btn btn-primary" type="submit"><%= isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản' %></button>

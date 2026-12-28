@@ -3,18 +3,31 @@ const bcrypt = require('bcryptjs');
 const db = require('../db');
 const h = require('../helpers');
 const { requirePerm, flash, audit } = require('../middleware');
+const { getSetting } = require('../settings');
 const { sendCsv, sendXlsx } = require('../xlsx');
 
 const router = express.Router();
 const ROLES = Object.keys(h.labels.role);
 
 router.get('/users', requirePerm('users.manage'), async (req, res) => {
-  const users = await db.many('SELECT id, username, full_name, email, role, active, last_login_at, created_at FROM users ORDER BY active DESC, full_name');
-  res.render('users/list', { title: 'Người dùng', users });
+  const users = await db.many(`SELECT u.id, u.username, u.full_name, u.email, u.role, u.active, u.last_login_at, u.created_at,
+      (SELECT string_agg(p.name, ', ' ORDER BY p.group_name, p.id) FROM user_test_params x JOIN test_params p ON p.id = x.param_id WHERE x.user_id = u.id AND p.active) AS params
+    FROM users u ORDER BY u.active DESC, u.full_name`);
+  res.render('users/list', { title: 'Người dùng', users, scope: await getSetting('knv_scope') });
 });
 
-router.get('/users/new', requirePerm('users.manage'), (req, res) => {
-  res.render('users/form', { title: 'Thêm người dùng', u: { role: 'analyst', active: true }, errors: {} });
+// Chỉ tiêu cấp cho kiểm nghiệm viên (nhóm dùng chung không cần cấp).
+const paramOptions = () => db.many('SELECT p.id, p.name, p.group_name, (SELECT COUNT(*)::int FROM test_param_equipment x WHERE x.param_id = p.id) AS n FROM test_params p WHERE p.active AND NOT p.shared ORDER BY p.group_name NULLS LAST, p.id');
+async function saveParams(t, userId, u) {
+  await t.query('DELETE FROM user_test_params WHERE user_id = $1 AND param_id IN (SELECT id FROM test_params WHERE active AND NOT shared)', [userId]);
+  await t.query('INSERT INTO user_test_params (user_id, param_id) SELECT $1, id FROM test_params WHERE active AND NOT shared AND id = ANY($2::int[]) ON CONFLICT DO NOTHING', [userId, u.params]);
+  const r = await t.query('SELECT p.name FROM user_test_params x JOIN test_params p ON p.id = x.param_id WHERE x.user_id = $1 AND p.active ORDER BY p.group_name, p.id', [userId]);
+  return r.rows.map((x) => x.name).join(', ');
+}
+const paramText = (u, names) => (u.role === 'analyst' ? `; chỉ tiêu: ${names || 'chưa cấp'}` : '');
+
+router.get('/users/new', requirePerm('users.manage'), async (req, res) => {
+  res.render('users/form', { title: 'Thêm người dùng', u: { role: 'analyst', active: true, params: [] }, errors: {}, paramList: await paramOptions() });
 });
 
 function readUser(body) {
@@ -24,6 +37,7 @@ function readUser(body) {
     email: h.str(body.email, 160),
     role: h.oneOf(body.role, ROLES, 'analyst'),
     active: body.active === '1',
+    params: [...new Set(h.arr(body.param_ids).map((x) => h.intOrNull(x)).filter(Boolean))],
     password: body.password ? String(body.password) : '',
   };
 }
@@ -43,11 +57,17 @@ router.post('/users', requirePerm('users.manage'), async (req, res) => {
   const errors = validate(u, true);
   if (!Object.keys(errors).length) {
     try {
-      const r = await db.one(
+      const hash = await bcrypt.hash(u.password, 10);
+      let names = '';
+      const r = await db.tx(async (t) => {
+        const x = await t.query(
         'INSERT INTO users (username, password_hash, full_name, email, role, active) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-        [u.username, await bcrypt.hash(u.password, 10), u.full_name, u.email, u.role, u.active],
-      );
-      await audit(req, 'create', 'user', r.id, `${u.username} (${h.labels.role[u.role]})`);
+        [u.username, hash, u.full_name, u.email, u.role, u.active],
+        );
+        names = await saveParams(t, x.rows[0].id, u);
+        return x.rows[0];
+      });
+      await audit(req, 'create', 'user', r.id, `${u.username} (${h.labels.role[u.role]})${paramText(u, names)}`);
       flash(req, 'success', `Đã tạo tài khoản ${u.username}.`);
       return res.redirect('/users');
     } catch (err) {
@@ -56,18 +76,20 @@ router.post('/users', requirePerm('users.manage'), async (req, res) => {
     }
   }
   delete u.password;
-  res.status(400).render('users/form', { title: 'Thêm người dùng', u, errors });
+  res.status(400).render('users/form', { title: 'Thêm người dùng', u, errors, paramList: await paramOptions() });
 });
 
 async function loadUserRow(id) {
   if (!/^\d+$/.test(String(id))) return null;
-  return db.one('SELECT id, username, full_name, email, role, active FROM users WHERE id = $1', [id]);
+  const u = await db.one('SELECT id, username, full_name, email, role, active FROM users WHERE id = $1', [id]);
+  if (u) u.params = (await db.many('SELECT param_id FROM user_test_params WHERE user_id = $1', [u.id])).map((x) => x.param_id);
+  return u;
 }
 
 router.get('/users/:id/edit', requirePerm('users.manage'), async (req, res, next) => {
   const u = await loadUserRow(req.params.id);
   if (!u) return next();
-  res.render('users/form', { title: `Sửa ${u.username}`, u, errors: {} });
+  res.render('users/form', { title: `Sửa ${u.username}`, u, errors: {}, paramList: await paramOptions() });
 });
 
 router.post('/users/:id', requirePerm('users.manage'), async (req, res, next) => {
@@ -81,11 +103,14 @@ router.post('/users/:id', requirePerm('users.manage'), async (req, res, next) =>
   }
   if (!Object.keys(errors).length) {
     try {
-      await db.query('UPDATE users SET username = $2, full_name = $3, email = $4, role = $5, active = $6 WHERE id = $1',
-        [current.id, u.username, u.full_name, u.email, u.role, u.active]);
+      const names = await db.tx(async (t) => {
+        await t.query('UPDATE users SET username = $2, full_name = $3, email = $4, role = $5, active = $6 WHERE id = $1',
+          [current.id, u.username, u.full_name, u.email, u.role, u.active]);
+        return saveParams(t, current.id, u);
+      });
       if (u.password) await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [current.id, await bcrypt.hash(u.password, 10)]);
       if (!u.active) await db.query("DELETE FROM sessions WHERE (sess->>'userId')::int = $1", [current.id]);
-      await audit(req, 'update', 'user', current.id, `${u.username}: ${h.labels.role[u.role]}${u.active ? '' : ', đã khoá'}${u.password ? ', đặt lại mật khẩu' : ''}`);
+      await audit(req, 'update', 'user', current.id, `${u.username}: ${h.labels.role[u.role]}${u.active ? '' : ', đã khoá'}${u.password ? ', đặt lại mật khẩu' : ''}${paramText(u, names)}`);
       flash(req, 'success', `Đã cập nhật tài khoản ${u.username}.`);
       return res.redirect('/users');
     } catch (err) {
@@ -95,7 +120,7 @@ router.post('/users/:id', requirePerm('users.manage'), async (req, res, next) =>
   }
   u.id = current.id;
   delete u.password;
-  res.status(400).render('users/form', { title: `Sửa ${current.username}`, u, errors });
+  res.status(400).render('users/form', { title: `Sửa ${current.username}`, u, errors, paramList: await paramOptions() });
 });
 
 // A8: nhật ký hệ thống – phân trang toàn bộ, lọc, xuất CSV/Excel. Không có chức năng sửa/xoá.
