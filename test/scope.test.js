@@ -23,3 +23,9 @@ test('Bảng đề xuất: tên không trùng, một thiết bị không lặp t
   const shared = new Set(SEED.filter((x) => x.shared).flatMap((x) => x.eq));
   for (const x of SEED) { assert.equal(new Set(x.eq).size, x.eq.length); assert.ok(x.name.length <= 120); if (!x.shared) x.eq.forEach((c) => assert.ok(!shared.has(c), c)); }
 });
+test('Danh sách chỉ tiêu trên biểu mẫu: thứ tự không đổi khi gợi ý đã thành danh mục', () => {
+  const { sortParams } = require('../src/equipment-params');
+  const l = SEED.map((s) => ({ name: s.name, group_name: s.group })), want = l.map((x) => x.name);
+  assert.deepEqual(sortParams([...l].reverse()).map((x) => x.name), want);
+  assert.deepEqual(sortParams([{ name: 'Lạ', group_name: null }, { name: 'Mới', group_name: 'Nhóm khác' }, ...l]).map((x) => x.name), [...want, 'Mới', 'Lạ']);
+});

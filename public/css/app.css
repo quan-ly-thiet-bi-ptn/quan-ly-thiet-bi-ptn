@@ -552,3 +552,6 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
   .f1622 p { margin: 2px 0; line-height: 1.3; } .f1622 h2 { margin-top: 5px; } .f1622 .print-table td, .f1622 .print-table th { padding: 2px 5px; }
   .f1622 .print-sign { margin-top: 8px; break-inside: avoid; } .f1622 .sign-space { height: 48px; }
 }
+
+/* Mở thẳng tới mục Chỉ tiêu: chừa chỗ cho thanh trên cùng */
+#chi-tieu { scroll-margin-top: 88px; }

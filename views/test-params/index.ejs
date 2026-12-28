@@ -12,7 +12,7 @@
 </section>
 <section class="card card-flush mt-3"><div class="table-wrap"><table class="table">
   <thead><tr><th>Chỉ tiêu</th><th>Thiết bị</th><th>Kiểm nghiệm viên</th><th></th></tr></thead><tbody>
-  <% if (!params.length) { %><tr><td colspan="4">Chưa có chỉ tiêu.<% if (can('users.manage')) { %> Mở <a href="/test-params/proposal">Bảng đề xuất</a> để bắt đầu nhanh.<% } %></td></tr><% } %>
+  <% if (!params.length) { %><tr><td colspan="4">Chưa có chỉ tiêu. Vào từng thiết bị → Sửa → Thông tin chung để chọn chỉ tiêu.<% if (can('users.manage')) { %> Hoặc dùng <a href="/test-params/proposal">Bảng đề xuất</a>.<% } %></td></tr><% } %>
   <% params.forEach((p) => { %><tr class="<%= p.active ? '' : 'row-muted' %>">
     <td><a class="cell-title" href="/test-params/<%= p.id %>/edit"><%= p.name %></a><div class="cell-sub"><%= p.group_name || '' %><%= p.active ? '' : ' · ngừng dùng' %></div></td>
     <td><% if (p.codes.length) { %><%= p.codes.join(', ') %><div class="cell-sub"><a href="/equipment?param=<%= p.id %>"><%= p.codes.length %> thiết bị</a></div><% } else { %>Chưa gắn<% } %><% if (p.notes) { %><div class="cell-sub"><%= p.notes %></div><% } %></td>
@@ -20,7 +20,7 @@
     <td><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/test-params/<%= p.id %>/edit" aria-label="Sửa <%= p.name %>"><%- icon('edit', 16) %></a>
       <form method="post" action="/test-params/<%= p.id %>/delete" class="inline-form" data-confirm="Xoá chỉ tiêu “<%= p.name %>”? Hồ sơ thiết bị không đổi."><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-ghost" type="submit" aria-label="Xoá <%= p.name %>"><%- icon('trash', 16) %></button></form></div></td></tr><% }) %>
   </tbody></table></div></section>
-<% if (params.length && gaps.eq.length) { %><section class="card mt-3"><h2 class="card-title">Thiết bị chưa thuộc chỉ tiêu nào (<%= gaps.eq.length %>)</h2>
-  <p class="small muted">Khi bật giới hạn, kiểm nghiệm viên chỉ xem được các thiết bị này. Chuẩn đo lường để ở đây là bình thường, vẫn chọn làm chuẩn khi kiểm tra được.</p>
-  <p><% gaps.eq.forEach((e, i) => { %><%= i ? '; ' : '' %><a href="/equipment/<%= e.id %>"><%= e.code %></a> <%= e.name %><% }) %></p></section><% } %>
+<% if (gaps.eq.length) { %><section class="card mt-3"><h2 class="card-title">Thiết bị chưa thuộc chỉ tiêu nào (<%= gaps.eq.length %>)</h2>
+  <p class="small muted">Khi bật giới hạn, kiểm nghiệm viên chỉ xem được các thiết bị này. Bấm mã thiết bị để thiết lập chỉ tiêu. Chuẩn đo lường để ở đây là bình thường, vẫn chọn làm chuẩn khi kiểm tra được.</p>
+  <p><% gaps.eq.forEach((e, i) => { %><%= i ? '; ' : '' %><a href="/equipment/<%= e.id %>/edit#chi-tieu"><%= e.code %></a> <%= e.name %><% }) %></p></section><% } %>
 <%- include('../partials/bottom') %>

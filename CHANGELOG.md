@@ -9,13 +9,14 @@ Chỉ thêm, chạy lại nhiều lần an toàn: 3 bảng `test_params`, `test_
 
 ### Đã làm
 - Trang **Chỉ tiêu thử nghiệm** (PT.TB, quản trị viên): chỉ tiêu nào dùng thiết bị nào; một thiết bị thuộc được nhiều chỉ tiêu; nhóm thiết bị dùng chung.
+- **Thiết bị → Sửa → Thông tin chung → Chỉ tiêu thử nghiệm**: chọn chỉ tiêu cho từng thiết bị, có sẵn danh sách tên gợi ý, thêm được tên mới. Tên gợi ý chỉ vào danh mục khi được chọn.
 - **Bảng đề xuất** 30 dòng (quản trị viên): xem, sửa dấu chọn rồi mới áp dụng.
 - **Người dùng**: quản trị viên cấp chỉ tiêu cho từng kiểm nghiệm viên. Mô tả vai trò viết lại.
 - Kiểm nghiệm viên xem được mọi hồ sơ, chỉ ghi nhật ký, báo hỏng, kiểm tra, bảo trì trên thiết bị thuộc chỉ tiêu được cấp và thiết bị dùng chung. Máy chủ chặn cả khi gửi thẳng đường dẫn.
 - Danh sách thiết bị lọc được theo chỉ tiêu; hồ sơ thiết bị và trang Tài khoản hiện chỉ tiêu.
 
 ### Nghiệm thu
-1. Chỉ tiêu thử nghiệm → Bảng đề xuất: sửa, Áp dụng.
+1. Sửa từng thiết bị, chọn chỉ tiêu ở Thông tin chung (hoặc Chỉ tiêu thử nghiệm → Bảng đề xuất: sửa, Áp dụng).
 2. Người dùng → sửa hoặc thêm một kiểm nghiệm viên, chọn chỉ tiêu.
 3. Chỉ tiêu thử nghiệm → Bật giới hạn.
 4. Đăng nhập bằng tài khoản đó: máy thuộc chỉ tiêu có nút thao tác, máy khác chỉ xem.

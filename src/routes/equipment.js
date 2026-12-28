@@ -9,6 +9,8 @@ const { storageGuard } = require('../storage');
 const filestore = require('../filestore');
 const { sendCsv, sendXlsx } = require('../xlsx');
 
+const EP = require('../equipment-params');
+
 const router = express.Router();
 const STATUSES = Object.keys(h.labels.status);
 
@@ -82,6 +84,14 @@ function validate(e, body = {}) {
   }
   return errors;
 }
+
+// Chỉ tiêu thử nghiệm: phần dành riêng cho biểu mẫu thêm / sửa.
+const paramForm = async (picked, text = '') => ({ paramList: await EP.options(), paramPicked: picked, paramText: text });
+async function auditParams(req, code, c) {
+  if (!c) return;
+  for (const p of c.created) await audit(req, 'create', 'test_param', p.id, `${p.name} (thêm từ hồ sơ ${code})`);
+}
+const paramChange = (c) => (c ? `Chỉ tiêu: ${c.before || 'chưa có'} → ${c.after || 'chưa có'}` : '');
 
 async function formOptions() {
   const [users, catalog, templates] = await Promise.all([
@@ -277,11 +287,11 @@ router.get('/equipment/export.xlsx', async (req, res) => {
 
 // ---------- Tạo mới ----------
 router.get('/equipment/new', requirePerm('equipment.write'), async (req, res) => {
-  res.render('equipment/form', { title: 'Thêm thiết bị', e: { status: 'in_use', requires_calibration: true, requires_maintenance: true }, errors: {}, ...(await formOptions()) });
+  res.render('equipment/form', { title: 'Thêm thiết bị', e: { status: 'in_use', requires_calibration: true, requires_maintenance: true }, errors: {}, ...(await paramForm([])), ...(await formOptions()) });
 });
 
 router.post('/equipment', requirePerm('equipment.write'), async (req, res) => {
-  const e = readEquipment(req.body);
+  const e = readEquipment(req.body), pr = EP.read(req.body);
   const errors = validate(e, req.body);
   if (!errors.code) {
     const dup = await codeTaken(e.code);
@@ -291,11 +301,14 @@ router.post('/equipment', requirePerm('equipment.write'), async (req, res) => {
   if (!Object.keys(errors).length) {
     try {
       const vals = COLS.map((c) => e[c]);
-      const r = await db.one(
-        `INSERT INTO equipment (${COLS.join(', ')}) VALUES (${COLS.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING id`,
-        vals,
-      );
-      await audit(req, 'create', 'equipment', r.id, `${e.code} – ${e.name}`);
+      let pc = null;
+      const r = await db.tx(async (t) => {
+        const x = await t.query(`INSERT INTO equipment (${COLS.join(', ')}) VALUES (${COLS.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING id`, vals);
+        pc = await EP.save(t, x.rows[0].id, pr, req.user.id);
+        return x.rows[0];
+      });
+      await auditParams(req, e.code, pc);
+      await audit(req, 'create', 'equipment', r.id, `${e.code} – ${e.name}${pc ? `; ${paramChange(pc)}` : ''}`);
       flash(req, 'success', `Đã thêm thiết bị ${e.code}.`);
       return res.redirect(`/equipment/${r.id}`);
     } catch (err) {
@@ -303,7 +316,7 @@ router.post('/equipment', requirePerm('equipment.write'), async (req, res) => {
       else throw err;
     }
   }
-  res.status(400).render('equipment/form', { title: 'Thêm thiết bị', e, errors, ...(await formOptions()) });
+  res.status(400).render('equipment/form', { title: 'Thêm thiết bị', e, errors, ...(await paramForm(pr ? pr.picked : [], pr ? pr.text : '')), ...(await formOptions()) });
 });
 
 // ---------- Chi tiết ----------
@@ -385,13 +398,13 @@ router.get('/equipment/:id/logbook/print', async (req, res, next) => {
 router.get('/equipment/:id/edit', requirePerm('equipment.write'), async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
-  res.render('equipment/form', { title: `Sửa ${e.code}`, e, errors: {}, ...(await formOptions()) });
+  res.render('equipment/form', { title: `Sửa ${e.code}`, e, errors: {}, ...(await paramForm(await EP.selected(e.id))), ...(await formOptions()) });
 });
 
 router.post('/equipment/:id', requirePerm('equipment.write'), async (req, res, next) => {
   const current = await loadEquipment(req.params.id);
   if (!current) return next();
-  const e = readEquipment(req.body);
+  const e = readEquipment(req.body), pr = EP.read(req.body);
   const errors = validate(e, req.body);
   if (!errors.code) {
     const dup = await codeTaken(e.code, current.id);
@@ -403,12 +416,16 @@ router.post('/equipment/:id', requirePerm('equipment.write'), async (req, res, n
   if (!Object.keys(errors).length) {
     try {
       const sets = COLS.map((c, i) => `${c} = $${i + 2}`).join(', ');
-      await db.query(`UPDATE equipment SET ${sets}, updated_at = now() WHERE id = $1`, [current.id, ...COLS.map((c) => e[c])]);
+      const pc = await db.tx(async (t) => {
+        await t.query(`UPDATE equipment SET ${sets}, updated_at = now() WHERE id = $1`, [current.id, ...COLS.map((c) => e[c])]);
+        return EP.save(t, current.id, pr, req.user.id);
+      });
+      await auditParams(req, e.code, pc);
       const changed = COLS.filter((c) => String(current[c] ?? '') !== String(e[c] ?? '')).join(', ');
       if (current.status !== e.status && ['broken', 'maintenance'].includes(current.status) && ['in_use', 'standby'].includes(e.status)) {
         await audit(req, 'release', 'equipment', current.id, `${e.code}: ${h.labels.status[current.status]} → ${h.labels.status[e.status]}`);
       }
-      await audit(req, 'update', 'equipment', current.id, `${e.code}${changed ? ': ' + changed : ''}`);
+      await audit(req, 'update', 'equipment', current.id, `${e.code}${changed || pc ? ': ' + [changed, paramChange(pc)].filter(Boolean).join('; ') : ''}`);
       flash(req, 'success', 'Đã lưu thay đổi.');
       return res.redirect(`/equipment/${current.id}`);
     } catch (err) {
@@ -417,7 +434,7 @@ router.post('/equipment/:id', requirePerm('equipment.write'), async (req, res, n
     }
   }
   e.id = current.id;
-  res.status(400).render('equipment/form', { title: `Sửa ${current.code}`, e, errors, ...(await formOptions()) });
+  res.status(400).render('equipment/form', { title: `Sửa ${current.code}`, e, errors, ...(await paramForm(pr ? pr.picked : await EP.selected(current.id), pr ? pr.text : '')), ...(await formOptions()) });
 });
 
 router.post('/equipment/:id/delete', requirePerm('equipment.delete'), async (req, res, next) => {

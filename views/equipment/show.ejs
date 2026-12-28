@@ -100,7 +100,7 @@
       <%- dd('Nhà cung cấp', e.supplier) %>
       <%- dd('Phần mềm / firmware', e.software_version) %>
       <%- dd('Mục đích sử dụng', e.purpose, 'prewrap') %>
-      <%- dd('Chỉ tiêu thử nghiệm', testParams.map((p) => p.name).join(', ')) %>
+      <dt>Chỉ tiêu thử nghiệm</dt><dd><%= testParams.map((p) => p.name).join(', ') || 'Chưa thiết lập' %><% if (can('equipment.write')) { %> <a href="/equipment/<%= e.id %>/edit#chi-tieu">Sửa</a><% } %></dd>
       <dt>Vị trí</dt><dd><%= e.location || '—' %></dd>
       <%- dd('Bộ phận', e.department) %>
       <dt>Người kiểm soát</dt><dd><%= [e.responsible_name, e.controller_title].filter(Boolean).join(' – ') || '—' %></dd>
