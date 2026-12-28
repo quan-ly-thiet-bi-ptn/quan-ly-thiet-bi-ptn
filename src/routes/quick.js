@@ -56,17 +56,16 @@ router.get('/thao-tac/:id', async (req, res, next) => {
   const e = await db.one('SELECT * FROM equipment WHERE id = $1', [req.params.id]);
   if (!e) return next();
   const today = h.todayVN();
-  const [current, checkIssues, kinds, care, active] = await Promise.all([
+  const [current, checkIssues, kinds, active] = await Promise.all([
     require('../cal-current').currentCertificates(db, e.id, today),
     require('./checks-items').openCheckIssues(e.id),
     db.many('SELECT DISTINCT method FROM equipment_check_items WHERE equipment_id = $1 AND active', [e.id]),
-    db.one('SELECT 1 AS x FROM maintenance_tasks WHERE equipment_id = $1 AND active LIMIT 1', [e.id]),
     db.many('SELECT l.id, l.user_id, l.start_at, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.equipment_id = $1 AND l.end_at IS NULL ORDER BY l.start_at', [e.id]),
   ]);
   const has = new Set(kinds.map((k) => k.method));
   res.render('quick/equipment', {
     title: `${e.code} – ${e.name}`, e, active, use: useStatus(e, today, { calPoints: current.points, checkIssues }),
-    hasItems: has.size > 0, hasQc: has.has('xchart'), hasCare: !!care, hasMooney: Object.keys(require('../check-eval').MOONEY).some((m) => has.has(m)),
+    hasItems: has.size > 0, hasQc: has.has('xchart'), hasMooney: Object.keys(require('../check-eval').MOONEY).some((m) => has.has(m)),
   });
 });
 

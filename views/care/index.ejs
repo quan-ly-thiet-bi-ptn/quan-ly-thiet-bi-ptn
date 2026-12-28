@@ -2,7 +2,7 @@
 <div class="page-head"><div>
   <div class="breadcrumb"><a href="/maintenance">Bảo trì & sự cố</a> / Bảo trì hằng ngày</div>
   <h1>Bảo trì hằng ngày, hằng tuần</h1>
-  <p class="muted">Việc hằng ngày chưa làm sẽ báo quá hạn sau <%= cal.late_hour %>:00.</p>
+  <p class="muted">Việc hằng ngày chưa làm sẽ báo quá hạn sau <%= cal.late_hour %>:00.<% if (can('maintenance.write')) { %> Máy chưa có ở đây: mở hồ sơ thiết bị, bấm “Lập việc bảo trì”.<% } %></p>
 </div></div>
 <% if (!machines.length) { %><section class="card"><p>Chưa có máy nào có danh sách việc bảo trì.</p><% if (can('users.manage')) { %><a class="btn" href="/data-tools/d7b">Nạp danh sách việc cho máy Mooney</a><% } %></section><% } else { %>
 <section class="card card-flush"><div class="table-wrap"><table class="table">

@@ -90,4 +90,5 @@ function planMooney({ equipment, items, kits }) {
     return { code: mc.code, equipment: e, ref, ref_code: x.ref, values: x.values, notes: [...x.notes, ...(x.ref && !ref ? [`Không có chuẩn mã ${x.ref}: PTN chọn sau`] : [])], status: !e || e.status === 'retired' ? 'missing' : items.some((i) => i.equipment_id === e.id && x.methods.includes(i.method)) ? 'exists' : 'new' }; }); });
   return { kit: { ...KIT, equipment: w, status: kits.length ? 'exists' : w ? 'new' : 'missing' }, rows };
 }
-module.exports = { planMooney, KIT, planTasks, planD7, MACHINES, MATERIALS, U_LAB };
+const hasPreset = (code) => Object.hasOwn(TASKS, String(code || '').trim().toUpperCase());
+module.exports = { hasPreset, planMooney, KIT, planTasks, planD7, MACHINES, MATERIALS, U_LAB };

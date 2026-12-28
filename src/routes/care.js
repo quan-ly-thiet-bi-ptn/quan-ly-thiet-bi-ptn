@@ -158,7 +158,7 @@ async function renderDay(req, res, status, e, date, form = {}, error = null) {
     C.torqueOf(e.id), db.one("SELECT id FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active ORDER BY seq LIMIT 1", [e.id]),
   ]);
   const logBy = new Map(logs.map((l) => [l.task_id, C.fixLog(l)]));
-  res.status(status).render('care/show', { title: `Bảo trì – ${e.code}`, e, date, ...d, logBy, idle, idleDay: idle.find((x) => x.date === date) || null, recent: recent.map(C.fixLog), torque, qc, viaForm: await hasTorque(e.id), form, error, T, C });
+  res.status(status).render('care/show', { title: `Bảo trì – ${e.code}`, e, date, ...d, logBy, idle, idleDay: idle.find((x) => x.date === date) || null, recent: recent.map(C.fixLog), torque, qc, viaForm: await hasTorque(e.id), preset: require('../d7-seed').hasPreset(e.code), form, error, T, C });
 }
 const minDate = (req, cal) => h.addDays(h.todayVN(), can(req.user, 'maintenance.write') ? -366 : -cal.lookback_days);
 router.get('/care/:id', async (req, res, next) => {

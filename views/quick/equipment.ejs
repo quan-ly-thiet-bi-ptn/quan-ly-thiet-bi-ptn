@@ -16,7 +16,7 @@
 <% }) %>
 <div class="quick-grid">
   <% if (canCheck) { %><a class="quick-btn" href="/checks/new?equipment_id=<%= e.id %>"><%- icon('checklist', 26) %><span><%= hasQc ? 'Kiểm tra mẫu QC' : 'Ghi kết quả kiểm tra' %></span></a><% } %>
-  <% if (hasCare && mine) { %><a class="quick-btn" href="/care/<%= e.id %>"><%- icon('wrench', 26) %><span>Bảo trì hằng ngày</span></a><% } %>
+  <% if (mine && e.status !== 'retired') { %><a class="quick-btn" href="/care/<%= e.id %>"><%- icon('wrench', 26) %><span>Bảo trì hằng ngày</span></a><% } %>
   <% if (hasMooney && mine) { %><a class="quick-btn" href="/mooney"><%- icon('gauge', 26) %><span>Mômen, nhiệt độ mâm</span></a><% } %>
   <% if (features.usage_log && canOn('usage.create', e.id) && !blocked) { %><a class="quick-btn" href="/usage/new?equipment_id=<%= e.id %>"><%- icon('play', 26) %><span>Bắt đầu sử dụng</span></a><% } %>
   <% if (canOn('incident.create', e.id)) { %><a class="quick-btn quick-danger" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident"><%- icon('alert', 26) %><span>Báo hư</span></a><% } %>
