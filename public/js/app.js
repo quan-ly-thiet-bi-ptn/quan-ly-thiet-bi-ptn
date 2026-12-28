@@ -2,6 +2,9 @@
 (function () {
   'use strict';
 
+  // Trình duyệt đánh số trang được ở lề giấy (Chrome, Edge 131 trở lên) → ẩn chân trang trong nội dung khi in.
+  if ('CSSMarginRule' in window) document.documentElement.classList.add('has-page-foot');
+
   // Menu trên điện thoại
   var sidebar = document.getElementById('sidebar');
   var toggle = document.querySelector('[data-sidebar-toggle]');

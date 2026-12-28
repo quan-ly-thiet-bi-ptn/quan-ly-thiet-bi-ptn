@@ -28,7 +28,7 @@
     extra = `<a class="btn" href="/checks/print?${q}&${per.prev}">‹ Kỳ trước</a><a class="btn" href="/checks/print?${q}&${per.next}">Kỳ sau ›</a><a class="btn" href="/checks/print?${q}&${per.other}">${per.otherLabel}</a><a class="btn" href="/checks/export.xlsx?${q}&${per.period === 'month' ? 'month=' + per.key : 'period=year&year=' + per.key}">Xuất Excel</a>`;
   }
 %>
-<%- include('../print/_head', { docTitle: title, dateText: '', noNation: true, landscape: items.length > 3, backHref: '/equipment/' + eq.id + '?tab=checks', toolbarExtra: extra }) %>
+<%- include('../print/_head', { formCode: formCode, docTitle: title, dateText: '', noNation: true, landscape: items.length > 3, backHref: '/equipment/' + eq.id + '?tab=checks', toolbarExtra: extra }) %>
 <p class="print-period"><%= single ? 'Lần kiểm tra: ' + per.label : per.label %></p>
 <div class="print-fields">
   <p><strong><em>* Thiết bị theo dõi:</em></strong> <span class="fill"><%= eq.code %> – <%= eq.name %></span></p>

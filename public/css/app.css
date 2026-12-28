@@ -544,3 +544,11 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .print-table .left { text-align: left; } .print-table .cell-warn { background: #fde9b8 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .plate-list { margin: 6px 0 0; padding-left: 18px; } .plate-list li { margin: 6px 0; }
 .ok-note { display: block; } .ok-note ul { margin: 4px 0 0; padding-left: 20px; font-weight: 400; } .ok-note > div + div { margin-top: 6px; }
+/* Chân trang bản in – xem src/print-foot.js */
+.page-no { color: #777; }
+@media print { .page-no, .has-page-foot .print-code, .has-page-foot .lb-foot { display: none; } }
+@media print {
+  .landscape .print-page, .logbook-page, .logbook-profile { min-height: 0; } /* tránh dư 1 trang trắng khổ ngang */
+  .f1622 p { margin: 2px 0; line-height: 1.3; } .f1622 h2 { margin-top: 5px; } .f1622 .print-table td, .f1622 .print-table th { padding: 2px 5px; }
+  .f1622 .print-sign { margin-top: 8px; break-inside: avoid; } .f1622 .sign-space { height: 48px; }
+}

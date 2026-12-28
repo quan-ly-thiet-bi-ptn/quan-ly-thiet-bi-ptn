@@ -12,6 +12,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sổ theo dõi thiết bị <%= e.code %> (QF 16-03)</title>
   <link rel="stylesheet" href="<%= asset('css/app.css') %>">
+  <link rel="stylesheet" href="<%= footHref('QF 16-03') %>">
   <script src="<%= asset('js/app.js') %>" defer></script>
 </head>
 <body class="print-body">
@@ -26,7 +27,6 @@
 
   <!-- Trang bìa -->
   <div class="print-page logbook-cover">
-    <div class="lb-run-head">TT 16</div>
     <div class="lb-org"><%= pr.org_line1.replace(/^CÔNG TY TNHH MỘT THÀNH VIÊN\s*/i, '') %><br><strong><%= pr.org_line2 %></strong></div>
     <h1 class="lb-title">SỔ THEO DÕI THIẾT BỊ</h1>
     <table class="lb-fields">
@@ -37,12 +37,11 @@
       <tr><th>NGÀY ĐƯA VÀO SỬ DỤNG</th><td>: <%= h.fmtFlexDate(e.in_service_date) %></td></tr>
       <tr><th>NGƯỜI CHỊU TRÁCH NHIỆM</th><td>: <%= [responsible, e.controller_title].filter(Boolean).join(' – ') %></td></tr>
     </table>
-    <div class="lb-foot"><span>QF 16-03</span><span></span></div>
+    <div class="lb-foot"><span>QF 16-03</span><span class="page-no">Trang …/… (đánh số khi in)</span></div>
   </div>
 
   <!-- Trang ghi chép -->
   <div class="print-page logbook-page">
-    <div class="lb-run-head">TT 16</div>
     <p class="lb-code"><strong><em>* Mã số thiết bị :</em></strong> <span class="fill"><%= e.code %></span><% if (year) { %> <span class="lb-year">(năm <%= year %>)</span><% } %></p>
     <table class="print-table lb-table">
       <colgroup><col class="lb-c1"><col class="lb-c2"><col class="lb-c3"><col class="lb-c4"><col class="lb-c5"><col class="lb-c6"><col class="lb-c7"></colgroup>
@@ -66,12 +65,11 @@
       </tbody>
     </table>
     <p class="lb-legend">* KĐ : Kiểm định. &nbsp; HC : Hiệu chuẩn / Hiệu chỉnh. &nbsp; KT : Kiểm tra. &nbsp; BT : Bảo trì định kỳ. &nbsp; SC : Sửa chữa.</p>
-    <div class="lb-foot"><span>QF 16-03</span><span></span></div>
+    <div class="lb-foot"><span>QF 16-03</span><span class="page-no">Trang …/… (đánh số khi in)</span></div>
   </div>
 <% if (profile) { const dash = (v) => (v === null || v === undefined || v === '' ? '—' : v); %>
   <!-- G3: phụ lục lý lịch thiết bị -->
   <div class="print-page logbook-profile">
-    <div class="lb-run-head">TT 16</div>
     <h2 class="print-title">PHỤ LỤC – LÝ LỊCH THIẾT BỊ <%= e.code %></h2>
     <h3 class="lb-h">1. Thông tin chung</h3>
     <table class="print-table lb-profile">
@@ -113,7 +111,7 @@
       </tbody>
     </table>
     <p class="lb-legend">Lập tự động từ hồ sơ thiết bị ngày <%= h.fmtDate(h.todayVN()) %>. Nội dung bảo trì, sửa chữa, kiểm tra: xem các trang ghi chép ở trên.</p>
-    <div class="lb-foot"><span>QF 16-03 – Phụ lục</span><span></span></div>
+    <div class="lb-foot"><span>QF 16-03</span><span class="page-no">Trang …/… (đánh số khi in)</span></div>
   </div>
 <% } %>
 </body>

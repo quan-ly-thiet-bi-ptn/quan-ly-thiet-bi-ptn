@@ -62,7 +62,7 @@ function formSheetXml(sheet) {
     + (merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
     + '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.2" footer="0.3"/>'
     + '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
-    + `<headerFooter><oddHeader>&amp;R${esc(form.code)}</oddHeader><oddFooter>&amp;LTT 16&amp;RTrang &amp;P/&amp;N</oddFooter></headerFooter>`
+    + `<headerFooter><oddFooter>&amp;L${esc(form.code)}&amp;RTrang &amp;P/&amp;N</oddFooter></headerFooter>`
     + '</worksheet>';
 }
 

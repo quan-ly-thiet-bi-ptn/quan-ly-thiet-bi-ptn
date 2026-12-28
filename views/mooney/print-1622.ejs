@@ -1,7 +1,7 @@
 <% const box = (x) => (x ? '☑' : '☐'), t = d.torque, s = d.speed, k = d.kit, sw = d.method === 'torque_sw', V = (x) => (x === 'pass' ? '☑ Đạt ☐ KĐ' : '☐ Đạt ☑ KĐ'), o = (x, u = '') => (x === null || x === undefined ? '………' : h.fmtNum(x)) + u;
    const REASON = { periodic: 'Định kỳ 3 tháng', opened: 'Sau tháo khuôn / thay bi dầm U', repair: 'Sau sửa chữa', reference: 'Mẫu chuẩn không đạt' }, nm = (x) => f(x, 3);
    const line = (key, label, rule) => { const x = t.rows[key]; return { label, rule, x }; }; %>
-<%- include('../print/_head', { docTitle: 'BIÊN BẢN HIỆU CHUẨN MÔMEN XOẮN VÀ KIỂM TRA TỐC ĐỘ RÔTO MÁY ĐO ĐỘ NHỚT MOONEY', dateText: '', noNation: true, backHref: `/mooney/records/${r.check_id}` }) %>
+<%- include('../print/_head', { formCode: r.form, docTitle: 'BIÊN BẢN HIỆU CHUẨN MÔMEN XOẮN VÀ KIỂM TRA TỐC ĐỘ RÔTO MÁY ĐO ĐỘ NHỚT MOONEY', dateText: '', noNation: true, backHref: `/mooney/records/${r.check_id}` }) %>
 <div class="f1622">
 <p class="sub">(theo HD 16-08)</p>
 <% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được Trưởng phòng duyệt.</p><% } %>

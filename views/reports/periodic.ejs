@@ -8,7 +8,7 @@
   const scope = [filter.category, filter.location].filter(Boolean).join(' – ');
   const dueTable = (rows) => rows.map((x) => `<tr><td>${h.esc(x.label)}</td><td>${h.esc(x.code)}</td><td class="left">${h.esc(x.name)}</td><td>${h.esc(x.location || '')}</td><td>${h.fmtDate(x.due)}</td><td>${Math.abs(x.days)}</td></tr>`).join('');
 %>
-<%- include('../print/_head', { docTitle: 'BÁO CÁO TÌNH HÌNH THIẾT BỊ ' + P.label, dateText: h.fmtDate(today), landscape: false, backHref: '/reports', toolbarExtra: extra }) %>
+<%- include('../print/_head', { formCode: '', docTitle: 'BÁO CÁO TÌNH HÌNH THIẾT BỊ ' + P.label, dateText: h.fmtDate(today), landscape: false, backHref: '/reports', toolbarExtra: extra }) %>
 <p class="print-period">Kỳ báo cáo: <%= h.fmtDate(P.from) %> – <%= h.fmtDate(P.to) %><%= scope ? ' · Phạm vi: ' + scope : '' %></p>
 <% if (P.from > today) { %><p class="print-status no-print text-danger">Kỳ này chưa bắt đầu.</p><% } else if (P.to > today) { %><p class="print-status no-print">Kỳ chưa kết thúc – số liệu tính đến hôm nay.</p><% } %>
 

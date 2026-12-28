@@ -3,7 +3,8 @@
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
 ## Chỉnh sửa ngày 28/12/2026
-- Chân trang bản in QF 16-22, QF 16-23 chỉ còn mã biểu mẫu, bỏ số biên bản.
+- Chân trang mọi bản in: bên trái mã biểu mẫu (ví dụ QF 16-10), bên phải "Trang x/y". Phía trên để trống. Bỏ "TT 16", số biên bản, dòng "In từ phần mềm" và "Lần ban hành 02". Tệp Excel theo biểu mẫu đổi giống vậy.
+- Đánh số trang cần Chrome hoặc Edge 131 trở lên. Trình duyệt khác vẫn in mã biểu mẫu nhưng không có số trang.
 
 ## Đợt 4d – Đánh giá giấy chứng nhận nhiệt độ mâm (D7.7), Xác nhận tính toán (D7.10)
 

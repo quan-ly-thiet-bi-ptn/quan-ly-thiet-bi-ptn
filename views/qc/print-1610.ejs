@@ -1,7 +1,7 @@
 <% const mt = month.split('-').reverse().join('/'), u = item.unit ? ' ' + item.unit : '', f2 = (v) => (v === null || v === undefined ? '—' : h.fmtNum(Math.round(v * 100) / 100)), f3 = (v) => h.fmtNum(Math.round(v * 1000) / 1000);
    const D = m.days, rv = reviews[0], tone = { C: 'cell-c', K: 'cell-k' };
    const extra = `<a class="btn" href="/qc/${item.id}/print?month=${prev}">‹ Tháng trước</a>${next <= today.slice(0, 7) ? `<a class="btn" href="/qc/${item.id}/print?month=${next}">Tháng sau ›</a>` : ''}`; %>
-<%- include('../print/_head', { docTitle: 'PHIẾU KIỂM TRA MẪU QC VÀ BẢO TRÌ HẰNG NGÀY', dateText: '', noNation: true, landscape: true, backHref: `/qc/${item.id}?month=${month}`, toolbarExtra: extra }) %>
+<%- include('../print/_head', { formCode: 'QF 16-10', docTitle: 'PHIẾU KIỂM TRA MẪU QC VÀ BẢO TRÌ HẰNG NGÀY', dateText: '', noNation: true, landscape: true, backHref: `/qc/${item.id}?month=${month}`, toolbarExtra: extra }) %>
 <p class="print-period">Tháng <%= mt %></p>
 <% if (changed) { %><p class="print-status no-print">Có số liệu được thêm hoặc huỷ sau lần xem xét gần nhất. PT.TB cần xem xét lại.</p><% } %>
 <div class="f1610">
@@ -55,7 +55,7 @@
   <tr><td class="left"><% m.abnormal.forEach((x) => { %><div><%= x %></div><% }) %><%= m.abnormal.length ? '' : 'Không' %></td><td class="left pre"><%= rv ? rv.comment : '' %></td><td class="sign-cell"><% if (rv) { %>Đã xem xét<br><strong><%= rv.by || '—' %></strong><br><%= h.fmtDate(Q.vnDay(rv.reviewed_at)) %><% if (changed) { %><br><em>(số liệu có thay đổi sau ngày này)</em><% } %><% } %></td></tr></tbody></table>
 <% if (m.legend.length) { %><p class="note">Người thực hiện: <%= m.legend.map(([a, b]) => `${a} = ${b}`).join('; ') %>.</p><% } %></section>
 </div>
-    <div class="print-code"><span>In từ phần mềm Quản lý thiết bị PTN ngày <%= h.fmtDate(today) %></span><span>TT 16 – QF 16-10 – Lần ban hành 02</span></div>
+    <div class="print-code"><span><%= 'QF 16-10' %></span><span class="page-no">Trang …/… (đánh số khi in)</span></div>
   </div>
 </body>
 </html>

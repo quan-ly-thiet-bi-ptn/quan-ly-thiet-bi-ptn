@@ -1,6 +1,6 @@
 <% const p = d.temp.plates, box = (x) => (x ? '☑' : '☐'), o = (x) => (x === null || x === undefined ? '………' : h.fmtNum(x)), T = f(d.temp.T), mk = (v) => ({ pass: '☑ Đạt ☐ KĐ', fail: '☐ Đạt ☑ KĐ', warn: '☐ Đạt ☑ KĐ', inconclusive: 'Không kết luận được' }[v]), tone = (v) => ({ fail: 'cell-k', warn: 'cell-c', inconclusive: 'cell-c' }[v] || '');
    const quad = (x) => [f(x.shown), f(x.read), f(x.actual), sg(x.err)]; %>
-<%- include('../print/_head', { docTitle: 'BIÊN BẢN KIỂM TRA NHIỆT ĐỘ MÂM MÁY ĐO ĐỘ NHỚT MOONEY', dateText: '', noNation: true, backHref: `/mooney/records/${r.check_id}` }) %>
+<%- include('../print/_head', { formCode: r.form, docTitle: 'BIÊN BẢN KIỂM TRA NHIỆT ĐỘ MÂM MÁY ĐO ĐỘ NHỚT MOONEY', dateText: '', noNation: true, backHref: `/mooney/records/${r.check_id}` }) %>
 <div class="f1622">
 <p class="sub">(kiểm tra nội bộ giữa hai kỳ hiệu chuẩn – HD 16-08 mục 11)</p>
 <% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được Trưởng phòng duyệt.</p><% } %>

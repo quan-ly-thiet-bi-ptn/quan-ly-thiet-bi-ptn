@@ -8,7 +8,7 @@
   const hasSub = table.columns.some((c) => c.sub);
   const list = (a) => a.map((x) => (typeof x === 'string' ? x : `${x.code} (hạn ${h.fmtDate(x.next)})`)).join(', ');
 %>
-<%- include('../print/_head', { docTitle: table.title, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: true, backHref, toolbarExtra: extra }) %>
+<%- include('../print/_head', { formCode: table.formCode, docTitle: table.title, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: true, backHref, toolbarExtra: extra }) %>
 <div class="print-status no-print">
   <% if (approvable) { %><div><%= filter.on ? 'Bản lọc – không phê duyệt được; bỏ lọc để xem kế hoạch đầy đủ.' : approval ? `Đã phê duyệt bởi ${approval.approved_by_name || '—'} ngày ${h.fmtDate(approval.approved_at)}.` : 'Chưa phê duyệt.' %></div><% } %>
   <div><%= table.rows.length %> thiết bị. Lập tự động từ hồ sơ thiết bị – sửa nội dung ở từng thiết bị.</div>

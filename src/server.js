@@ -52,6 +52,8 @@ async function main() {
     },
   }));
 
+  app.locals.footHref = require('./print-foot').footHref;
+  app.get('/print-foot.css', (req, res) => res.type('text/css').set('Cache-Control', 'private, max-age=3600').send(require('./print-foot').footCss(req.query.f)));
   app.get('/healthz', (req, res) => res.type('text').send('ok'));
   app.locals.asset = require('./assets').asset; // 0.2 #1: URL tệp tĩnh có ?v=<hash nội dung>
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? '7d' : 0 }));

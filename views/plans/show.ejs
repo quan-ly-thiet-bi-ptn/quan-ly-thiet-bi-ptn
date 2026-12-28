@@ -15,7 +15,7 @@
   }
   const mark = (list, m) => list.includes(m);
 %>
-<%- include('../print/_head', { docTitle, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: kind === 'maintenance' || kind === 'check', backHref, toolbarExtra: extra }) %>
+<%- include('../print/_head', { formCode: formCode, docTitle, dateText: approval ? h.fmtDate(approval.approved_at) : '……/……/' + year, landscape: kind === 'maintenance' || kind === 'check', backHref, toolbarExtra: extra }) %>
 <% if (kind !== 'maintenance_external') { %><p class="print-status no-print"><%= filter.on ? 'Bản lọc – không phê duyệt được; bỏ lọc để xem kế hoạch đầy đủ.' : approval ? `Đã phê duyệt bởi ${approval.approved_by_name || '—'} ngày ${h.fmtDate(approval.approved_at)}.` : 'Chưa phê duyệt.' %> Kế hoạch lập tự động từ hồ sơ thiết bị – sửa tần suất / nội dung ở từng thiết bị.</p><% } %>
 
 <% if (kind === 'check' && fromItems) { %>

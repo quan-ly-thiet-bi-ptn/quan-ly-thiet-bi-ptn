@@ -3,7 +3,7 @@
   const docTitle = 'PHIẾU KIỂM TRA THIẾT BỊ';
   const ruleLines = [...new Set(k.values.map((v) => v.params && v.params.ruleText).filter(Boolean))];
 %>
-<%- include('../print/_head', { docTitle, dateText: h.fmtDate(k.performed_at), landscape: true, backHref: '/checks/' + k.id, noNation: true }) %>
+<%- include('../print/_head', { formCode: formCode, docTitle, dateText: h.fmtDate(k.performed_at), landscape: true, backHref: '/checks/' + k.id, noNation: true }) %>
 <table class="print-info">
   <tr><td>Thiết bị: <strong><%= eq.name %></strong></td><td>Mã hiệu: <strong><%= eq.code %></strong></td><td>Thời gian: <%= h.fmtDateTime(k.performed_at) %></td></tr>
   <tr><td colspan="2">Thiết bị chuẩn: <%= k.reference_equipment || '—' %><%= k.reference_note ? '; chất chuẩn: ' + k.reference_note : '' %></td><td>Biểu mẫu: <%= k.form_code || '—' %></td></tr>

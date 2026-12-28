@@ -1,4 +1,4 @@
-<%- include('../print/_head', { docTitle: 'BẢNG ĐÁNH GIÁ KẾT QUẢ HIỆU CHUẨN THIẾT BỊ', dateText: h.fmtDate(c.evaluated_date || c.performed_date), landscape: true, backHref: '/equipment/' + eq.id + '?tab=calibration' }) %>
+<%- include('../print/_head', { formCode: 'QF 16-06', docTitle: 'BẢNG ĐÁNH GIÁ KẾT QUẢ HIỆU CHUẨN THIẾT BỊ', dateText: h.fmtDate(c.evaluated_date || c.performed_date), landscape: true, backHref: '/equipment/' + eq.id + '?tab=calibration' }) %>
 <p class="print-meta">Thiết bị: <strong><%= eq.name %></strong> · Mã số PKN: <strong><%= eq.code %></strong><%= eq.model ? ' · Model: ' + eq.model : '' %><%= eq.serial_no ? ' · S/N: ' + eq.serial_no : '' %><br>
 Ngày hiệu chuẩn: <%= h.fmtDate(c.performed_date) %> · Đơn vị: <%= c.provider || '—' %> · Số GCN: <%= c.certificate_no || '—' %><%= c.issue_date ? ' (cấp ' + h.fmtDate(c.issue_date) + ')' : '' %><%= c.method ? ' · Phương pháp: ' + c.method : '' %></p>
 <table class="print-table">
