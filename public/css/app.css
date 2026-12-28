@@ -555,3 +555,43 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 
 /* Mở thẳng tới mục Chỉ tiêu: chừa chỗ cho thanh trên cùng */
 #chi-tieu { scroll-margin-top: 88px; }
+
+/* ===== Thao tác nhanh trên điện thoại ===== */
+.quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.quick-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); min-height: 96px; padding: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-card); color: var(--color-fg); font-weight: 600; text-align: center; line-height: 1.3; }
+.quick-btn .icon { color: var(--color-primary); }
+.quick-btn:hover { background: var(--color-primary-soft); text-decoration: none; }
+.quick-main { grid-column: 1 / -1; background: var(--color-primary); border-color: var(--color-primary); color: #fff; font-size: 1.1rem; }
+.quick-main .icon { color: #fff; }
+.quick-main ~ .quick-btn:last-child:nth-child(even), .quick-grid:not(:has(.quick-main)) .quick-btn:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 64px; flex-direction: row; }
+.quick-main:hover { background: var(--color-primary-hover); }
+.quick-danger, .quick-danger .icon { color: var(--tone-danger-fg); }
+.quick-danger { border-color: var(--tone-danger-bd); }
+.quick-list { list-style: none; margin: 0; padding: 0; }
+.quick-list li + li { border-top: 1px solid var(--color-border); }
+.quick-list a { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: 10px var(--space-5); color: var(--color-fg); }
+.quick-list a:hover { background: var(--color-muted); text-decoration: none; }
+.quick-list small { display: block; font-size: .85rem; }
+.quick-list .badge { white-space: normal; flex-shrink: 0; max-width: 42%; }
+.text-late { color: var(--tone-danger-fg); font-weight: 600; }
+.scan-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.scan-view { position: relative; display: none; aspect-ratio: 1; max-width: 460px; width: 100%; margin: 0 auto; background: #0f172a; border-radius: 12px; overflow: hidden; }
+.is-live .scan-view { display: block; }
+.scan-view video { width: 100%; height: 100%; object-fit: cover; }
+.scan-frame { position: absolute; inset: 18%; border: 3px solid #fff; border-radius: 16px; box-shadow: 0 0 0 999px rgba(15, 23, 42, .35); }
+[data-scan-msg] { text-align: center; font-weight: 500; }
+#scan-file { width: 1px; min-height: 0; padding: 0; border: 0; }
+#scan-file:focus-visible { outline: none; }
+.scan-card label:has(+ #scan-file:focus-visible) { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+.is-app [data-install] { display: none; }
+@media (display-mode: standalone) { [data-install] { display: none; } }
+.tabbar, .only-phone { display: none; }
+@media screen and (max-width: 720px) {
+  .only-phone { display: flex; }
+  .tabbar { position: fixed; inset: auto 0 0 0; z-index: 25; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--color-card); border-top: 1px solid var(--color-border); padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; color: var(--color-muted-fg); font-size: .78rem; font-weight: 500; }
+  .tabbar a[aria-current] { color: var(--color-primary); font-weight: 600; }
+  body:has(.tabbar) { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  /* Dưới 16px iPhone tự phóng to màn hình mỗi lần chạm vào ô nhập. */
+  input, select, textarea { font-size: 16px !important; }
+}

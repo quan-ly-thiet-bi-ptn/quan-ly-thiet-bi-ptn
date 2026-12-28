@@ -57,6 +57,7 @@ async function main() {
   app.get('/healthz', (req, res) => res.type('text').send('ok'));
   app.locals.asset = require('./assets').asset; // 0.2 #1: URL tệp tĩnh có ?v=<hash nội dung>
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? '7d' : 0 }));
+  app.use(require('./pwa').router); // manifest, sw.js: công khai, không có dữ liệu
   app.use(require('./routes/cron')); // trước phiên đăng nhập và CSRF: xác thực bằng khoá riêng
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
@@ -90,6 +91,7 @@ async function main() {
   app.use(mw.requireLogin);
   app.use(require('./scope').guard);
   app.use(require('./routes/dashboard'));
+  app.use(require('./routes/quick'));
   app.use(require('./routes/equipment'));
   app.use(require('./routes/calibrations'));
   app.use(require('./routes/maintenance'));

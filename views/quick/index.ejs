@@ -1,0 +1,42 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div>
+  <% if (task) { %><div class="breadcrumb"><a href="/thao-tac">Thao tác nhanh</a></div><% } %>
+  <h1><%= task ? task.title : 'Thao tác nhanh' %></h1>
+</div></div>
+
+<% if (!task) { %>
+<div class="quick-grid">
+  <a class="quick-btn quick-main" href="/thao-tac/quet"><%- icon('qr', 30) %><span>Quét mã thiết bị</span></a>
+  <% if (can('check.create')) { %><a class="quick-btn" href="/thao-tac?viec=kiem-tra"><%- icon('checklist', 26) %><span>Kiểm tra thiết bị</span></a>
+  <a class="quick-btn" href="/care"><%- icon('wrench', 26) %><span>Bảo trì hằng ngày</span></a><% } %>
+  <% if (features.usage_log && can('usage.create')) { %><a class="quick-btn" href="/thao-tac?viec=su-dung"><%- icon('play', 26) %><span>Bắt đầu sử dụng</span></a><% } %>
+  <% if (can('incident.create')) { %><a class="quick-btn quick-danger" href="/thao-tac?viec=bao-hu"><%- icon('alert', 26) %><span>Báo hư</span></a><% } %>
+</div>
+
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title"><%- icon('clock') %> Việc cần làm</h2><% if (todo.length) { %><span class="badge no-dot tone-warning"><%= todo.length %></span><% } %></div>
+  <% if (todo.length) { %><ul class="quick-list"><% todo.forEach((t) => { %>
+    <li><a href="<%= t.url %>"><span><strong class="mono"><%= t.code %></strong> <%= t.name %><small class="<%= t.late ? 'text-late' : 'muted' %>"><%= t.what %></small></span></a></li><% }) %></ul>
+  <% } else { %><p class="pad muted">Không có việc nào đến hạn.</p><% } %>
+</section>
+<% } %>
+
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title"><%- icon('microscope') %> <%= user.scope ? 'Thiết bị của tôi' : 'Thiết bị' %> (<%= list.length %>)</h2></div>
+  <% if (list.length) { %>
+  <div class="pad field"><label class="sr-only" for="quick-q">Lọc thiết bị</label><input id="quick-q" type="search" placeholder="Gõ mã hoặc tên thiết bị" autocomplete="off" data-quick-filter="quick-eq"></div>
+  <ul class="quick-list" id="quick-eq"><% list.forEach((e) => { %>
+    <li><a href="<%= e.url %>"><span><strong class="mono"><%= e.code %></strong> <%= e.name %><% if (e.location) { %><small class="muted"><%= e.location %></small><% } %></span><% if (e.stop) { %><span class="badge no-dot tone-danger"><%= e.stop %></span><% } %></a></li><% }) %></ul>
+  <p class="pad muted" data-quick-empty hidden>Không có thiết bị nào khớp.</p>
+  <% } else { %><p class="pad muted"><%= user.scope ? 'Bạn chưa được cấp chỉ tiêu có thiết bị phù hợp. Liên hệ quản trị viên.' : 'Chưa có thiết bị phù hợp.' %></p><% } %>
+</section>
+
+<% if (!task) { %>
+<section class="card" data-install>
+  <h2 class="card-title"><%- icon('download') %> Cài lên điện thoại</h2>
+  <button type="button" class="btn btn-primary btn-lg btn-block" data-install-btn hidden>Cài app</button>
+  <p><strong>Android (Chrome):</strong> bấm menu ⋮, chọn “Thêm vào màn hình chính” hoặc “Cài đặt ứng dụng”.</p>
+  <p class="mt-1"><strong>iPhone (Safari):</strong> bấm nút Chia sẻ, chọn “Thêm vào MH chính”.</p>
+</section>
+<% } %>
+<%- include('../partials/bottom') %>

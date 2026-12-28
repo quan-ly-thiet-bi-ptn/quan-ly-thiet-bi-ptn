@@ -2,5 +2,11 @@
     <footer class="footer">© <%= new Date().getFullYear() %> <%= orgName || appName %> · Hệ thống quản lý thiết bị phòng thử nghiệm</footer>
   </div>
 </div>
+<nav class="tabbar" aria-label="Điều hướng nhanh">
+  <a href="/thao-tac"<%- currentPath === '/thao-tac' ? ' aria-current="page"' : '' %>><%- icon('checklist', 22) %><span>Thao tác</span></a>
+  <a href="/thao-tac/quet"<%- currentPath === '/thao-tac/quet' ? ' aria-current="page"' : '' %>><%- icon('qr', 22) %><span>Quét mã</span></a>
+  <a href="/equipment"<%- currentPath === '/equipment' ? ' aria-current="page"' : '' %>><%- icon('microscope', 22) %><span>Thiết bị</span></a>
+  <a href="/account"<%- currentPath === '/account' ? ' aria-current="page"' : '' %>><%- icon('user', 22) %><span>Tài khoản</span></a>
+</nav>
 </body>
 </html>

@@ -82,6 +82,7 @@
     <div class="field"><label for="verification">Kết quả kiểm tra / hiệu chuẩn sau sửa chữa</label><textarea id="verification" name="verification" rows="2" placeholder="VD: Kiểm tra cân với quả cân chuẩn 100 g: sai số 0,1 mg – Đạt"><%= v('verification') %></textarea></div>
   </fieldset>
   <% } %>
+  <div class="field mt-3 only-phone"><label for="photo">Chụp ảnh chỗ hư</label><input id="photo" type="file" name="files" accept="image/jpeg,image/png" capture="environment"></div>
   <div class="field mt-3"><label for="files">Ảnh / biên bản đính kèm</label><input id="files" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" aria-describedby="mf-help"><small class="help" id="mf-help">Tối đa 10 MB/tệp.</small>
     <% if (files.length) { %><ul class="file-edit-list small"><% files.forEach((f) => { %><li><a href="/attachments/<%= f.id %>?view=1" target="_blank" rel="noopener"><%= f.filename %></a> <span class="muted">(<%= h.fmtSize(f.size) %>)</span> <label class="check check-danger"><input type="checkbox" name="remove_files" value="<%= f.id %>"> <span>Xoá</span></label></li><% }) %></ul><p class="help">Đánh dấu “Xoá” rồi bấm Lưu để xoá tệp.</p><% } %>
   </div>

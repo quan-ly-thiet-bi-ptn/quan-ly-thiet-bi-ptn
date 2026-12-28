@@ -25,6 +25,8 @@
   // Xác nhận trước khi xoá / thao tác không hoàn tác
   document.addEventListener('submit', function (e) {
     var form = e.target;
+    // Mất mạng: giữ nguyên biểu mẫu đang nhập thay vì để trình duyệt chuyển sang trang lỗi.
+    if (navigator.onLine === false) { e.preventDefault(); window.alert('Đang mất mạng nên CHƯA LƯU. Giữ nguyên màn hình này, có mạng lại rồi bấm lần nữa.'); return; }
     var msg = form.getAttribute('data-confirm');
     if (msg && !window.confirm(msg)) { e.preventDefault(); return; }
     var btn = form.querySelector('button[type=submit]');
@@ -32,6 +34,23 @@
       setTimeout(function () { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }, 0);
     }
   });
+
+  // Cài lên điện thoại
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+  var installEvent = null, installBtn = document.querySelector('[data-install-btn]');
+  if (navigator.standalone) document.documentElement.classList.add('is-app');
+  window.addEventListener('beforeinstallprompt', function (e) { if (!installBtn) return; e.preventDefault(); installEvent = e; installBtn.hidden = false; });
+  if (installBtn) installBtn.addEventListener('click', function () { if (installEvent) { installEvent.prompt(); installEvent = null; installBtn.hidden = true; } });
+
+  // Lọc danh sách thiết bị ở màn hình thao tác nhanh (không phân biệt dấu)
+  var qf = document.querySelector('[data-quick-filter]');
+  if (qf) {
+    var plain = function (s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim(); };
+    var rows = [].map.call(document.getElementById(qf.getAttribute('data-quick-filter')).children, function (li) { return { li: li, t: plain(li.textContent) }; });
+    var none = document.querySelector('[data-quick-empty]');
+    var run = function () { var q = plain(qf.value), n = 0; rows.forEach(function (r) { var ok = r.t.indexOf(q) >= 0; r.li.hidden = !ok; if (ok) n += 1; }); none.hidden = n > 0; };
+    qf.addEventListener('input', run); window.addEventListener('pageshow', run);
+  }
 
   // Bật lại nút khi quay lại trang bằng nút Back (bfcache)
   window.addEventListener('pageshow', function () {

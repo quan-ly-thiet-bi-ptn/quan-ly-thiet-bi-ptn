@@ -1,0 +1,19 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div>
+  <div class="breadcrumb"><a href="/thao-tac">Thao tác nhanh</a></div>
+  <h1>Quét mã thiết bị</h1>
+</div></div>
+<section class="card scan-card" data-scan>
+  <div class="scan-view"><video playsinline muted aria-label="Hình từ camera"></video><span class="scan-frame" aria-hidden="true"></span></div>
+  <p role="status" data-scan-msg>Đang mở camera…</p>
+  <button type="button" class="btn btn-primary btn-lg btn-block" data-scan-start hidden>Mở lại camera</button>
+  <label class="btn btn-lg btn-block" for="scan-file"><%- icon('image') %> Chụp hoặc chọn ảnh mã QR</label>
+  <input class="sr-only" id="scan-file" type="file" accept="image/*">
+</section>
+<form class="card stack" method="get" action="/equipment">
+  <div class="field"><label for="scan-code">Tem bị mờ? Tìm theo mã thiết bị</label><input id="scan-code" name="q" type="search" placeholder="Ví dụ: 38/TB" autocomplete="off" required></div>
+  <button type="submit" class="btn btn-lg btn-block"><%- icon('search') %> Tìm thiết bị</button>
+</form>
+<script src="<%= asset('js/vendor/jsQR.js') %>" defer></script>
+<script src="<%= asset('js/scan.js') %>" defer></script>
+<%- include('../partials/bottom') %>

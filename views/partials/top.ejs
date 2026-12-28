@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="<%= asset('css/app.css') %>">
   <link rel="icon" href="<%= asset('favicon.svg') %>" type="image/svg+xml">
+  <%- include('pwa-head') %>
   <script src="<%= asset('js/app.js') %>" defer></script>
 </head>
 <body>
@@ -16,6 +17,7 @@
 <%
   const nav = [
     { href: '/', label: 'Tổng quan', icon: 'dashboard', match: (p) => p === '/' },
+    { href: '/thao-tac', label: 'Thao tác nhanh', icon: 'qr', match: (p) => p.startsWith('/thao-tac') },
     { href: '/equipment', label: 'Thiết bị', icon: 'microscope', match: (p) => p.startsWith('/equipment') },
     { href: '/calibrations', label: 'Hiệu chuẩn', icon: 'gauge', match: (p) => p.startsWith('/calibrations') },
     { href: '/checks', label: 'Kiểm tra thiết bị', icon: 'checklist', match: (p) => p.startsWith('/checks') || p.startsWith('/qc') || p.startsWith('/check-templates') || p.startsWith('/reference-materials') || p.startsWith('/check-items') },
