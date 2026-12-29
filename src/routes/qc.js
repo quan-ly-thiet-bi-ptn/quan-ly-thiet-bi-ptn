@@ -97,13 +97,12 @@ router.post('/qc/limits/:id/values', enter, async (req, res, next) => {
   const back = `/qc/limits/${d.l.id}`;
   if (d.l.state !== 'draft') { flash(req, 'error', 'Bộ kết quả này đã gửi duyệt, không sửa được.'); return res.redirect(back); }
   const R = await Q.rules();
-  const p0 = d.item.is_p0, sets = p0 ? readSpecimens(h.arr(req.body.v), R.init_n) : null;
-  if (sets && sets.error) { flash(req, 'error', `Chưa lưu: ${sets.error}.`); return res.redirect(back); }
-  const raw = p0 ? sets.map((x) => x && x.v) : h.arr(req.body.v).slice(0, R.init_n).map(strictNum);
+  // Máy P0: PTN tự lấy trung vị của 3 mẫu thử, mỗi lần chỉ nhập 1 giá trị.
+  const raw = h.arr(req.body.v).slice(0, R.init_n).map(strictNum);
   if (raw.some(Number.isNaN)) { flash(req, 'error', 'Chưa lưu: có ô không phải số.'); return res.redirect(back); }
   const old = d.l.initial || [];
   const values = [];
-  raw.forEach((v, i) => { if (v !== null) values.push(old[i] && old[i].v === v && (!p0 || String(old[i].s) === String(sets[i].s)) ? old[i] : { v, ...(p0 ? { s: sets[i].s } : {}), at: new Date().toISOString(), by: req.user.full_name }); });
+  raw.forEach((v, i) => { if (v !== null) values.push(old[i] && old[i].v === v ? old[i] : { v, at: new Date().toISOString(), by: req.user.full_name }); });
   const send = req.body.action === 'propose';
   const c = computeLimit({ initial: values }, d.limits, R);
   if (send && !Q.lotUsable(d.l, h.todayVN())) { flash(req, 'error', 'Lô mẫu đã hết hạn hoặc ngừng dùng.'); return res.redirect(back); }

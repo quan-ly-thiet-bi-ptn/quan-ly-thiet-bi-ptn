@@ -18,7 +18,7 @@ Chạy lại nhiều lần an toàn: 4 bảng `thickness_gauges`, `p0_daily_chec
 - **Xác nhận tính toán**: thêm ca 13–16. Cần bấm "Ghi nhận" lại.
 
 ### Cần biết
-- Mỗi máy phải có 10 kết quả QC ban đầu (mỗi kết quả 3 mẫu) và PT.TB duyệt giới hạn thì mới nhập QC hằng ngày được.
+- Mỗi máy phải có 10 kết quả QC ban đầu (mỗi lần nhập 1 giá trị trung vị, PTN tự lấy từ 3 mẫu) và PT.TB duyệt giới hạn thì mới nhập QC hằng ngày được.
 - Kết quả đã lưu giữ giá trị căn lúc đo và nhãn "Tạm". Giấy chứng nhận chỉ áp dụng cho lần đo sau (PTN chốt 29/12/2026).
 - Máy "Hỏng / chờ sửa" chỉ dùng lại qua QF 16-08, sau khi có kết quả Đạt mới.
 - Phần A của QF 16-25 trên phần mềm có 2 mâm, mỗi mâm 6 lần đọc. Mẫu Word mới có 1 bảng 5 cột và kết luận chung thiếu ô "Không kết luận được": cần sửa mẫu Word cho khớp.
