@@ -57,13 +57,15 @@ function planD7({ equipment, items, materials }) {
 }
 // D7.3 mục 5 (phần 4b) – việc bảo trì ban đầu. (*) = hiệu chuẩn mômen lại.
 const W = (name, frequency, o = {}) => ({ name, frequency, input_kind: 'tick', unit: null, needs_torque_cal: false, ...o });
+// after: xếp ngay sau việc đứng trước (cùng số thứ tự), nên máy đã nạp danh sách cũ thêm vào vẫn đúng chỗ.
+const PRESSURE = [W('Áp suất khí', 'ngay', { input_kind: 'so', unit: 'bar' }), W('Áp suất mâm trên', 'ngay', { input_kind: 'so', unit: 'bar', after: true }), W('Áp suất mâm dưới', 'ngay', { input_kind: 'so', unit: 'bar', after: true })];
 const WALLACE = [
-  W('Vệ sinh rôto, khuôn sau mỗi mẫu', 'ngay'), W('Áp suất khí', 'ngay', { input_kind: 'so', unit: 'bar' }), W('Tra dầu bi dầm chữ U', 'ngay'), W('Rôto quay tự do, không tiếng lạ', 'ngay'),
+  W('Vệ sinh rôto, khuôn sau mỗi mẫu', 'ngay'), ...PRESSURE, W('Tra dầu bi dầm chữ U', 'ngay'), W('Rôto quay tự do, không tiếng lạ', 'ngay'),
   W('Kiểm tra mức dầu hộp số (EP320)', 'tuan'), W('Vệ sinh khoang khuôn', 'tuan'), W('Thay dầu hộp số', '6_thang'), W('Thay ổ bi trục đứng', 'nam'),
   W('Tháo khuôn vệ sinh', 'su_kien', { needs_torque_cal: true }), W('Thay bi dầm chữ U', 'su_kien', { needs_torque_cal: true }),
 ];
 const MONTECH = [
-  W('Vệ sinh rôto, khuôn', 'ngay'), W('Áp suất khí', 'ngay', { input_kind: 'so', unit: 'bar' }), W('Rôto quay tự do', 'ngay'), W('Vệ sinh khoang khuôn', 'tuan'), W('Tháo khuôn vệ sinh', 'su_kien', { needs_torque_cal: true }),
+  W('Vệ sinh rôto, khuôn', 'ngay'), ...PRESSURE, W('Rôto quay tự do', 'ngay'), W('Vệ sinh khoang khuôn', 'tuan'), W('Tháo khuôn vệ sinh', 'su_kien', { needs_torque_cal: true }),
 ];
 const TASKS = { '57/TB': WALLACE, '133/TB': WALLACE, '159/TB': WALLACE, '171/TB': WALLACE, '148/TB': MONTECH };
 // tasks: việc đã có (kể cả ngừng dùng) → trùng tên trên cùng máy thì bỏ qua.
@@ -71,7 +73,7 @@ function planTasks({ equipment, tasks }) {
   const norm = (s) => String(s || '').trim().toLowerCase();
   return Object.entries(TASKS).flatMap(([code, list]) => {
     const e = equipment.find((x) => norm(x.code) === norm(code)) || null;
-    return list.map((t, i) => ({ ...t, code, equipment: e, seq: i + 1, status: !e || e.status === 'retired' ? 'missing' : tasks.some((x) => x.equipment_id === e.id && norm(x.name) === norm(t.name)) ? 'exists' : 'new' }));
+    return list.map((t, i) => ({ ...t, code, equipment: e, seq: list.slice(0, i + 1).filter((x) => !x.after).length, status: !e || e.status === 'retired' ? 'missing' : tasks.some((x) => x.equipment_id === e.id && norm(x.name) === norm(t.name)) ? 'exists' : 'new' }));
   });
 }
 // D7.9 (phần 4c) – bộ gá và chỉ tiêu QF 16-22, QF 16-23. Chỉ tạo mới; máy đã có chỉ tiêu cùng loại (kể cả ngừng dùng) thì bỏ qua.
