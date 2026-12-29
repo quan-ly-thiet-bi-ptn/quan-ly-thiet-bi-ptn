@@ -27,6 +27,7 @@ const RULES = [
   ['POST', '/care/idle', (m, req) => list(req.body && req.body.equipment_ids)],
   ['POST', `/care/${N}(?:/idle/remove)?`, (m) => [m[1]]],
   ['POST', `/care/logs/${N}/cancel`, (m) => one('SELECT equipment_id AS id FROM maintenance_task_logs WHERE id = $1', m[1])],
+  ['POST', `/care/pressure/${N}/cancel`, (m) => one('SELECT equipment_id AS id FROM pressure_checks WHERE id = $1', m[1])],
   ['GET', `/qc/${N}/limits/new`, (m) => item(m[1])],
   ['POST', `/qc/${N}(?:/limits)?`, (m) => item(m[1])],
   ['POST', `/qc/limits/${N}/values`, (m) => one('SELECT equipment_id AS id FROM qc_limits WHERE id = $1', m[1])],

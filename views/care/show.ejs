@@ -22,12 +22,15 @@
 
 <nav class="care-days" aria-label="Chọn ngày"><a class="btn btn-sm" href="/care/<%= e.id %>?date=<%= back %>" aria-label="Ngày trước">‹</a><strong><%= isToday ? 'Hôm nay, ' : '' %><%= h.fmtDate(date) %></strong><% if (!isToday) { %><a class="btn btn-sm" href="/care/<%= e.id %>?date=<%= fwd %>" aria-label="Ngày sau">›</a><a class="btn btn-sm" href="/care/<%= e.id %>">Hôm nay</a><% } %></nav>
 <% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
-<% const missed = [...new Set(tasks.flatMap((t) => t.st.missing).filter((d) => d < today))].sort(); if (missed.length && tasks.some((t) => t.running)) { %><div class="alert alert-warning"><%- icon('alert') %><span>Chưa ghi đủ việc hằng ngày: <% missed.forEach((d) => { %><a href="/care/<%= e.id %>?date=<%= d %>"><%= h.fmtDate(d).slice(0, 5) %></a> <% }) %></span></div><% } %>
+<% const missed = [...new Set([...pTasks, ...tasks].flatMap((t) => t.st.missing).filter((d) => d < today))].sort(); if (missed.length && [...pTasks, ...tasks].some((t) => t.running)) { %><div class="alert alert-warning"><%- icon('alert') %><span>Chưa ghi đủ việc hằng ngày: <% missed.forEach((d) => { %><a href="/care/<%= e.id %>?date=<%= d %>"><%= h.fmtDate(d).slice(0, 5) %></a> <% }) %></span></div><% } %>
 <% if (idleDay) { %><div class="alert alert-info"><%- icon('clock') %><span>Ngày này đánh dấu <strong>không sử dụng máy</strong><%= idleDay.reason ? ` (${idleDay.reason})` : '' %>. Không cần ghi việc hằng ngày.</span></div><% } %>
-<% if (!tasks.length) { %><section class="card"><p>Máy này chưa có danh sách việc bảo trì nên chưa có việc để tích.<% if (!can('maintenance.write')) { %> Báo người quản lý thiết bị lập danh sách.<% } %></p><% if (can('maintenance.write')) { %><div class="actions mt-3"><% if (preset && can('users.manage')) { %><a class="btn btn-primary" href="/data-tools/d7b">Nạp danh sách soạn sẵn cho máy Mooney</a><% } %><a class="btn<%= preset && can('users.manage') ? '' : ' btn-primary' %>" href="/care/<%= e.id %>/tasks">Lập danh sách việc</a></div><% } %></section><% } else { %>
+<% if (trend) { %><div class="alert alert-warning" role="alert"><%- icon('alert') %><span><%= trend.text %></span></div><% } %>
+<% if (!tasks.length) { %><section class="card"><p>Máy này chưa có danh sách việc bảo trì<%= press.rows.length ? ', hiện chỉ nhập áp suất' : ' nên chưa có việc để tích' %>.<% if (!can('maintenance.write')) { %> Báo người quản lý thiết bị lập danh sách.<% } %></p><% if (can('maintenance.write')) { %><div class="actions mt-3"><% if (preset && can('users.manage')) { %><a class="btn btn-primary" href="/data-tools/d7b">Nạp danh sách soạn sẵn cho máy Mooney</a><% } %><a class="btn<%= preset && can('users.manage') ? '' : ' btn-primary' %>" href="/care/<%= e.id %>/tasks">Lập danh sách việc</a></div><% } %></section><% } %>
+<% if (tasks.length || press.rows.length) { %>
 <form method="post" action="/care/<%= e.id %>" novalidate id="care-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="date" value="<%= date %>"></form>
-<% GROUPS.forEach(([title, fs]) => { const list = tasks.filter((t) => fs.includes(t.frequency)); if (!list.length || (idleDay && fs[0] === 'ngay')) return; %>
+<% GROUPS.forEach(([title, fs]) => { const list = tasks.filter((t) => fs.includes(t.frequency)); const pr = fs[0] === 'ngay' && press.rows.length > 0; if ((!list.length && !pr) || (idleDay && fs[0] === 'ngay')) return; %>
 <section class="card mt-3"><h2 class="card-title"><%= title %></h2>
+  <% if (pr) { %><%- include('./_pressure', { press, P, e, enter, old }) %><% } %>
   <% list.forEach((t) => { const l = logBy.get(t.id); %>
   <fieldset class="care-row"><legend><%= t.name %><%= t.unit ? ` (${t.unit})` : '' %></legend>
     <% if (t.frequency !== 'ngay') { %><p class="cell-sub"><%= fs.length > 1 ? T.FREQ[t.frequency] + '. ' : '' %><% if (ST[t.st.state]) { %><span class="badge no-dot tone-<%= ST[t.st.state][0] %>"><%= ST[t.st.state][1] %></span> <% } %><%= t.st.last ? `Lần gần nhất ${h.fmtDate(t.st.last)}` : '' %><%= t.st.due ? ` · hạn ${h.fmtDate(t.st.due)}` : '' %><% if (t.needs_torque_cal) { %> Làm xong phải hiệu chuẩn mômen lại.<% } %></p><% } %>
@@ -45,7 +48,7 @@
     <% } else { %><p class="muted small">Chưa ghi.</p><% } %>
   </fieldset><% }) %></section>
 <% }) %>
-<% if (enter && tasks.some((t) => !logBy.has(t.id) && !(idleDay && t.frequency === 'ngay'))) { %><div class="form-actions"><button form="care-form" class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu bảo trì <%= isToday ? 'hôm nay' : h.fmtDate(date) %></button></div><% } %>
+<% if (enter && (tasks.some((t) => !logBy.has(t.id) && !(idleDay && t.frequency === 'ngay')) || (!idleDay && press.rows.some((x) => ['none', 'adjust'].includes(x.state))))) { %><div class="form-actions"><button form="care-form" class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu bảo trì <%= isToday ? 'hôm nay' : h.fmtDate(date) %></button></div><% } %>
 
 <% if (enter) { %><section class="card mt-3"><h2 class="card-title">Không sử dụng máy</h2>
   <% if (idle.length) { %><ul class="list mb-3"><% idle.forEach((x) => { %><li><div class="list-main"><%= h.fmtDate(x.date) %><%= x.reason ? ` – ${x.reason}` : '' %></div><form method="post" action="/care/<%= e.id %>/idle/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="date" value="<%= x.date %>"><button class="btn btn-sm" type="submit">Bỏ đánh dấu</button></form></li><% }) %></ul><% } %>

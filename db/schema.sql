@@ -702,3 +702,44 @@ CREATE TABLE IF NOT EXISTS user_test_params (
   param_id  INTEGER NOT NULL REFERENCES test_params(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, param_id)
 );
+
+-- ===== Áp suất khí đóng khuôn máy Mooney Wallace (Đợt 4b bổ sung, 29/12/2026) =====
+-- Chỉ THÊM bảng. Hướng rollback: db/rollback/2026-12-29-ap-suat.sql.
+-- Giới hạn: đổi = thêm dòng mới có ngày bắt đầu, không sửa dòng cũ.
+CREATE TABLE IF NOT EXISTS pressure_limits (
+  id            SERIAL PRIMARY KEY,
+  equipment_id  INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  position      VARCHAR(5) NOT NULL CHECK (position IN ('lower', 'upper')),
+  unit          VARCHAR(5) NOT NULL CHECK (unit IN ('bar', 'psi')),
+  nominal       NUMERIC NOT NULL,
+  lower_limit   NUMERIC NOT NULL,
+  upper_limit   NUMERIC NOT NULL,
+  active_from   DATE NOT NULL,
+  created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (lower_limit < upper_limit AND nominal BETWEEN lower_limit AND upper_limit)
+);
+CREATE INDEX IF NOT EXISTS idx_pressure_limits ON pressure_limits (equipment_id, position, active_from);
+
+-- Kết quả: không sửa, không xoá – ghi nhầm thì huỷ có lý do. Giới hạn chụp lại lúc ghi.
+CREATE TABLE IF NOT EXISTS pressure_checks (
+  id               SERIAL PRIMARY KEY,
+  equipment_id     INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  check_date       DATE NOT NULL,
+  position         VARCHAR(5) NOT NULL CHECK (position IN ('lower', 'upper')),
+  value            NUMERIC NOT NULL CHECK (value > 0),
+  unit             VARCHAR(5) NOT NULL CHECK (unit IN ('bar', 'psi')),
+  result           VARCHAR(5) NOT NULL CHECK (result IN ('pass', 'warn')),
+  is_after_adjust  BOOLEAN NOT NULL DEFAULT FALSE,
+  nominal          NUMERIC NOT NULL,
+  lower_limit      NUMERIC NOT NULL,
+  upper_limit      NUMERIC NOT NULL,
+  note             VARCHAR(500),
+  user_id          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cancelled_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancelled_at     TIMESTAMPTZ,
+  cancel_reason    VARCHAR(500)
+);
+CREATE INDEX IF NOT EXISTS idx_pressure_checks ON pressure_checks (equipment_id, check_date);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pressure_checks_day ON pressure_checks (equipment_id, check_date, position, is_after_adjust) WHERE cancelled_at IS NULL;

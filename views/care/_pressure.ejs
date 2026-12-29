@@ -1,0 +1,24 @@
+<% press.rows.forEach((x) => { const l = x.l, u = l.unit, p = x.position, nom = `${P.fv(l.nominal, u)} ${u}`;
+   const val = (c) => `${P.fv(c.value, u)} ${u}`; const mayCancel = (c) => enter && (can('maintenance.write') || c.user_id === user.id);
+   const cancel = (c) => `/care/pressure/${c.id}/cancel`; const openAfter = x.state === 'adjust' || !!old('pa_' + p); %>
+<fieldset class="care-row" data-pressure data-lo="<%= l.lower_limit %>" data-hi="<%= l.upper_limit %>" data-nominal="<%= nom %>" data-range="<%= P.range(l) %>" data-unit="<%= u %>" data-max="<%= P.UNITS[u] %>" data-name="<%= x.label %>">
+  <legend><%= x.label %></legend>
+  <p class="cell-sub"><%= u %> – Đạt <%= P.range(l) %></p>
+  <% if (x.first) { %>
+    <p class="care-done"><strong class="mono"><%= val(x.first) %></strong> <span class="badge no-dot tone-<%= x.first.result === 'pass' ? 'success' : 'warning' %>"><%= x.first.result === 'pass' ? 'Đạt' : 'Cảnh báo' %></span> <span class="small muted"><%= x.first.by || '—' %>, <%= h.fmtDateTime(x.first.created_at) %></span></p>
+    <% if (x.after) { %><p class="care-done">Sau khi chỉnh: <strong class="mono"><%= val(x.after) %></strong> <span class="badge no-dot tone-<%= x.after.result === 'pass' ? 'success' : 'danger' %>"><%= x.after.result === 'pass' ? 'Đạt' : P.STATE.fail %></span> <span class="small muted"><%= x.after.by || '—' %>, <%= h.fmtDateTime(x.after.created_at) %></span><% if (x.after.note) { %><br><span class="small"><%= x.after.note %></span><% } %></p><% } %>
+    <% if (x.state === 'fail') { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong><%= P.STATE.fail %>.</strong> <%= P.FAIL_HINT %><% if (canOn('incident.create', e.id)) { %><br><a class="btn btn-sm mt-2" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident&from_pressure=<%= x.after.id %>">Lập phiếu báo hư QF 16-07</a><% } %></span></div><% } %>
+    <% [x.after, x.first].filter(Boolean).filter(mayCancel).slice(0, 1).forEach((c) => { %><details class="small"><summary>Ghi nhầm? Huỷ <%= x.after ? 'giá trị sau khi chỉnh' : 'giá trị này' %></summary><form method="post" action="<%= cancel(c) %>" class="care-cancel"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input name="reason" maxlength="500" required placeholder="Lý do huỷ" aria-label="Lý do huỷ"><button class="btn btn-sm" type="submit">Huỷ</button></form></details><% }) %>
+  <% } else if (enter) { %>
+    <div class="care-opts"><input form="care-form" class="mono care-num" name="pf_<%= p %>" value="<%= old('pf_' + p) %>" inputmode="decimal" autocomplete="off" aria-label="<%= x.label %> (<%= u %>)" data-p-first> <span><%= u %></span> <span data-p-badge role="status"></span></div>
+  <% } else { %><p class="muted small">Chưa ghi.</p><% } %>
+  <% if (enter && !x.after && x.state !== 'pass') { %>
+    <div data-p-after<%= openAfter ? '' : ' hidden' %>>
+      <div class="alert alert-warning"><%- icon('alert') %><span data-p-msg><%= x.first ? P.warnText(p, x.first.value, x.first) : `Ngoài giới hạn ${P.range(l)}. Chỉnh van điều áp về ${nom} rồi nhập giá trị sau khi chỉnh.` %></span></div>
+      <label class="small" for="pa_<%= p %>">Giá trị sau khi chỉnh</label>
+      <div class="care-opts"><input form="care-form" id="pa_<%= p %>" class="mono care-num" name="pa_<%= p %>" value="<%= old('pa_' + p) %>" inputmode="decimal" autocomplete="off" data-p-second> <span><%= u %></span> <span data-p-badge2 role="status"></span></div>
+      <p class="text-danger small" data-p-fail hidden><%= P.FAIL_HINT %> Bấm Lưu để có nút lập phiếu.</p>
+      <input form="care-form" name="pn_<%= p %>" value="<%= old('pn_' + p) %>" maxlength="500" placeholder="Ghi chú (không bắt buộc)" aria-label="<%= x.label %>: ghi chú" class="care-note">
+    </div>
+  <% } %>
+</fieldset><% }) %>

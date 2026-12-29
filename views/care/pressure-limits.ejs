@@ -1,0 +1,19 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/care">Bảo trì hằng ngày</a> / Giới hạn áp suất khí</div>
+  <h1>Giới hạn áp suất khí – máy Mooney Wallace</h1>
+  <p class="muted">Lực đóng khuôn 11,5 ± 0,5 kN (TCVN 6090-1), kiểm soát bằng áp suất trên đồng hồ của máy. Đổi giới hạn thì áp dụng từ ngày chọn, kết quả đã ghi giữ nguyên.</p></div></div>
+<% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+<% if (!machines.length) { %><section class="card"><p>Chưa có máy nào theo dõi áp suất.</p></section><% } %>
+<% machines.forEach((m) => { const mine = form && Number(form.id) === m.id ? form : null; const unit = mine ? mine.unit : m.cur.lower.unit;
+   const val = (p, k) => (mine ? mine[`${p}_${k}`] || '' : h.fmtNum(m.cur[p][k])); %>
+<section class="card mt-3"><h2 class="card-title"><span class="mono"><%= m.code %></span> <%= m.name %></h2>
+  <form method="post" action="/pressure-limits/<%= m.id %>" data-pressure-limits='<%= JSON.stringify(P.DEFAULTS) %>'><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-grid"><div class="field"><label for="u_<%= m.id %>">Đơn vị trên đồng hồ</label><select id="u_<%= m.id %>" name="unit"><% Object.keys(P.UNITS).forEach((u) => { %><option value="<%= u %>"<%= unit === u ? ' selected' : '' %>><%= u %></option><% }) %></select><span class="help">Đổi đơn vị thì các ô tự điền số chuẩn của đơn vị đó.</span></div>
+      <div class="field"><label for="d_<%= m.id %>">Áp dụng từ ngày</label><input id="d_<%= m.id %>" type="date" name="active_from" value="<%= mine ? mine.active_from : today %>" min="<%= today %>" required></div></div>
+    <% Object.entries(P.POS).forEach(([p, label]) => { %><fieldset class="pressure-set"><legend>Áp suất <%= label %></legend><div class="read-row">
+      <% [['nominal', 'Danh định'], ['lower_limit', 'Đạt từ'], ['upper_limit', 'Đạt đến']].forEach(([k, t]) => { %><label for="<%= p %>_<%= k %>_<%= m.id %>"><span class="small"><%= t %></span><input id="<%= p %>_<%= k %>_<%= m.id %>" name="<%= p %>_<%= k %>" value="<%= val(p, k) %>" data-key="<%= p %>.<%= k %>" inputmode="decimal" class="mono" autocomplete="off" required></label><% }) %></div></fieldset><% }) %>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu <%= m.code %></button></div></form>
+  <details class="small mt-3"><summary>Lịch sử giới hạn (<%= m.history.length %> dòng)</summary><div class="table-wrap"><table class="table"><thead><tr><th>Từ ngày</th><th>Vị trí</th><th>Danh định</th><th>Đạt</th><th>Người đổi</th></tr></thead><tbody>
+    <% m.history.forEach((l) => { %><tr><td><%= h.fmtDate(l.active_from) %></td><td><%= P.POS[l.position] %></td><td><%= P.fv(l.nominal, l.unit) %> <%= l.unit %></td><td><%= P.range(l) %></td><td><%= l.by || 'Khởi tạo' %></td></tr><% }) %></tbody></table></div></details>
+</section><% }) %>
+<%- include('../partials/bottom') %>

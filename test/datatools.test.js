@@ -56,17 +56,13 @@ test('D7.9 (4a): chỉ sửa 5 máy Mooney, giữ ô đã có giá trị, chạy
   assert.ok(again.materials.every((m) => m.status === 'exists'));
 });
 
-test('D7.3: danh sách việc khởi tạo – 4 Wallace 12 việc, Montech 7 việc, chạy lại không tạo trùng', () => {
+test('D7.3: danh sách việc khởi tạo – 4 Wallace 9 việc, Montech 4 việc, chạy lại không tạo trùng', () => {
   const { planTasks } = require('../src/d7-seed');
   const equipment = ['57/TB', '133/TB', '159/TB', '171/TB', '148/TB', '90/TB'].map((code, i) => ({ id: i + 1, code, status: 'in_use' }));
   const p = planTasks({ equipment, tasks: [] });
-  assert.equal(p.length, 55); assert.ok(p.every((r) => r.status === 'new'));
+  assert.equal(p.length, 40); assert.ok(p.every((r) => r.status === 'new'));
   assert.equal(p.filter((r) => r.needs_torque_cal).length, 9);
   assert.ok(!p.some((r) => r.code === '148/TB' && /U|EP320/.test(r.name)));
   assert.ok(planTasks({ equipment, tasks: p.map((r) => ({ equipment_id: r.equipment.id, name: r.name })) }).every((r) => r.status === 'exists'));
-  // Máy đã nạp danh sách cũ: chỉ thêm hai áp suất mâm, nằm ngay sau Áp suất khí.
-  const old = p.filter((r) => !/mâm/.test(r.name)), add = planTasks({ equipment, tasks: old.map((r) => ({ equipment_id: r.equipment.id, name: r.name })) }).filter((r) => r.status === 'new');
-  assert.equal(add.length, 10); assert.ok(add.every((r) => r.input_kind === 'so' && r.unit === 'bar' && r.frequency === 'ngay'));
-  const w = [...old, ...add].filter((r) => r.code === '57/TB').sort((x, y) => x.seq - y.seq).map((r) => r.name);
-  assert.deepEqual(w.slice(1, 5), ['Áp suất khí', 'Áp suất mâm trên', 'Áp suất mâm dưới', 'Tra dầu bi dầm chữ U']);
+  assert.ok(!p.some((r) => /áp suất/i.test(r.name)), 'áp suất khí nhập ở khối riêng, không nằm trong danh sách việc');
 });

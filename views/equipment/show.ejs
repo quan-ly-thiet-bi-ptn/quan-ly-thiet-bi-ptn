@@ -39,6 +39,9 @@
 <% if (ics === 'overdue') { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Thiết bị đã quá hạn kiểm tra giữa kỳ</strong> (<%= h.fmtDate(e.next_intermediate_check_date) %>).</span></div>
 <% } %>
+<% if (pressure && pressure.trend) { %>
+  <div class="alert alert-warning" role="alert"><%- icon('alert') %><span><%= pressure.trend.text %> <a href="?tab=maintenance">Xem biểu đồ</a></span></div>
+<% } %>
 <% use.stop.filter((x) => x.startsWith('Quá hạn hiệu chuẩn mômen')).forEach((x) => { %>
   <div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>KHÔNG SỬ DỤNG.</strong> <%= x %>. <a href="/care/<%= e.id %>#torque">Xem</a></span></div>
 <% }) %>
@@ -228,6 +231,7 @@
 <% } %>
 
 <% if (tab === 'maintenance') { %>
+<%- include('./_pressure', { pressure, e }) %>
 <section class="card card-flush">
   <div class="card-head">
     <h2 class="card-title">Bảo trì, sửa chữa & sự cố</h2>

@@ -110,6 +110,10 @@ router.get('/maintenance/new', requirePerm('incident.create'), async (req, res) 
     const l = await db.one('SELECT task_name, note, log_date FROM maintenance_task_logs WHERE id = $1', [h.intOrNull(req.query.from_care) || 0]);
     if (l) { m.title = `Bất thường khi bảo trì: ${l.task_name}`.slice(0, 200); m.description = `Ngày ${h.fmtDate(l.log_date)}: ${l.note || ''}`; }
   }
+  if (req.query.from_pressure) {
+    const P = require('../pressure'), l = await db.one('SELECT * FROM pressure_checks WHERE id = $1 AND equipment_id = $2', [h.intOrNull(req.query.from_pressure) || 0, m.equipment_id || 0]);
+    if (l) { m.title = `Áp suất ${P.POS[l.position]} Không đạt sau khi chỉnh`; m.description = `Ngày ${h.fmtDate(l.check_date)}: áp suất ${P.POS[l.position]} sau khi chỉnh van điều áp = ${P.fv(l.value, l.unit)} ${l.unit}, ngoài giới hạn ${P.range(l)} ${l.unit}. Không đo mẫu.`; }
+  }
   await renderForm(res, 200, kind === 'incident' ? 'Phiếu báo hư thiết bị' : 'Thêm bản ghi bảo trì', m, {}, { eqStatus: kind === 'incident' ? 'broken' : '' });
 });
 

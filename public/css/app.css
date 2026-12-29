@@ -499,7 +499,12 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .care-opt:has(input:checked) { border-color: var(--color-primary); background: #f3f1fe; }
 .care-opt.is-bad:has(input:checked) { border-color: var(--tone-danger-bd); background: var(--tone-danger-bg); }
 .care-num { width: 120px; min-height: 44px; font-size: 1.15rem; }
-.care-row > input { width: 100%; }
+.care-row > input, .care-row .care-note { width: 100%; }
+.care-row [data-p-after] { margin-top: 8px; }
+.care-row [data-p-after] > .alert { margin: 0 0 8px; }
+.pressure-set { border: 0; margin: var(--space-3) 0 0; padding: 0; min-width: 0; }
+.pressure-set legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.chart-name { font-size: 1rem; margin: var(--space-4) 0 0; }
 .care-cancel { display: flex; gap: 8px; margin-top: 6px; }
 .care-cancel input { flex: 1; min-width: 0; }
 

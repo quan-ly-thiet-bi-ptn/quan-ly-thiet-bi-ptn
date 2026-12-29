@@ -35,6 +35,41 @@
     }
   });
 
+  // Áp suất khí máy Mooney: đánh giá ngay khi nhập (máy chủ đánh giá lại khi lưu)
+  document.querySelectorAll('[data-pressure]').forEach(function (box) {
+    var d = box.dataset, first = box.querySelector('[data-p-first]'), second = box.querySelector('[data-p-second]'), after = box.querySelector('[data-p-after]'), fail = box.querySelector('[data-p-fail]');
+    if (!second) return;
+    // → null (chưa nhập) | { bad: lời báo } | { v, ok }
+    function read(el) {
+      var s = el.value.trim(); if (!s) return null;
+      var v = /^\d+([.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : NaN;
+      if (!(v > 0)) return { bad: 'Chỉ nhận số dương' };
+      if (v > Number(d.max)) return { bad: 'Nhập sai: lớn hơn ' + d.max + ' ' + d.unit };
+      return { v: v, text: s.replace('.', ','), ok: v >= Number(d.lo) && v <= Number(d.hi) };
+    }
+    function badge(el, tone, text) { el.className = text ? 'badge no-dot tone-' + tone : ''; el.textContent = text; }
+    function run() {
+      if (first) {
+        var a = read(first), b1 = box.querySelector('[data-p-badge]'), warn = !!a && !a.bad && !a.ok;
+        if (!a) badge(b1, '', ''); else if (a.bad) badge(b1, 'danger', a.bad); else badge(b1, a.ok ? 'success' : 'warning', a.ok ? 'Đạt' : 'Cảnh báo');
+        after.hidden = !warn;
+        if (warn) box.querySelector('[data-p-msg]').textContent = d.name + ' = ' + a.text + ' ' + d.unit + ', ngoài giới hạn ' + d.range + '. Chỉnh van điều áp về ' + d.nominal + ' rồi nhập giá trị sau khi chỉnh.';
+        else if (a && a.ok) second.value = '';
+      }
+      var b = read(second), b2 = box.querySelector('[data-p-badge2]');
+      if (!b) badge(b2, '', ''); else if (b.bad) badge(b2, 'danger', b.bad); else badge(b2, b.ok ? 'success' : 'danger', b.ok ? 'Đạt' : 'Không đạt – không đo mẫu');
+      fail.hidden = !b || !!b.bad || b.ok;
+    }
+    box.addEventListener('input', run); window.addEventListener('pageshow', run); run();
+  });
+  // Đổi đơn vị áp suất → điền số chuẩn của đơn vị đó
+  document.querySelectorAll('[data-pressure-limits]').forEach(function (form) {
+    var defs = JSON.parse(form.getAttribute('data-pressure-limits'));
+    form.elements.unit.addEventListener('change', function () {
+      form.querySelectorAll('[data-key]').forEach(function (el) { var k = el.getAttribute('data-key').split('.'); el.value = String(defs[form.elements.unit.value][k[0]][k[1]]).replace('.', ','); });
+    });
+  });
+
   // Cài lên điện thoại
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
   var installEvent = null, installBtn = document.querySelector('[data-install-btn]');

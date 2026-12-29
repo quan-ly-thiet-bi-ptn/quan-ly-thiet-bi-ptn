@@ -1,7 +1,7 @@
 <%- include('../print/_head', { formCode: 'Hồ sơ xác nhận phần mềm', docTitle: 'PHIẾU XÁC NHẬN TÍNH TOÁN CỦA PHẦN MỀM', dateText: h.fmtDate(h.todayVN()), backHref: '/validation' }) %>
 <div class="f1622">
 <p>Phần mềm: <strong><%= appName %></strong>. Phiên bản: <strong><%= v.version %></strong>. Mã phần tính toán: <strong><%= v.calcHash %></strong></p>
-<p>Thời điểm chạy: <%= h.fmtDateTime(v.at) %>. Căn cứ: ISO/IEC 17025 mục 7.11; các ca kiểm thử D7.11.</p>
+<p>Thời điểm chạy: <%= h.fmtDateTime(v.at) %>. Căn cứ: ISO/IEC 17025 mục 7.11; các ca kiểm thử D7.11 và áp suất khí (Đợt 4b).</p>
 <table class="print-table"><thead><tr><th>Nội dung</th><th>Mong đợi</th><th>Thực tế</th><th>Đánh giá</th></tr></thead><tbody>
 <% v.cases.forEach((c) => { %><tr><th colspan="4" class="left">Ca <%= c.id %>. <%= c.name %></th></tr>
 <% c.rows.forEach((r) => { %><tr><td class="left"><%= r.what %></td><td><%= r.expect %></td><td><%= r.actual %></td><td class="<%= r.ok ? '' : 'cell-k' %>"><%= r.ok ? 'Đạt' : 'Không đạt' %></td></tr><% }) %><% }) %>

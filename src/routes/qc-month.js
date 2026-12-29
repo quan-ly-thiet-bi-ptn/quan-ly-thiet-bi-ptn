@@ -5,6 +5,7 @@ const h = require('../helpers');
 const X = require('../xchart');
 const Q = require('../qc');
 const C = require('../care');
+const PS = require('../pressure-store');
 const CE = require('../check-eval');
 const { buildMonth } = require('../month-1610');
 const { renderChart } = require('../xchart-svg');
@@ -30,7 +31,7 @@ async function enOf(equipmentId, month) {
 
 async function load(item, month) {
   const from = `${month}-01`, to = h.addDays(`${shift(month, 1)}-01`, -1);
-  const [all, limits, en, tasks, logs, idle, maint, torque, reviews] = await Promise.all([
+  const [all, limits, en, tasks, logs, idle, maint, torque, reviews, pLimits, pChecks] = await Promise.all([
     Q.results(item.id, { withCancelled: false }), Q.limitsFor(item.id), enOf(item.equipment_id, month),
     db.many('SELECT * FROM maintenance_tasks WHERE equipment_id = $1 ORDER BY seq, id', [item.equipment_id]),
     db.many('SELECT l.*, u.full_name AS by FROM maintenance_task_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.equipment_id = $1 AND l.log_date BETWEEN $2 AND $3 ORDER BY l.log_date, l.id', [item.equipment_id, from, to]),
@@ -39,10 +40,11 @@ async function load(item, month) {
              WHERE equipment_id = $1 AND (reported_date BETWEEN $2 AND $3 OR performed_date BETWEEN $2 AND $3) ORDER BY reported_date, id`, [item.equipment_id, from, to]),
     C.torqueOf(item.equipment_id),
     db.many('SELECT r.*, u.full_name AS by FROM monthly_reviews r LEFT JOIN users u ON u.id = r.reviewed_by WHERE r.check_item_id = $1 AND r.month = $2 ORDER BY r.reviewed_at DESC, r.id DESC', [item.id, month]),
+    PS.limits([item.equipment_id]), PS.checks([item.equipment_id], from, to, { withCancelled: true }),
   ]);
   const results = all.filter((r) => r.date.startsWith(month));
   const live = logs.map(C.fixLog);
-  const m = buildMonth({ month, results, en, tasks: tasks.map(C.fixTask), logs: live.filter((l) => !l.cancelled_at), idle: idle.map((x) => x.d), maint, torque });
+  const m = buildMonth({ month, results, en, tasks: tasks.map(C.fixTask), logs: live.filter((l) => !l.cancelled_at), idle: idle.map((x) => x.d), maint, torque, pressure: { limits: pLimits, checks: pChecks } });
   // Giới hạn đã dùng để đánh giá trong tháng; chưa có kết quả thì lấy giới hạn đang áp dụng.
   const used = new Set(results.map((r) => r.qc_limit_id));
   const shown = used.size ? limits.filter((l) => used.has(l.id)) : [...Q.currentByLot(limits.filter((l) => l.approved_at && Q.vnDay(l.approved_at) <= to)).values()].filter((l) => Q.lotUsable(l, to));
@@ -52,7 +54,7 @@ async function load(item, month) {
     const at = new Date(reviews[0].reviewed_at);
     const c = await db.one(`SELECT 1 AS x FROM checks WHERE equipment_id = $1 AND to_char(performed_at AT TIME ZONE '${h.TZ}', 'YYYY-MM') = $2
       AND GREATEST(created_at, handled_at, ca_submitted_at, ca_approved_at, cancelled_at) > $3 AND (qc_grade IS NOT NULL OR EXISTS (SELECT 1 FROM check_values v WHERE v.check_id = checks.id AND v.decision_rule = 'en')) LIMIT 1`, [item.equipment_id, month, reviews[0].reviewed_at]);
-    changed = !!c || logs.some((l) => new Date(l.created_at) > at || (l.cancelled_at && new Date(l.cancelled_at) > at));
+    changed = !!c || [...logs, ...pChecks].some((l) => new Date(l.created_at) > at || (l.cancelled_at && new Date(l.cancelled_at) > at));
   }
   return { results, limits: shown, m, reviews, changed, pending: results.filter((r) => r.pending).length };
 }

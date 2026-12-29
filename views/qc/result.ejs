@@ -25,6 +25,7 @@
     <% if (k.ca_ref) { %><dt>Phiếu hành động khắc phục</dt><dd><%= k.ca_ref %></dd><dt>Đánh giá ảnh hưởng</dt><dd class="prewrap"><%= k.impact_note %></dd><% } %>
     <% if (files.length) { %><dt>Tệp</dt><dd><% files.forEach((x) => { %><div><a href="/attachments/<%= x.id %>?view=1" target="_blank" rel="noopener"><%= x.filename %></a></div><% }) %></dd><% } %>
     <% if (k.ca_approved_at) { %><dt>Trưởng phòng duyệt</dt><dd><%= who.ca %>, <%= h.fmtDateTime(k.ca_approved_at) %><%= k.ca_note ? ' – ' + k.ca_note : '' %></dd><% } %>
+    <% if (q.pressure) { %><dt>Áp suất khí khi đo</dt><dd><%= q.pressure.text %>. Lý do vẫn đo: <%= q.pressure.reason %></dd><% } %>
     <% if (k.notes) { %><dt>Ghi chú</dt><dd><%= k.notes %></dd><% } %>
   </dl>
 </section>

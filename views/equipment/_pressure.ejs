@@ -1,0 +1,8 @@
+<% if (pressure && pressure.charts.length) { %>
+<section class="card mb-3"><div class="card-row"><h2 class="card-title">Áp suất khí đóng khuôn</h2><a class="btn btn-sm" href="/care/<%= e.id %>">Nhập áp suất</a></div>
+  <p class="small muted">Lần đọc đầu mỗi ngày, <%= pressure.days %> ngày gần nhất. Hình thoi cam: phải chỉnh. Ô vuông đỏ: chỉnh rồi vẫn không đạt. Chạm vào điểm để xem số.</p>
+  <% pressure.charts.forEach((c) => { %><h3 class="chart-name"><%= c.label %> (<%= c.unit %>)</h3>
+    <% if (c.svg) { %><div class="xchart-wrap" tabindex="0" role="group" aria-label="Biểu đồ <%= c.label %>, cuộn ngang để xem hết"><%- c.svg %></div><% } else { %><p class="muted">Chưa có kết quả.</p><% } %><% if (c.skipped) { %><p class="small muted">Không vẽ <%= c.skipped %> kết quả ghi theo đơn vị cũ.</p><% } %><% }) %>
+  <% if (pressure.table.length) { %><details class="mt-3"><summary>Xem dạng bảng</summary><div class="table-wrap"><table class="table"><thead><tr><th>Ngày</th><th>Vị trí</th><th>Giá trị</th><th>Kết luận</th><th>Người ghi</th></tr></thead><tbody>
+    <% pressure.table.forEach((r) => { %><tr><td><%= h.fmtDate(r.date) %></td><td><%= r.label %></td><td class="mono"><%= r.text %></td><td><span class="badge no-dot tone-<%= r.tone %>"><%= r.say %></span></td><td><%= r.by || '—' %></td></tr><% }) %></tbody></table></div></details><% } %>
+</section><% } %>

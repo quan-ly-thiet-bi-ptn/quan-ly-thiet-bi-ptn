@@ -25,6 +25,7 @@
   <% } else if (!cur.length) { %>
   <div class="alert alert-info" role="status"><%- icon('alert') %><span>Máy này chưa có lô mẫu QC nào được duyệt giới hạn. <a href="/qc/<%= item.id %>/limits/new">Lập giới hạn lô mới</a></span></div>
   <% } else { %>
+  <% if (press) { %><div class="alert alert-<%= Object.values(press.states).includes('fail') ? 'error' : 'warning' %>" role="alert"><%- icon('alert') %><span><strong><%= press.text %>.</strong> <a href="/care/<%= item.equipment_id %><%= pDate === h.todayVN() ? '' : `?date=${pDate}` %>">Nhập áp suất trước khi đo</a>. Vẫn muốn lưu kết quả QC thì ghi lý do bên dưới.</span></div><% } %>
   <form class="card" method="post" action="/qc/<%= item.id %>" novalidate>
     <h2 class="card-title"><%- icon('checklist') %> Nhập kết quả</h2>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -34,6 +35,7 @@
       <div class="field"><label for="lot_id">Lô mẫu QC</label><select id="lot_id" name="lot_id"><% cur.forEach((l) => { %><option value="<%= l.lot_id %>"<%= k.lot_id === l.lot_id ? ' selected' : '' %>><%= l.lot_code %><%= l.expiry_date ? ' (HSD ' + h.fmtDate(l.expiry_date) + ')' : '' %></option><% }) %></select></div>
       <div class="field"><label for="performed_local">Thời gian</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= k.performed_local %>" required></div>
       <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= k.notes %>" maxlength="1000"></div>
+      <% if (press) { %><div class="field span-2"><label for="pressure_reason">Lý do vẫn đo khi áp suất chưa đạt <span class="req">*</span></label><input id="pressure_reason" name="pressure_reason" value="<%= k.pressure_reason || '' %>" maxlength="500" required></div><% } %>
     </div>
     <p class="help mt-2">Giá trị đã lưu không sửa được. Kiểm tra lại số trước khi lưu.</p>
     <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu kết quả</button></div>

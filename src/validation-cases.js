@@ -80,6 +80,18 @@ const CASES = [
       same('Biểu đồ: nhãn GIỚI HẠN TẠM khi chưa có σ chính thức', renderChart(xs.map((value, i) => ({ value, grade: 'D', date: day(i + 1), lot: 'QC-1', ...l, tam: true }))).includes('GIỚI HẠN TẠM'), true),
       same('Biểu đồ: σ chính thức thì hết nhãn', renderChart(xs.map((value, i) => ({ value, grade: 'D', date: day(i + 1), lot: 'QC-1', ...l, tam: false }))).includes('GIỚI HẠN TẠM'), false)];
   } },
+  { id: 12, name: 'Áp suất khí đóng khuôn máy Wallace (Đợt 4b)', run() {
+    const P = require('./pressure'), A = '2026-03-02', eq = (unit) => Object.entries(P.DEFAULTS[unit]).map(([position, v], i) => ({ id: i + 1, position, unit, active_from: A, ...v }));
+    const enter = (unit, form, limits = eq(unit)) => { const r = P.readForm({ limits, date: A, have: new Map(), field: (k) => form[k] }), g = P.group(r.rows.map((x) => ({ ...x, check_date: A }))); return { ...r, st: (p) => (g.get(`${A}|${p}`) || { state: 'none' }).state, g }; };
+    const lo = (v, after) => enter('bar', { pf_lower: v, pa_lower: after }), up = (v, after, unit = 'bar') => enter(unit, { pf_upper: v, pa_upper: after }), S = P.STATE;
+    const adj = lo('3,3', '3,5'), first = { equipment_id: 1, result: 'warn', is_after_adjust: false }, three = ['2026-03-02', '2026-03-04', '2026-03-06'].map((check_date) => ({ ...first, check_date }));
+    const days = Array.from({ length: 31 }, (_, i) => `2026-03-${String(i + 1).padStart(2, '0')}`), printed = P.monthRows({ limits: eq('bar'), checks: adj.rows.map((x) => ({ ...x, check_date: A })), days });
+    return [same('Mâm dưới 3,5', S[lo('3,5').st('lower')], 'Đạt'), same('Mâm dưới 3,4 (đúng biên)', S[lo('3,4').st('lower')], 'Đạt'), same('Mâm dưới 3,6 (đúng biên)', S[lo('3,6').st('lower')], 'Đạt'),
+      same('Mâm dưới 3,3: chờ giá trị sau khi chỉnh', S[lo('3,3').st('lower')], 'Cảnh báo'), same('3,3 → 3,5: số dòng lưu', adj.rows.length, 2), same('3,3 → 3,5: kết luận ngày', S[adj.st('lower')], 'Đạt sau khi chỉnh'), same('3,3 → 3,5: bản in', printed.rows[0].cells[1].text, '3,3 → 3,5'),
+      same('Mâm trên 5,7 → 5,6', S[up('5,7', '5,6').st('upper')], 'Không đạt – không đo mẫu'), same('Nhập "5,2"', up('5,2').rows[0].value, 5.2), same('Nhập "5.2"', up('5.2').rows[0].value, 5.2),
+      same('Nhập 35 bar: không lưu', lo('35').rows.length === 0 && lo('35').errors.length === 1, true), same('148/TB (không có giới hạn): không có ô nhập', enter('bar', { pf_lower: '3,5' }, []).rows.length, 0),
+      same('3 lần Cảnh báo trong 7 ngày', P.adjustCount(three, '2026-03-08') >= P.TREND.count, true), same('Lần đầu đã quá 7 ngày: chưa cảnh báo', P.adjustCount(three, '2026-03-09') >= P.TREND.count, false), same('Đơn vị psi, mâm trên 75', S[up('75', '', 'psi').st('upper')], 'Đạt')];
+  } },
 ];
 
 module.exports = { CASES, INITIAL, DAILY };

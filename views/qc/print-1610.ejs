@@ -29,9 +29,9 @@
 <h2>3. Bảo trì hằng ngày</h2>
 <table class="print-table grid31"><thead><tr><th class="g-label">Ngày</th><% for (let i = 1; i <= 31; i += 1) { %><th><%= i %></th><% } %></tr></thead><tbody>
   <% if (!m.daily.length) { %><tr><td class="left" colspan="32">Máy chưa có danh sách việc hằng ngày.</td></tr><% } %>
-  <% m.daily.forEach((r) => { %><tr><th class="g-label"><%= r.name %></th><% r.cells.forEach((c) => { %><td class="<%= c.bad ? 'cell-k' : '' %>"><%= c.text %></td><% }) %></tr><% }) %>
+  <% m.daily.forEach((r) => { %><tr><th class="g-label"><%= r.name %></th><% r.cells.forEach((c) => { %><td class="<%= c.bad ? 'cell-k' : c.warn ? 'cell-c' : '' %>"><%= c.text %></td><% }) %></tr><% }) %>
   <% if (m.daily.length) { %><tr><th class="g-label">Người thực hiện</th><% m.dailyWho.forEach((w) => { %><td><%= w %></td><% }) %></tr><% } %></tbody></table>
-<p class="note">✓: đã làm, bình thường; ✗: bất thường (xem mục 7)<%= m.hasIdle ? '; –: không sử dụng máy' : '' %>.</p>
+<p class="note">✓: đã làm, bình thường; ✗: bất thường (xem mục 7)<%= m.hasIdle ? '; –: không sử dụng máy' : '' %>.<% if (m.pressureNotes.length) { %> Giới hạn áp suất đang áp dụng: <%= m.pressureNotes.join('; ') %>. Nền vàng, dạng a → b: lần đọc đầu a ngoài giới hạn, b là giá trị sau khi chỉnh; nền đỏ: chỉnh rồi vẫn không đạt.<% } %></p>
 
 <h2>4. Bảo trì hằng tuần</h2>
 <table class="print-table"><thead><tr><th class="w-task">Công việc</th><% ['1–7', '8–14', '15–21', '22–28', '29–31'].forEach((x, i) => { %><th>Tuần <%= i + 1 %> (ngày <%= x %>)</th><% }) %></tr></thead><tbody>

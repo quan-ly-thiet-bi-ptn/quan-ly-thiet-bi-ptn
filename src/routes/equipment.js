@@ -360,10 +360,11 @@ router.get('/equipment/:id', async (req, res, next) => {
   const checkIssues = await require('./checks-items').openCheckIssues(e.id);
   const use = require('../use-status').useStatus(e, h.todayVN(), { calPoints: current.points, checkIssues });
   const hasQc = !!(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active LIMIT 1", [e.id]));
-  const hasCare = !!(await db.one('SELECT 1 AS x FROM maintenance_tasks WHERE equipment_id = $1 AND active LIMIT 1', [e.id]));
+  const hasCare = !!(await db.one('SELECT 1 AS x FROM maintenance_tasks WHERE equipment_id = $1 AND active UNION ALL SELECT 1 FROM pressure_limits WHERE equipment_id = $1 LIMIT 1', [e.id]));
+  const pressure = await require('../pressure-store').profile(e.id, tab === 'maintenance');
   const hasMooney = !!(await db.one('SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = ANY($2) AND active LIMIT 1', [e.id, Object.keys(require('../check-eval').MOONEY)]));
   const testParams = await db.many('SELECT p.id, p.name FROM test_params p JOIN test_param_equipment x ON x.param_id = p.id WHERE x.equipment_id = $1 AND p.active ORDER BY p.shared DESC, p.id', [e.id]);
-  res.render('equipment/show', { hasMooney, testParams, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  res.render('equipment/show', { pressure, hasMooney, testParams, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------

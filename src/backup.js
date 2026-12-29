@@ -12,7 +12,7 @@ const VERSION = 1;
 const TABLES = [
   'users', 'catalog_items', 'check_templates', 'check_template_items', 'equipment', 'calibrations', 'calibration_points',
   'maintenance', 'usage_logs', 'reference_materials', 'mooney_kits', 'mooney_kit_radii', 'equipment_check_items', 'qc_limits', 'checks', 'check_values', 'mooney_records', 'attachments', 'plan_approvals',
-  'maintenance_tasks', 'maintenance_task_logs', 'equipment_idle_days', 'torque_requests', 'monthly_reviews',
+  'maintenance_tasks', 'maintenance_task_logs', 'equipment_idle_days', 'torque_requests', 'monthly_reviews', 'pressure_limits', 'pressure_checks',
   'test_params', 'test_param_equipment', 'user_test_params', 'audit_log', 'settings',
 ];
 const AUTO_KEEP = Number(process.env.BACKUP_KEEP || 4);

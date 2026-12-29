@@ -2,6 +2,30 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 4b (bổ sung) – Áp suất khí đóng khuôn máy Mooney Wallace (29/12/2026)
+
+### Thay đổi CSDL
+Chỉ thêm, chạy lại nhiều lần an toàn: 2 bảng `pressure_limits`, `pressure_checks` (đều có trong bản sao lưu). Khi khởi động lần đầu, phần mềm nạp 8 giới hạn (4 máy × 2 mâm, đơn vị bar) và ngừng dùng các dòng áp suất cũ trong danh sách việc của 57, 133, 148, 159, 171/TB. Nhật ký `maintenance_task_logs` cũ giữ nguyên. Đường lùi: `db/rollback/2026-12-29-ap-suat.sql`.
+
+### Đã làm
+- **Bảo trì hằng ngày** của 57, 133, 159, 171/TB: 2 ô **Áp suất mâm dưới**, **Áp suất mâm trên**, có đơn vị và giới hạn Đạt, đánh giá ngay khi nhập. Ngoài giới hạn: Cảnh báo, hiện ô **Giá trị sau khi chỉnh**. Vẫn ngoài: **Không đạt – không đo mẫu**, có nút lập phiếu báo hư điền sẵn.
+- Lưu cả lần đọc đầu và lần sau khi chỉnh, không ghi đè. Ghi nhầm thì huỷ có lý do.
+- **Mẫu QC**: chưa nhập áp suất, chưa nhập giá trị sau khi chỉnh hoặc Không đạt thì phải ghi lý do mới lưu được. Lý do nằm trong kết quả, nhật ký hệ thống và mục 7 bản in.
+- **Xu hướng**: từ 3 lần đọc đầu ngoài giới hạn trong 7 ngày thì báo ở Tổng quan, hồ sơ thiết bị và trang bảo trì.
+- **Hồ sơ thiết bị → Bảo trì**: biểu đồ 60 ngày cho từng mâm, có đường danh định và giới hạn.
+- **Bản in QF 16-10**: 2 dòng số; ngày có chỉnh ghi `3,2 → 3,5`, nền vàng; Không đạt nền đỏ; ghi chú giới hạn dưới bảng.
+- **Giới hạn áp suất** (Cấu hình, hoặc Bảo trì hằng ngày): Quản trị viên và PT.TB sửa đơn vị, danh định, giới hạn, ngày bắt đầu. Có lịch sử.
+- **Xác nhận tính toán**: thêm ca 12. Cần bấm "Ghi nhận" lại.
+
+### Cần biết
+- **148/TB không còn dòng áp suất nào**, kể cả "Áp suất khí" của D7.3 (PTN chốt 29/12/2026).
+- Giới hạn psi lấy đúng bảng của PTN. Mâm dưới 49,5 – 53,5 psi không trùng khít 3,4 – 3,6 bar (49,3 – 52,2 psi).
+- Hai mâm cùng ngày đều phải chỉnh thì tính 2 lần (PTN chốt 29/12/2026).
+- Mỗi kết quả giữ giới hạn lúc ghi. Đổi giới hạn không đánh giá lại số cũ, và không chọn được ngày bắt đầu ở quá khứ.
+- Áp suất tính vào việc hằng ngày: chưa nhập sau giờ nhắc thì báo quá hạn, ngày "không sử dụng máy" thì không.
+- Áp suất Không đạt chưa đổi trạng thái máy và trang QR. Muốn khoá máy thì lập phiếu báo hư.
+- Danh sách soạn sẵn (Công cụ dữ liệu → 4) còn 40 việc, không có áp suất.
+
 ## Phân quyền kiểm nghiệm viên theo chỉ tiêu (28/12/2026)
 
 ### Thay đổi CSDL

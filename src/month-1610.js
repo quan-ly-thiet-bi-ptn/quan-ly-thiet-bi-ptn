@@ -30,7 +30,7 @@ function initialsMap() {
 
 // month 'YYYY-MM'. results: kết quả QC (src/qc.js) không kể đã huỷ; en: [{ date, material, assigned, U_ref, U_lab, readings, measured, En, verdict, by, notes }]
 // tasks, logs (không kể đã huỷ), idle: [ngày]; maint: phiếu bảo trì / sửa chữa; torque: yêu cầu hiệu chuẩn mômen.
-function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle = [], maint = [], torque = [] }) {
+function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle = [], maint = [], torque = [], pressure = null }) {
   const [y, m] = month.split('-').map(Number);
   const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const days = Array.from({ length: 31 }, (_, i) => (i < nDays ? `${month}-${String(i + 1).padStart(2, '0')}` : null));
@@ -61,8 +61,12 @@ function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle 
     const ls = mlogs.filter((l) => l.task_id === t.id), d = decimals(ls.map((l) => l.value));
     return { name: `${t.name}${t.unit ? ` (${t.unit})` : ''}`, cells: days.map((x) => { const l = x && ls.find((z) => z.log_date === x); return l ? { text: mark(l, Math.max(d, t.input_kind === 'so' ? 1 : 0)), bad: l.status === 'abnormal' } : { text: x && idleSet.has(x) ? '–' : '' }; }) };
   });
+  // Áp suất khí (máy Wallace) đứng đầu bảng việc hằng ngày.
+  const pr = pressure ? require('./pressure').monthRows({ ...pressure, days, idle: idleSet }) : { rows: [], notes: [], abnormal: [] };
+  daily.unshift(...pr.rows);
+  const pBy = pressure ? pressure.checks.filter((c) => !c.cancelled_at) : [];
   const dailyIds = new Set(rowsOf('ngay').map((t) => t.id)), weeklyIds = new Set(rowsOf('tuan').map((t) => t.id));
-  const dailyWho = days.map((x) => (x ? names(mlogs.filter((l) => dailyIds.has(l.task_id) && l.log_date === x).map((l) => l.by)) : ''));
+  const dailyWho = days.map((x) => (x ? names([...pBy.filter((c) => c.check_date === x), ...mlogs.filter((l) => dailyIds.has(l.task_id) && l.log_date === x)].map((l) => l.by)) : ''));
   const W = [1, 2, 3, 4, 5];
   const weekly = rowsOf('tuan').map((t) => ({ name: t.name, cells: W.map((w) => { const ls = mlogs.filter((l) => l.task_id === t.id && weekOf(l.log_date) === w); return { text: ls.map((l) => `${mark(l, 1)} ${dm(l.log_date)}`).join('; '), bad: ls.some((l) => l.status === 'abnormal') }; }) }));
   const ens = en.filter((r) => inMonth(r.date));
@@ -90,10 +94,12 @@ function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle 
   const abnormal = [
     ...maint.filter((x) => x.kind !== 'preventive' && inMonth(x.reported_date)).map((x) => `${dm(x.reported_date)}: phiếu #${x.id} ${x.title} (${h.labels.maintStatus[x.status]})`),
     ...mlogs.filter((l) => l.status === 'abnormal').map((l) => `${dm(l.log_date)}: ${l.task_name} – ${l.note || 'bất thường'}`),
+    ...pr.abnormal.map((x) => `${dm(x.date)}: ${x.text}`),
+    ...results.filter((r) => r.qc && r.qc.pressure).map((r) => `${dm(r.date)}: đo mẫu QC khi ${r.qc.pressure.text.replace(/^Áp suất khí trong ngày: /, 'áp suất ')} – ${r.qc.pressure.reason}`),
     ...results.filter((r) => r.qc_grade === 'K').map((r) => `${dm(r.date)}: mẫu QC Không đạt (K)`),
     ...ens.filter((r) => r.verdict !== 'pass').map((r) => `${dm(r.date)}: ${r.material} En = ${fx(r.En, 2)}`),
   ];
-  return { days, nDays, grid, stats, daily, dailyWho, weekly, enMax, weeklyWho, enRows, enInfo, uLab, nRead, jobs, abnormal, hasIdle: days.some((d) => d && idleSet.has(d)), legend: who.legend };
+  return { days, nDays, grid, stats, daily, dailyWho, pressureNotes: pr.notes, weekly, enMax, weeklyWho, enRows, enInfo, uLab, nRead, jobs, abnormal, hasIdle: days.some((d) => d && idleSet.has(d)), legend: who.legend };
 }
 
 module.exports = { buildMonth, weekOf, initialsMap, fx };

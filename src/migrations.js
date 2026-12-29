@@ -242,12 +242,42 @@ async function markReferenceStandards() {
   });
 }
 
+// Đợt 4b bổ sung: giới hạn áp suất khí cho 4 máy Wallace; ngừng dùng các dòng áp suất cũ trong danh sách việc (nhật ký cũ giữ nguyên).
+async function seedPressure() {
+  if (await done('dot4b_pressure')) return;
+  const P = require('./pressure');
+  const today = h.todayVN();
+  await db.tx(async (t) => {
+    const eq = (await t.query("SELECT id, code FROM equipment WHERE replace(upper(code), ' ', '') = ANY($1)", [[...P.WALLACE, '148/TB']])).rows;
+    if (!eq.length) return; // chưa có thiết bị: lần khởi động sau làm lại
+    const key = (e) => e.code.toUpperCase().replace(/\s+/g, '');
+    const wallace = eq.filter((e) => P.WALLACE.includes(key(e)));
+    let n = 0;
+    for (const e of wallace) {
+      for (const [position, v] of Object.entries(P.DEFAULTS.bar)) {
+        const r = await t.query(
+          `INSERT INTO pressure_limits (equipment_id, position, unit, nominal, lower_limit, upper_limit, active_from)
+           SELECT $1::int, $2::varchar, 'bar', $3::numeric, $4::numeric, $5::numeric, $6::date WHERE NOT EXISTS (SELECT 1 FROM pressure_limits WHERE equipment_id = $1::int AND position = $2::varchar) RETURNING id`,
+          [e.id, position, v.nominal, v.lower_limit, v.upper_limit, today]);
+        n += r.rows.length;
+      }
+    }
+    // 148/TB (Montech) không kiểm tra áp suất – PTN chốt 29/12/2026.
+    const off = (await t.query(
+      `UPDATE maintenance_tasks SET active = FALSE, updated_at = now()
+       WHERE active AND equipment_id = ANY($1::int[]) AND lower(btrim(name)) IN ('áp suất khí', 'kiểm tra áp suất khí', 'áp suất mâm trên', 'áp suất mâm dưới') RETURNING id`, [eq.map((e) => e.id)])).rows.length;
+    await auditSys(t, `Áp suất khí: thêm ${n} giới hạn cho ${wallace.map((e) => e.code).join(', ')}; ngừng dùng ${off} dòng áp suất cũ trong danh sách việc bảo trì (giữ nguyên nhật ký).`);
+    await mark(t, 'dot4b_pressure', { limits: n, tasks_off: off });
+  });
+}
+
 async function runMigrations() {
   await publicPageFields();
   await seedTemplates();
   await splitNotes();
   await seedCatalogs();
   await markReferenceStandards();
+  await seedPressure();
 }
 
 module.exports = { runMigrations, parseInterval, splitMaker };
