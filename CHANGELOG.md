@@ -2,10 +2,6 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
-## Đổi mật khẩu dễ thấy hơn
-
-- Thêm nút "Đổi mật khẩu" ở cuối menu, trên nút Đăng xuất. Trang và cách đổi giữ nguyên.
-
 ## Tem thiết bị dùng lâu dài
 
 - Mẫu tem mặc định đổi theo tệp "Tem QR thiet bi 2026": mã, tên Việt/Anh, năm đưa vào sử dụng, mục đích, chu kỳ HC, chu kỳ BT, người kiểm soát, dòng trống ghi tay số hiệu chính. Không in ngày hay trạng thái, nên không phải in lại sau mỗi lần hiệu chuẩn; hạn và trạng thái xem khi quét QR.

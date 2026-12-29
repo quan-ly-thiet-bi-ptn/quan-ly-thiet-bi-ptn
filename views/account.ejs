@@ -13,7 +13,7 @@
       <% if (params) { %><dt>Chỉ tiêu được cấp</dt><dd><% params.forEach((p, i) => { %><%= i ? ', ' : '' %><a href="/equipment?param=<%= p.id %>"><%= p.name %></a><% }) %><%= params.some((p) => !p.shared) ? '' : ' Chưa cấp chỉ tiêu riêng. Liên hệ quản trị viên.' %></dd><% } %>
     </dl>
   </section>
-  <section class="card" id="doi-mat-khau">
+  <section class="card">
     <h2 class="card-title"><%- icon('key') %> Đổi mật khẩu</h2>
     <% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
     <form method="post" action="/account/password" class="stack">
