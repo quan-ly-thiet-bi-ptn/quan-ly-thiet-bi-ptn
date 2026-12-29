@@ -55,6 +55,7 @@
         <span class="avatar" aria-hidden="true"><%= (user.full_name || user.username).trim().split(/\s+/).pop().charAt(0).toUpperCase() %></span>
         <span class="user-meta"><strong><%= user.full_name %></strong><small><%= L.role[user.role] %></small></span>
       </a>
+      <a href="/account#doi-mat-khau" class="btn btn-ghost btn-block"><%- icon('key') %> Đổi mật khẩu</a>
       <form method="post" action="/logout">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-ghost btn-block"><%- icon('logout') %> Đăng xuất</button>
