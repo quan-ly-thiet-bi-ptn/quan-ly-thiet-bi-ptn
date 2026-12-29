@@ -10,11 +10,13 @@
   <h2 class="card-title">Kết quả ban đầu (<%= vals.length %>/<%= R.init_n %>)</h2>
   <p class="small muted">Nhập dần cũng được: bấm “Lưu tạm”, hôm sau vào lại nhập tiếp.</p>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <div class="qc-grid"><% for (let i = 0; i < R.init_n; i += 1) { %><div class="field"><label for="v<%= i %>">Lần <%= i + 1 %></label><input id="v<%= i %>" name="v" value="<%= vals[i] ? h.fmtNum(vals[i].v) : '' %>" inputmode="decimal" class="mono" autocomplete="off"></div><% } %></div>
+  <% if (item.is_p0) { %><p class="small muted">Mỗi lần đo <%= N_SPEC %> mẫu thử, phần mềm lấy trung vị làm kết quả.</p>
+  <div class="table-wrap"><table class="table temp-table"><thead><tr><th>Lần</th><% for (let j = 0; j < N_SPEC; j += 1) { %><th>Mẫu <%= j + 1 %></th><% } %><th>Trung vị</th></tr></thead><tbody><% for (let i = 0; i < R.init_n; i += 1) { %><tr><th scope="row"><%= i + 1 %></th><% for (let j = 0; j < N_SPEC; j += 1) { %><td><input name="v" value="<%= vals[i] && vals[i].s ? h.fmtNum(vals[i].s[j]) : '' %>" inputmode="decimal" class="mono" autocomplete="off" aria-label="Lần <%= i + 1 %>, mẫu <%= j + 1 %>"></td><% } %><td class="mono"><%= vals[i] ? h.fmtNum(vals[i].v) : '—' %></td></tr><% } %></tbody></table></div>
+  <% } else { %><div class="qc-grid"><% for (let i = 0; i < R.init_n; i += 1) { %><div class="field"><label for="v<%= i %>">Lần <%= i + 1 %></label><input id="v<%= i %>" name="v" value="<%= vals[i] ? h.fmtNum(vals[i].v) : '' %>" inputmode="decimal" class="mono" autocomplete="off"></div><% } %></div><% } %>
   <div class="form-actions"><button class="btn" type="submit" name="action" value="save">Lưu tạm</button><button class="btn btn-primary" type="submit" name="action" value="propose">Lưu và gửi PT.TB duyệt</button></div>
 </form>
 <% } else { %>
-<section class="card"><h2 class="card-title">Kết quả ban đầu</h2><p class="mono"><%= vals.map((x) => h.fmtNum(x.v)).join('; ') || '—' %></p></section>
+<section class="card"><h2 class="card-title">Kết quả ban đầu</h2><p class="mono"><%= vals.map((x) => h.fmtNum(x.v) + (x.s ? ` (${x.s.map((y) => h.fmtNum(y)).join(' / ')})` : '')).join('; ') || '—' %></p></section>
 <% } %>
 <% if (c.cl !== null && vals.length) { %>
 <section class="card mt-3">

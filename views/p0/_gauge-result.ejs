@@ -1,0 +1,2 @@
+<%# Kết quả 1 phần đo căn. Biến: e (evaluateGauge), label %>
+<p class="small"><strong><%= label %>:</strong> <span class="mono">R̄ = <%= P.fx(e.mean, 4) %> mm; E = <%= P.sg(e.E) %> mm; ΔR = <%= P.fx(e.dR, 3) %> mm; điểm 0 = <%= P.fx(e.zero) %><%= e.zero2 === undefined ? '' : `; Z₂ = ${P.fx(e.zero2)}` %></span> <span class="badge no-dot tone-<%= e.verdict === 'pass' ? 'success' : 'danger' %>"><%= WORD[e.verdict] %></span><% if (e.why.length) { %><br><%= e.why.join('; ') %><% } %></p>

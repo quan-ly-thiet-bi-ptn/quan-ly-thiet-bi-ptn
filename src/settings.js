@@ -20,6 +20,8 @@ const DEFAULTS = {
   work_calendar: { ...require('./maint-tasks').CALENDAR },
   // D7.5, D7.6: g, hệ số MU, giới hạn hiệu chuẩn mômen và nhiệt độ mâm.
   mooney_rules: { ...require('./mooney').RULES },
+  // Đợt 5: giới hạn kiểm tra căn, thời gian, lực, đường kính mâm của máy P0.
+  p0_rules: { ...require('./p0').RULES },
   // Kiểm nghiệm viên chỉ thao tác trên thiết bị thuộc chỉ tiêu được cấp – bật ở trang Chỉ tiêu thử nghiệm.
   knv_scope: { enabled: false },
   // F2: email nhắc việc.

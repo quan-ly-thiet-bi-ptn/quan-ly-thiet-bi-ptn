@@ -116,4 +116,10 @@ async function overview() {
   return { machines, todo, today };
 }
 
-module.exports = { rules, kits, radiusAt, kitAt, kitU0, calInfo, machine, stopwatches, record, recordsOf, enAfter, closable, overview, EN_WINDOW, weightOf, vnDay };
+// Số hiệu chính của nhiệt kế chuẩn 2 kênh tại điểm set. GCN ghi riêng từng kênh thì lấy đúng dòng kênh 1 / kênh 2; ghi chung thì 1 số hiệu chính cho cả 2 kênh.
+const channelCorrections = (ref, it, set) => [1, 2].map((i) => {
+  const own = ref.points.filter((p) => new RegExp(`kênh\\s*(số\\s*)?${i}(?!\\d)`, 'i').test(p.quantity || ''));
+  return require('./decision').refCorrectionAt(CE.refPointsInUnit(own.length ? own : ref.points, it.unit || '°C').points, set, { mode: it.reference_mode || 'interpolate' });
+});
+
+module.exports = { channelCorrections, rules, kits, radiusAt, kitAt, kitU0, calInfo, machine, stopwatches, record, recordsOf, enAfter, closable, overview, EN_WINDOW, weightOf, vnDay };

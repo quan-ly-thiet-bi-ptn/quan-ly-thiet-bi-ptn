@@ -24,10 +24,12 @@ async function load(eqIds = null) {
   const press = await require('./pressure-store').dailyTasks(eqIds, from, today);
   if (!tasks.length && !press.length) return { today, hour, cal, tasks };
   const ids = tasks.map((t) => t.id), eqs = [...new Set([...tasks, ...press].map((t) => t.equipment_id))];
-  const [logs, last, idle] = await Promise.all([
+  const p0Eqs = [...new Set(tasks.filter((t) => t.special).map((t) => t.equipment_id))];
+  const [logs, last, idle, p0] = await Promise.all([
     db.many('SELECT task_id, log_date FROM maintenance_task_logs WHERE task_id = ANY($1::int[]) AND cancelled_at IS NULL AND log_date >= $2::date', [ids, from]),
     db.many('SELECT task_id, MAX(log_date) AS log_date FROM maintenance_task_logs WHERE task_id = ANY($1::int[]) AND cancelled_at IS NULL AND log_date <= $2::date GROUP BY task_id', [ids, today]),
     db.many('SELECT equipment_id, idle_date FROM equipment_idle_days WHERE equipment_id = ANY($1::int[]) AND idle_date >= $2::date', [eqs, from]),
+    p0Eqs.length ? require('./p0-store').doneDates(p0Eqs, from, today) : new Map(), // máy P0: điểm 0, hiệu chuẩn khe hở nhập ở khối riêng
   ]);
   const dates = new Map(ids.map((i) => [i, new Set()]));
   [...logs, ...last].forEach((l) => dates.get(l.task_id).add(day(l.log_date)));
@@ -40,7 +42,7 @@ async function load(eqIds = null) {
   const idleBy = new Map();
   idle.forEach((x) => { if (!idleBy.has(x.equipment_id)) idleBy.set(x.equipment_id, new Set()); idleBy.get(x.equipment_id).add(day(x.idle_date)); });
   tasks.forEach((t) => {
-    t.st = T.taskState(t, { today, hour, cal, idle: idleBy.get(t.equipment_id), dates: t.pressure ? t.dates : dates.get(t.id) });
+    t.st = T.taskState(t, { today, hour, cal, idle: idleBy.get(t.equipment_id), dates: t.pressure ? t.dates : t.special ? p0.get(`${t.equipment_id}|${t.special}`) || new Set() : dates.get(t.id) });
     t.idleToday = !!(idleBy.get(t.equipment_id) && idleBy.get(t.equipment_id).has(today));
     t.running = RUNNING.includes(t.eq_status);
   });

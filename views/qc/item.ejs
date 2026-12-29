@@ -6,7 +6,7 @@
     <h1><%= item.name %> – <span class="mono"><%= item.code %></span></h1>
     <p class="muted"><%= item.eq_name %><%= item.form_code ? ' · ' + item.form_code : '' %></p>
   </div>
-  <div class="actions"><a class="btn" href="/qc/<%= item.id %>/print?month=<%= month || h.todayVN().slice(0, 7) %>"><%- icon('printer') %> In QF 16-10</a><% if (canEnter) { %><a class="btn" href="/qc/<%= item.id %>/limits/new"><%- icon('plus') %> Lập giới hạn lô mới</a><% } %></div>
+  <div class="actions"><a class="btn" href="/qc/<%= item.id %>/print?month=<%= month || h.todayVN().slice(0, 7) %>"><%- icon('printer') %> In <%= item.is_p0 ? 'QF 16-24' : 'QF 16-10' %></a><% if (canEnter) { %><a class="btn" href="/qc/<%= item.id %>/limits/new"><%- icon('plus') %> Lập giới hạn lô mới</a><% } %></div>
 </div>
 <% if (siblings.length > 1 || hasPeriodic) { %>
 <nav class="tabs mb-3" aria-label="Loại kiểm tra">
@@ -21,21 +21,22 @@
 
 <% if (canEnter) { %>
   <% if (blocking) { %>
-  <div class="alert alert-warning" role="status"><%- icon('alert') %><span>Kết quả <strong><%= f(blocking.value) %><%= u %></strong> (<%= G(blocking.qc_grade) %>, <%= h.fmtDateTime(blocking.performed_at) %>) <%= blocking.pending === 'extra' ? `chưa đo thêm ${R.extra_n} mẫu` : 'chưa ghi hướng xử lý' %>. <a href="/qc/results/<%= blocking.id %>">Hoàn tất để nhập kết quả mới</a></span></div>
+  <div class="alert alert-warning" role="status"><%- icon('alert') %><span>Kết quả <strong><%= f(blocking.value) %><%= u %></strong> (<%= G(blocking.qc_grade) %>, <%= h.fmtDateTime(blocking.performed_at) %>) <%= blocking.pending === 'extra' ? `chưa đo thêm ${R.extra_n} ${item.is_p0 ? 'lần' : 'mẫu'}` : 'chưa ghi hướng xử lý' %>. <a href="/qc/results/<%= blocking.id %>">Hoàn tất để nhập kết quả mới</a></span></div>
   <% } else if (!cur.length) { %>
   <div class="alert alert-info" role="status"><%- icon('alert') %><span>Máy này chưa có lô mẫu QC nào được duyệt giới hạn. <a href="/qc/<%= item.id %>/limits/new">Lập giới hạn lô mới</a></span></div>
   <% } else { %>
-  <% if (press) { %><div class="alert alert-<%= Object.values(press.states).includes('fail') ? 'error' : 'warning' %>" role="alert"><%- icon('alert') %><span><strong><%= press.text %>.</strong> <a href="/care/<%= item.equipment_id %><%= pDate === h.todayVN() ? '' : `?date=${pDate}` %>">Nhập áp suất trước khi đo</a>. Vẫn muốn lưu kết quả QC thì ghi lý do bên dưới.</span></div><% } %>
+  <% if (press) { %><div class="alert alert-<%= press.p0 ? (press.stop ? 'error' : 'warning') : Object.values(press.states).includes('fail') ? 'error' : 'warning' %>" role="alert"><%- icon('alert') %><span><strong><%= press.text %>.</strong> <a href="/care/<%= item.equipment_id %><%= pDate === h.todayVN() ? '' : `?date=${pDate}` %>"><%= press.p0 ? 'Ghi điểm 0, hiệu chuẩn khe hở trước khi đo' : 'Nhập áp suất trước khi đo' %></a>. Vẫn muốn lưu kết quả QC thì ghi lý do bên dưới.</span></div><% } %>
   <form class="card" method="post" action="/qc/<%= item.id %>" novalidate>
     <h2 class="card-title"><%- icon('checklist') %> Nhập kết quả</h2>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="form-grid">
-      <div class="field"><label for="value">Giá trị đo<%= u ? ` (${item.unit})` : '' %> <span class="req">*</span></label><input id="value" name="value" value="<%= k.value %>" inputmode="decimal" class="mono check-measured" autocomplete="off" required autofocus><% if (item.resolution) { %><span class="help">Máy đọc theo bậc <%= h.fmtNum(item.resolution) %><%= u %></span><% } %></div>
+      <% if (item.is_p0) { for (let i = 0; i < N_SPEC; i += 1) { %><div class="field"><label for="v<%= i %>">Mẫu <%= i + 1 %><%= u ? ` (${item.unit})` : '' %> <span class="req">*</span></label><input id="v<%= i %>" name="v" value="<%= k.v[i] || '' %>" inputmode="decimal" class="mono check-measured" autocomplete="off" required<%= i ? '' : ' autofocus' %>><% if (i === N_SPEC - 1) { %><span class="help">Giá trị QC = trung vị của <%= N_SPEC %> mẫu.</span><% } %></div><% } } else { %>
+      <div class="field"><label for="value">Giá trị đo<%= u ? ` (${item.unit})` : '' %> <span class="req">*</span></label><input id="value" name="value" value="<%= k.value %>" inputmode="decimal" class="mono check-measured" autocomplete="off" required autofocus><% if (item.resolution) { %><span class="help">Máy đọc theo bậc <%= h.fmtNum(item.resolution) %><%= u %></span><% } %></div><% } %>
       <div class="field"><label for="session">Buổi</label><select id="session" name="session"><% Object.entries(Q.SESSION).forEach(([a, b]) => { %><option value="<%= a %>"<%= k.session === a ? ' selected' : '' %>><%= b %></option><% }) %></select></div>
       <div class="field"><label for="lot_id">Lô mẫu QC</label><select id="lot_id" name="lot_id"><% cur.forEach((l) => { %><option value="<%= l.lot_id %>"<%= k.lot_id === l.lot_id ? ' selected' : '' %>><%= l.lot_code %><%= l.expiry_date ? ' (HSD ' + h.fmtDate(l.expiry_date) + ')' : '' %></option><% }) %></select></div>
       <div class="field"><label for="performed_local">Thời gian</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= k.performed_local %>" required></div>
       <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= k.notes %>" maxlength="1000"></div>
-      <% if (press) { %><div class="field span-2"><label for="pressure_reason">Lý do vẫn đo khi áp suất chưa đạt <span class="req">*</span></label><input id="pressure_reason" name="pressure_reason" value="<%= k.pressure_reason || '' %>" maxlength="500" required></div><% } %>
+      <% if (press) { %><div class="field span-2"><label for="pressure_reason"><%= press.p0 ? 'Lý do vẫn đo khi kiểm tra hằng ngày chưa đạt' : 'Lý do vẫn đo khi áp suất chưa đạt' %> <span class="req">*</span></label><input id="pressure_reason" name="pressure_reason" value="<%= k.pressure_reason || '' %>" maxlength="500" required></div><% } %>
     </div>
     <p class="help mt-2">Giá trị đã lưu không sửa được. Kiểm tra lại số trước khi lưu.</p>
     <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu kết quả</button></div>
@@ -60,7 +61,7 @@
     <% rows.forEach((r) => { %>
       <tr class="<%= r.cancelled_at ? 'row-muted' : r.qc_grade === 'K' ? 'row-bad' : '' %>">
         <td class="nowrap"><a href="/qc/results/<%= r.id %>"><%= h.fmtDateTime(r.performed_at) %></a></td><td><%= Q.SESSION[r.qc_session] %></td><td><%= r.lot_code %></td>
-        <td class="mono"><%= f(r.value) %><% if (r.qc_extra) { %><div class="cell-sub">thêm: <%= r.qc_extra.values.map((v) => f(v)).join('; ') %></div><% } %></td>
+        <td class="mono"><%= f(r.value) %><% if (r.qc.specimens) { %><div class="cell-sub"><%= r.qc.specimens.map((v) => f(v)).join(' / ') %></div><% } %><% if (r.qc_extra) { %><div class="cell-sub">thêm: <%= r.qc_extra.values.map((v) => f(v)).join('; ') %></div><% } %></td>
         <td class="mono"><%= f(r.value - r.qc.CL, 2) %></td>
         <td><% if (r.cancelled_at) { %><span class="badge no-dot tone-neutral">Đã huỷ</span><% } else { %><span class="badge no-dot tone-<%= GRADE_TONE[r.qc_grade] %>"><%= G(r.qc_grade) %></span><% if (r.pending) { %> <span class="small warn-text"><%= r.pending === 'extra' ? 'chờ đo thêm' : 'chờ xử lý' %></span><% } else if (r.qc_grade === 'C') { %> <span class="small">đã xử lý</span><% } %><% } %>
           <% if ((r.qc.reasons || []).length) { %><div class="cell-sub"><%= r.qc.reasons.join('; ') %></div><% } %></td>

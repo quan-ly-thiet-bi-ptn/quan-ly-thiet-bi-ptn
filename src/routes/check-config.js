@@ -83,6 +83,13 @@ function validateItem(x) {
     if (x.upper_limit === null) e.upper_limit = 'Nhập giới hạn.';
     if (['torque_sw', 'plate_temp'].includes(x.method) && x.nominal === null) e.nominal = 'Nhập điểm danh định.';
   }
+  if (CE.P0[x.method]) {
+    if (x.decision_rule !== CE.P0[x.method]) e.decision_rule = `Cách tính này dùng quy tắc "${CE.RULE_LABEL[CE.P0[x.method]]}".`;
+    if (x.category !== 'periodic') e.category = 'QF 16-25 là kiểm tra giữa hai kỳ hiệu chuẩn.';
+    if (x.limit_mode !== 'relative') e.limit_mode = 'Dùng sai số cho phép (so với danh định).';
+    if (x.nominal === null) e.nominal = 'Nhập nhiệt độ mâm danh định.';
+    if (!(x.upper_limit > 0) || x.lower_limit !== -x.upper_limit) e.upper_limit = 'Nhập giới hạn nhiệt độ mâm đối xứng, ví dụ −1 và 1.';
+  }
   if (x.n_readings !== null && (x.n_readings < 1 || x.n_readings > 20)) e.n_readings = 'Từ 1 đến 20.';
   if (x.method === 'monitor' && x.decision_rule !== 'monitor') e.decision_rule = 'Chỉ tiêu theo dõi dùng quy tắc "Theo dõi".';
   if (['indication', 'setpoint'].includes(x.method) && !['simple', 'guarded', 'reading_simple'].includes(x.decision_rule)) e.decision_rule = 'Chọn quy tắc Đơn giản, Dải bảo vệ hoặc Theo giá trị đọc (phần mềm vẫn áp quy tắc chặt hơn theo TUR – D6.3).';
@@ -97,7 +104,7 @@ function describeItem(x) {
 
 async function loadEq(id) {
   if (!/^\d+$/.test(String(id))) return null;
-  return db.one('SELECT id, code, name, status, requires_intermediate_check, next_intermediate_check_date FROM equipment WHERE id = $1', [id]);
+  return db.one('SELECT id, code, name, category, status, requires_intermediate_check, next_intermediate_check_date FROM equipment WHERE id = $1', [id]);
 }
 
 // Lần thực hiện gần nhất (Đạt hoặc Trưởng phòng cho phép sử dụng) của từng chỉ tiêu → hạn kế tiếp.
@@ -125,7 +132,7 @@ router.get('/equipment/:id/check-items', async (req, res, next) => {
 
 async function renderItemForm(req, res, status, e, x, errors) {
   const [refs, mats] = await Promise.all([refStandards(), materials(x.reference_material_id)]);
-  res.status(status).render('checks/item-form', { title: x.id ? 'Sửa chỉ tiêu kiểm tra' : 'Thêm chỉ tiêu kiểm tra', e, x, errors, refs, mats, CE });
+  res.status(status).render('checks/item-form', { title: x.id ? 'Sửa chỉ tiêu kiểm tra' : 'Thêm chỉ tiêu kiểm tra', e, x, errors, refs, mats, CE, isP0: require('../p0').isP0Category(e.category) });
 }
 
 router.get('/equipment/:id/check-items/new', requirePerm('equipment.write'), async (req, res, next) => {

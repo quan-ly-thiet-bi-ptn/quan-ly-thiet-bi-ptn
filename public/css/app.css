@@ -574,6 +574,22 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
   .f1622 .print-sign { margin-top: 8px; break-inside: avoid; } .f1622 .sign-space { height: 48px; }
 }
 
+/* Đợt 5 – máy P0/PRI */
+.p0-day { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 var(--space-3); }
+td .p0-day { margin: 0; flex-direction: column; align-items: flex-start; } td .p0-day > strong { display: none; }
+a.badge { text-decoration: none; } a.badge:hover { text-decoration: underline; }
+.p0-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; max-width: 720px; margin: 6px 0 10px; }
+.p0-reads input { width: 100%; min-height: 44px; font-size: 1.05rem; }
+.form-section:has(.p0-reads), .form-section:has(.p0-plates) { min-width: 0; }
+.p0-plates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--space-4); margin-top: var(--space-3); }
+.f1624 .f1610-chart .xchart, .f1624.f1610 .xchart { max-height: 44mm; } .f1624 .w-imp { width: 24%; }
+.f1625 .w-g { width: 26%; } .f1625 .sub { margin-bottom: 4px; }
+@media print {
+  .f1624 .page-start { break-before: page; margin-top: 0; }
+  .f1624 h2 { margin: 4px 0 1px; font-size: 12px; } .f1624 .grid31 th, .f1624 .grid31 td { line-height: 1.15; } .f1624 .grid31 .g-label { font-size: 9.5px; width: 150px; } .f1624 .w-label { width: 11%; } .print-page:has(.f1624) .print-title { margin: 2px 0; font-size: 15px; } .print-page:has(.f1624) .print-period { margin: 0; } .f1624 .print-table { margin: 2px 0; } .f1624 .print-table td, .f1624 .print-table th { padding-top: 1px; padding-bottom: 1px; } .f1624 .sign-cell { height: 48px; } .f1624 .note { font-size: 9.5px; line-height: 1.25; }
+  .f1625 { font-size: 11px; } .f1625 .print-table { font-size: 10.5px; } .f1625 .print-table td, .f1625 .print-table th { padding: 1px 4px; } .f1625 .sign-space { height: 38px; }
+}
+
 /* Mở thẳng tới mục Chỉ tiêu: chừa chỗ cho thanh trên cùng */
 #chi-tieu { scroll-margin-top: 88px; }
 

@@ -14,28 +14,30 @@
 
 <section class="card">
   <dl class="dl">
+    <% if (q.specimens) { %><dt><%= q.specimens.length %> mẫu thử</dt><dd class="mono"><%= q.specimens.map((v) => f(v)).join(' / ') %> → trung vị <%= f(k.value) %></dd><% } %>
     <dt>Lô mẫu QC</dt><dd><%= k.lot_code %></dd>
     <dt>CL · σ</dt><dd><span class="mono"><%= f(q.CL, 2) %> · <%= f(q.sigma) %></span> (<%= Q.STATUS[q.status].toLowerCase() %>, <%= X.sigmaSourceText(q) %>)</dd>
     <dt>± <%= R.warn_k %>σ</dt><dd class="mono"><%= f(b.warnLow, 2) %> – <%= f(b.warnHigh, 2) %></dd>
     <dt>± <%= R.action_k %>σ</dt><dd class="mono"><%= f(b.actLow, 2) %> – <%= f(b.actHigh, 2) %></dd>
     <% if ((q.reasons || []).length) { %><dt>Lý do cảnh báo</dt><dd><%= q.reasons.join('; ') %></dd><% } %>
-    <% if (k.qc_extra) { %><dt>Đo thêm</dt><dd><span class="mono"><%= k.qc_extra.values.map((v) => f(v)).join('; ') %></span> – <%= k.qc_extra.text %> (<%= k.qc_extra.by %>)</dd><% } %>
+    <% if (k.qc_extra) { %><dt>Đo thêm</dt><dd><span class="mono"><%= k.qc_extra.values.map((v, i) => f(v) + (k.qc_extra.sets ? ` (${k.qc_extra.sets[i].map((y) => f(y)).join(' / ')})` : '')).join('; ') %></span> – <%= k.qc_extra.text %> (<%= k.qc_extra.by %>)</dd><% } %>
     <% if (k.handling) { %><dt>Hướng xử lý</dt><dd class="prewrap"><%= k.handling %><div class="cell-sub"><%= who.handled || '' %>, <%= h.fmtDateTime(k.handled_at) %></div></dd><% } %>
     <% if (K) { %><dt>QC đạt gần nhất trước đó</dt><dd><%= q.last_pass_at ? h.fmtDateTime(q.last_pass_at) : 'Chưa có' %></dd><% } %>
     <% if (k.ca_ref) { %><dt>Phiếu hành động khắc phục</dt><dd><%= k.ca_ref %></dd><dt>Đánh giá ảnh hưởng</dt><dd class="prewrap"><%= k.impact_note %></dd><% } %>
     <% if (files.length) { %><dt>Tệp</dt><dd><% files.forEach((x) => { %><div><a href="/attachments/<%= x.id %>?view=1" target="_blank" rel="noopener"><%= x.filename %></a></div><% }) %></dd><% } %>
     <% if (k.ca_approved_at) { %><dt>Trưởng phòng duyệt</dt><dd><%= who.ca %>, <%= h.fmtDateTime(k.ca_approved_at) %><%= k.ca_note ? ' – ' + k.ca_note : '' %></dd><% } %>
     <% if (q.pressure) { %><dt>Áp suất khí khi đo</dt><dd><%= q.pressure.text %>. Lý do vẫn đo: <%= q.pressure.reason %></dd><% } %>
+    <% if (q.gate) { %><dt>Kiểm tra hằng ngày khi đo</dt><dd><%= q.gate.text %>. Lý do vẫn đo: <%= q.gate.reason %></dd><% } %>
     <% if (k.notes) { %><dt>Ghi chú</dt><dd><%= k.notes %></dd><% } %>
   </dl>
 </section>
 
 <% if (k.pending === 'extra' && canOn('check.create', item.equipment_id)) { %>
 <form class="card mt-3" method="post" action="/qc/results/<%= k.id %>/extra" novalidate>
-  <h2 class="card-title">Đo thêm <%= R.extra_n %> mẫu QC</h2>
-  <p class="small muted">Tất cả trong ± <%= R.warn_k %>σ: được đo mẫu. Có 1 kết quả ngoài ± <%= R.warn_k %>σ: chuyển thành Không đạt (K). Lưu rồi không sửa được.</p>
+  <h2 class="card-title">Đo thêm <%= R.extra_n %> <%= item.is_p0 ? `lần, mỗi lần ${N_SPEC} mẫu QC` : 'mẫu QC' %></h2>
+  <p class="small muted"><%= item.is_p0 ? 'Cả ' + R.extra_n + ' trung vị' : 'Tất cả' %> trong ± <%= R.warn_k %>σ: được đo mẫu. Có 1 kết quả ngoài ± <%= R.warn_k %>σ: chuyển thành Không đạt (K). Lưu rồi không sửa được.</p>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <div class="qc-grid"><% for (let i = 0; i < R.extra_n; i += 1) { %><div class="field"><label for="x<%= i %>">Mẫu thêm <%= i + 1 %><%= u ? ` (${item.unit})` : '' %></label><input id="x<%= i %>" name="v" inputmode="decimal" class="mono" autocomplete="off" required<%= i ? '' : ' autofocus' %>></div><% } %></div>
+  <% if (item.is_p0) { for (let i = 0; i < R.extra_n; i += 1) { %><p class="small"><strong>Lần <%= i + 1 %></strong></p><div class="qc-grid"><% for (let j = 0; j < N_SPEC; j += 1) { %><div class="field"><label for="x<%= i %>_<%= j %>">Mẫu <%= j + 1 %><%= u ? ` (${item.unit})` : '' %></label><input id="x<%= i %>_<%= j %>" name="v" inputmode="decimal" class="mono" autocomplete="off" required<%= i || j ? '' : ' autofocus' %>></div><% } %></div><% } } else { %><div class="qc-grid"><% for (let i = 0; i < R.extra_n; i += 1) { %><div class="field"><label for="x<%= i %>">Mẫu thêm <%= i + 1 %><%= u ? ` (${item.unit})` : '' %></label><input id="x<%= i %>" name="v" inputmode="decimal" class="mono" autocomplete="off" required<%= i ? '' : ' autofocus' %>></div><% } %></div><% } %>
   <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu kết quả đo thêm</button></div>
 </form>
 <% } %>

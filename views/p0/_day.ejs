@@ -1,0 +1,3 @@
+<%# Dòng trạng thái trong ngày của máy P0. Biến: p0 { day, qc }, P0, id %>
+<% const G = { D: 'Đạt (Đ)', C: 'Cảnh báo (C)', K: 'Không đạt (K)' }, GT = { D: 'success', C: 'warning', K: 'danger' }, d = p0.day; %>
+<p class="p0-day"><strong>Hôm nay:</strong> <a class="badge no-dot tone-<%= P0.TONE[d.gap] %>" href="/care/<%= id %>">Khe hở: <%= P0.GAP_STATE[d.gap] %></a> <a class="badge no-dot tone-<%= P0.TONE[d.zero] %>" href="/care/<%= id %>">Điểm 0: <%= d.zeroValue === null ? P0.ZERO_STATE.none : `${P0.fx(d.zeroValue)} – ${P0.ZERO_STATE[d.zero]}` %></a> <a class="badge no-dot tone-<%= p0.qc ? GT[p0.qc.qc_grade] : 'neutral' %>" href="<%= p0.qc ? `/qc/results/${p0.qc.id}` : `/checks/new?equipment_id=${id}` %>">Mẫu QC: <%= p0.qc ? G[p0.qc.qc_grade] : 'Chưa đo' %></a></p>

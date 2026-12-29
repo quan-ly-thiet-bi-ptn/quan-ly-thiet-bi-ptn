@@ -114,6 +114,14 @@ router.get('/maintenance/new', requirePerm('incident.create'), async (req, res) 
     const P = require('../pressure'), l = await db.one('SELECT * FROM pressure_checks WHERE id = $1 AND equipment_id = $2', [h.intOrNull(req.query.from_pressure) || 0, m.equipment_id || 0]);
     if (l) { m.title = `Áp suất ${P.POS[l.position]} Không đạt sau khi chỉnh`; m.description = `Ngày ${h.fmtDate(l.check_date)}: áp suất ${P.POS[l.position]} sau khi chỉnh van điều áp = ${P.fv(l.value, l.unit)} ${l.unit}, ngoài giới hạn ${P.range(l)} ${l.unit}. Không đo mẫu.`; }
   }
+  if (req.query.from_p0) {
+    const P = require('../p0'), l = await db.one('SELECT * FROM p0_daily_checks WHERE id = $1 AND equipment_id = $2', [h.intOrNull(req.query.from_p0) || 0, m.equipment_id || 0]);
+    if (l) { m.title = l.kind === 'zero' ? 'Điểm 0 khác 0,0' : 'Hiệu chuẩn khe hở Không đạt'; m.description = `Ngày ${h.fmtDate(l.check_date)}: ${l.kind === 'zero' ? `điểm 0 với giấy vấn thuốc = ${P.fx(Number(l.value))}` : `hiệu chuẩn khe hở bằng căn 1 mm báo ${P.GAP[l.result]}`}. Không đo mẫu.`; }
+  }
+  if (req.query.from_gauge) {
+    const l = await db.one('SELECT * FROM p0_gauge_checks WHERE id = $1 AND equipment_id = $2', [h.intOrNull(req.query.from_gauge) || 0, m.equipment_id || 0]);
+    if (l) { m.title = 'Độ dày đo bằng căn chuẩn Không đạt'; m.description = `Ngày ${h.fmtDate(l.check_date)}, căn ${l.gauge.code}: ${(l.after || l.before).why.join('; ')}${l.after ? ' (sau khi đã hiệu chuẩn khe hở)' : ''}. Ngừng sử dụng máy.`; }
+  }
   await renderForm(res, 200, kind === 'incident' ? 'Phiếu báo hư thiết bị' : 'Thêm bản ghi bảo trì', m, {}, { eqStatus: kind === 'incident' ? 'broken' : '' });
 });
 

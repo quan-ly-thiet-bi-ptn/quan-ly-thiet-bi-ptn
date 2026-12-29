@@ -1,0 +1,7 @@
+<% const us = [...new Set(p0u.map((i) => i.u_lab))], c = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ',')); %>
+<section class="card mt-4" id="p0"><h2 class="card-title"><%- icon('gauge') %> Máy đo độ dẻo nhanh P0/PRI (HD 16-12)</h2>
+  <p class="small muted">Thay đổi chỉ áp dụng cho kết quả ghi sau đó. Giới hạn nhiệt độ mâm sửa ở Chỉ tiêu kiểm tra. <a href="/p0/gauges">Căn chuẩn độ dày</a> · <a href="/reference-materials">Mẫu chuẩn</a></p>
+  <form method="post" action="/settings/p0" class="mt-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="form-grid">
+    <div class="field"><label for="p0_u_lab">U_PTN của mẫu chuẩn P0 (k = 2, đơn vị P0)</label><input id="p0_u_lab" name="u_lab" value="<%= us.length === 1 ? c(us[0]) : '' %>" inputmode="decimal" class="mono"><span class="help"><%= us.length > 1 ? `Các máy đang khác nhau: ${p0u.map((i) => `${i.code} ${c(i.u_lab) || '(trống)'}`).join(', ')}. Lưu sẽ áp 1 giá trị cho mọi máy.` : `Áp cho ${p0u.length} máy trong nhóm.` %></span></div>
+    <% P0_FIELDS.forEach(([k, label]) => { %><div class="field"><label for="p0_<%= k %>"><%= label %></label><input id="p0_<%= k %>" name="<%= k %>" value="<%= c(p0r[k]) %>" inputmode="decimal" class="mono"></div><% }) %></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu quy tắc P0/PRI</button></div></form></section>

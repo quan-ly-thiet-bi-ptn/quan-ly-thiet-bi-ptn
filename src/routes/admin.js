@@ -158,6 +158,22 @@ router.post('/settings/calendar', admin, async (req, res) => {
 
 // D7.5, D7.6: g, hệ số MU, điểm 0, thời gian và giới hạn nhiệt độ mâm.
 const MOONEY_FIELDS = require('../mooney').FIELDS;
+// Máy P0/PRI: giới hạn (settings.p0_rules) và U_PTN của mẫu chuẩn (áp cho mọi máy trong nhóm).
+const P0 = require('../p0');
+router.post('/settings/p0', admin, async (req, res) => {
+  const old = await getSetting('p0_rules'), v = {}, bad = [], read = (k) => Number(String(req.body[k] ?? '').trim().replace(',', '.') || NaN), u = read('u_lab');
+  for (const [k, label, lo, hi, int] of P0.FIELDS) { const x = read(k); if (!(x >= lo && x <= hi) || (int && !Number.isInteger(x))) bad.push(`${label} (${h.fmtNum(lo)} – ${h.fmtNum(hi)})`); else v[k] = x; }
+  if (!(u > 0 && u <= 20)) bad.push('U_PTN (lớn hơn 0, tối đa 20)');
+  if (bad.length) { flash(req, 'error', `Chưa lưu. Kiểm tra lại: ${bad.join('; ')}.`); return res.redirect('/settings#p0'); }
+  const items = (await p0UItems()).filter((i) => i.u_lab !== u);
+  await setSetting('p0_rules', v);
+  if (items.length) await db.query('UPDATE equipment_check_items SET u_lab = $2, updated_at = now() WHERE id = ANY($1::int[])', [items.map((i) => i.id), u]);
+  const ch = [...P0.FIELDS.filter(([k]) => old[k] !== v[k]).map(([k, label]) => `${label}: ${h.fmtNum(old[k])} → ${h.fmtNum(v[k])}`), ...(items.length ? [`U_PTN: ${items.map((i) => `${i.code} ${i.u_lab === null ? '(trống)' : h.fmtNum(i.u_lab)}`).join(', ')} → ${h.fmtNum(u)} P0`] : [])];
+  await audit(req, 'update', 'settings', null, `Quy tắc máy P0/PRI: ${ch.join('; ') || '(không đổi)'}`.slice(0, 2000));
+  flash(req, 'success', 'Đã lưu quy tắc máy P0/PRI. Áp dụng cho kết quả ghi sau đó.');
+  res.redirect('/settings#p0');
+});
+const p0UItems = async () => (await db.many(`SELECT i.id, i.u_lab, e.code FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id WHERE i.method = 'en' AND i.active AND e.status <> 'retired' AND ${P0.SQL_P0('e')} ORDER BY ${h.eqOrder('e')}`)).map((i) => ({ ...i, u_lab: i.u_lab === null ? null : Number(i.u_lab) }));
 router.post('/settings/mooney', admin, async (req, res) => {
   const old = await getSetting('mooney_rules'), v = {}, bad = [];
   for (const [k, label, lo, hi, int] of MOONEY_FIELDS) {
@@ -175,7 +191,7 @@ router.post('/settings/mooney', admin, async (req, res) => {
 router.get('/settings', admin, async (req, res) => {
   const gd = await filestore.status();
   const [nt, gm, nl] = await Promise.all([getSetting('notify'), gmail.status(), notify.lastResult()]);
-  res.render('admin/settings', { wc: await getSetting('work_calendar'), qr: await getSetting('qc_rules'), QC_FIELDS, mr: await getSetting('mooney_rules'), MOONEY_FIELDS, nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
+  res.render('admin/settings', { wc: await getSetting('work_calendar'), qr: await getSetting('qc_rules'), QC_FIELDS, mr: await getSetting('mooney_rules'), MOONEY_FIELDS, p0r: await getSetting('p0_rules'), P0_FIELDS: P0.FIELDS, p0u: await p0UItems(), nt, gm, nl, cronReady: (process.env.CRON_SECRET || '').length >= 16, title: 'Cấu hình', pub: await getSetting('public_page'), pr: await getSetting('print'), ft: await getSetting('features'), PUBLIC_FIELDS, gd, gdRedirect: gdRedirect(req), fmtBytes: require('../storage').fmtBytes });
 });
 
 // ---------- Lưu tệp đính kèm trên Google Drive ----------

@@ -17,13 +17,13 @@ const TASKS = {
 
 // Việc đến hạn mà người này làm được. Mỗi thiết bị và việc một dòng, trễ hạn lên trước.
 async function todoFor(user, byCode, today) {
-  const [care, qc, mooney] = await Promise.all([require('../care').overview(), require('../qc').overview(today), require('../mooney-store').overview()]);
+  const [care, qc, mooney, p0] = await Promise.all([require('../care').overview(), require('../qc').overview(today), require('../mooney-store').overview(), require('../p0-store').overview()]);
   const out = [];
   care.machines.forEach((m) => {
     if (!m.todo && !m.overdue) return;
     out.push({ code: m.code, name: m.name, what: m.overdue ? `Bảo trì: ${m.overdue} việc quá hạn` : `Bảo trì hôm nay: ${m.todo} việc`, url: `/care/${m.id}`, late: m.overdue > 0 });
   });
-  [...qc.todo, ...mooney.todo].filter((t) => /KNV/.test(t.who || '')).forEach((t) => out.push({ code: t.code, name: t.name, what: t.what, url: t.url, late: !!t.late }));
+  [...qc.todo, ...mooney.todo, ...p0.todo].filter((t) => /KNV/.test(t.who || '')).forEach((t) => out.push({ code: t.code, name: t.name, what: t.what, url: t.url, late: !!t.late }));
   return out.filter((t) => byCode.has(t.code)).sort((a, b) => Number(b.late) - Number(a.late));
 }
 
@@ -62,8 +62,9 @@ router.get('/thao-tac/:id', async (req, res, next) => {
     db.many('SELECT DISTINCT method FROM equipment_check_items WHERE equipment_id = $1 AND active', [e.id]),
     db.many('SELECT l.id, l.user_id, l.start_at, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.equipment_id = $1 AND l.end_at IS NULL ORDER BY l.start_at', [e.id]),
   ]);
+  const P0S = require('../p0-store'), p0 = await P0S.isP0(e.id) ? { day: await P0S.dayState(e.id, today), qc: await P0S.qcToday(e.id) } : null;
   const has = new Set(kinds.map((k) => k.method));
-  res.render('quick/equipment', {
+  res.render('quick/equipment', { p0, P0: require('../p0'),
     title: `${e.code} – ${e.name}`, e, active, use: useStatus(e, today, { calPoints: current.points, checkIssues }),
     hasItems: has.size > 0, hasQc: has.has('xchart'), hasMooney: Object.keys(require('../check-eval').MOONEY).some((m) => has.has(m)),
   });

@@ -23,8 +23,17 @@ function strictNum(v) {
   return Number.isFinite(x) ? x : NaN;
 }
 const f = (v, d = 3) => (v === null || v === undefined ? '—' : h.fmtNum(Math.round(v * 10 ** d) / 10 ** d));
+// Máy P0: mỗi kết quả là 3 mẫu thử, giá trị QC = trung vị. raw: mảng ô nhập → [{ v, s } | null (bỏ trống)] hoặc { error }.
+const { N_SPEC, median } = require('../p0');
+function readSpecimens(raw, count) {
+  const xs = Array.from({ length: count * N_SPEC }, (_, i) => strictNum(raw[i]));
+  if (xs.some(Number.isNaN)) return { error: 'có ô không phải số' };
+  const sets = Array.from({ length: count }, (_, i) => xs.slice(i * N_SPEC, (i + 1) * N_SPEC));
+  const part = sets.findIndex((s) => s.some((x) => x === null) && s.some((x) => x !== null));
+  return part >= 0 ? { error: `lần ${part + 1} chưa đủ ${N_SPEC} mẫu thử` } : sets.map((s) => (s[0] === null ? null : { v: median(s), s }));
+}
 const offStep = (v, d) => d > 0 && Math.abs(v / d - Math.round(v / d)) > 1e-6;
-const VIEW = { X, Q, f, GRADE_TONE };
+const VIEW = { X, Q, f, GRADE_TONE, N_SPEC };
 
 const chartPoint = (r) => ({ value: r.value, grade: r.qc_grade, date: r.date, session: Q.SESSION[r.qc_session], lot: r.lot_code, CL: r.qc.CL, sigma: r.qc.sigma, tam: r.qc.status === 'tam', url: `/qc/results/${r.id}`, note: (r.qc.reasons || []).join('; ') });
 
@@ -88,18 +97,20 @@ router.post('/qc/limits/:id/values', enter, async (req, res, next) => {
   const back = `/qc/limits/${d.l.id}`;
   if (d.l.state !== 'draft') { flash(req, 'error', 'Bộ kết quả này đã gửi duyệt, không sửa được.'); return res.redirect(back); }
   const R = await Q.rules();
-  const raw = h.arr(req.body.v).slice(0, R.init_n).map(strictNum);
+  const p0 = d.item.is_p0, sets = p0 ? readSpecimens(h.arr(req.body.v), R.init_n) : null;
+  if (sets && sets.error) { flash(req, 'error', `Chưa lưu: ${sets.error}.`); return res.redirect(back); }
+  const raw = p0 ? sets.map((x) => x && x.v) : h.arr(req.body.v).slice(0, R.init_n).map(strictNum);
   if (raw.some(Number.isNaN)) { flash(req, 'error', 'Chưa lưu: có ô không phải số.'); return res.redirect(back); }
   const old = d.l.initial || [];
   const values = [];
-  raw.forEach((v, i) => { if (v !== null) values.push(old[i] && old[i].v === v ? old[i] : { v, at: new Date().toISOString(), by: req.user.full_name }); });
+  raw.forEach((v, i) => { if (v !== null) values.push(old[i] && old[i].v === v && (!p0 || String(old[i].s) === String(sets[i].s)) ? old[i] : { v, ...(p0 ? { s: sets[i].s } : {}), at: new Date().toISOString(), by: req.user.full_name }); });
   const send = req.body.action === 'propose';
   const c = computeLimit({ initial: values }, d.limits, R);
   if (send && !Q.lotUsable(d.l, h.todayVN())) { flash(req, 'error', 'Lô mẫu đã hết hạn hoặc ngừng dùng.'); return res.redirect(back); }
   const ok = send && c.init.ok;
   await db.query("UPDATE qc_limits SET initial = $2, cl = $3, sigma = $4, initial_sd = $5, status = $6, sigma_source = $7, n = $8, state = $9 WHERE id = $1 AND state = 'draft'",
     [d.l.id, JSON.stringify(values), c.cl, c.sigma, c.sd, c.status, c.source, c.n, ok ? 'proposed' : 'draft']);
-  await audit(req, 'update', 'qc_limit', d.l.id, `${d.item.code} lô ${d.l.lot_code}: ${ok ? 'gửi duyệt' : 'lưu'} ${values.length} kết quả ban đầu (${values.map((x) => h.fmtNum(x.v)).join('; ')})${ok ? ` – CL ${f(c.cl)}, σ ${f(c.sigma)}` : ''}`);
+  await audit(req, 'update', 'qc_limit', d.l.id, `${d.item.code} lô ${d.l.lot_code}: ${ok ? 'gửi duyệt' : 'lưu'} ${values.length} kết quả ban đầu (${values.map((x) => `${h.fmtNum(x.v)}${x.s ? ` [${x.s.map((y) => h.fmtNum(y)).join(' / ')}]` : ''}`).join('; ')})${ok ? ` – CL ${f(c.cl)}, σ ${f(c.sigma)}` : ''}`);
   if (send && !ok) flash(req, 'error', `Đã lưu nhưng chưa gửi duyệt được: ${c.init.errors.join('; ')}.`);
   else flash(req, 'success', ok ? 'Đã gửi PT.TB duyệt. Lô chỉ dùng được sau khi duyệt.' : `Đã lưu ${values.length}/${R.init_n} kết quả.`);
   res.redirect(back);
@@ -174,10 +185,10 @@ async function renderItem(req, res, status, item, form = {}, error = null) {
   const lotDefault = last && cur.some((l) => l.lot_id === last.qc_lot_id) ? last.qc_lot_id : cur.length ? cur[cur.length - 1].lot_id : null;
   const now = h.nowLocalInput();
   const pDate = /^\d{4}-\d{2}-\d{2}/.test(form.performed_local || '') ? form.performed_local.slice(0, 10) : today;
-  const press = item.active ? await require('../pressure-store').gate(item.equipment_id, pDate) : null;
+  const press = item.active ? await Q.dayGate(item.equipment_id, pDate) : null;
   res.status(status).render('qc/item', { press, pDate,
     title: `Mẫu QC – ${item.code}`, rmonth: month || today.slice(0, 7), reviews: await db.many('SELECT r.*, u.full_name AS by FROM monthly_reviews r LEFT JOIN users u ON u.id = r.reviewed_by WHERE r.check_item_id = $1 AND r.month = $2 ORDER BY r.reviewed_at DESC, r.id DESC', [item.id, month || today.slice(0, 7)]), item, limits, cur, siblings, R, month, error, rows: shown.slice().reverse(), blocking: live.find((r) => r.pending) || null, open: Q.openKs(rows),
-    k: { performed_local: now, session: Number(now.slice(11, 13)) < 12 ? 'sang' : 'chieu', lot_id: lotDefault, value: '', notes: '', ...form },
+    k: { performed_local: now, session: Number(now.slice(11, 13)) < 12 ? 'sang' : 'chieu', lot_id: lotDefault, value: '', v: [], notes: '', ...form },
     svg: renderChart(shown.filter((r) => !r.cancelled_at).map(chartPoint), R, { unit: item.unit || '', title: `X-chart ${item.name} ${item.code}` }),
     sp: await Q.sigmaProposal(item, limits, rows, R, today), hasPeriodic: !!(await db.one("SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND active AND method <> 'xchart' LIMIT 1", [item.equipment_id])), ...VIEW,
   });
@@ -191,11 +202,15 @@ router.get('/qc/:itemId', async (req, res, next) => {
 router.post('/qc/:itemId', enter, async (req, res, next) => {
   const item = await Q.loadItem(req.params.itemId);
   if (!item) return next();
-  const k = { performed_local: h.str(req.body.performed_local, 20) || '', session: h.oneOf(req.body.session, ['sang', 'chieu'], ''), lot_id: h.intOrNull(req.body.lot_id), value: h.str(req.body.value, 40) || '', notes: h.str(req.body.notes, 1000) || '', pressure_reason: h.str(req.body.pressure_reason, 500) || '' };
+  const k = { performed_local: h.str(req.body.performed_local, 20) || '', session: h.oneOf(req.body.session, ['sang', 'chieu'], ''), lot_id: h.intOrNull(req.body.lot_id), value: h.str(req.body.value, 40) || '', v: h.arr(req.body.v).slice(0, N_SPEC).map((x) => h.str(x, 40) || ''), notes: h.str(req.body.notes, 1000) || '', pressure_reason: h.str(req.body.pressure_reason, 500) || '' };
   const bad = (m) => renderItem(req, res, 400, item, k, m);
   if (!item.active) return bad('Chỉ tiêu này đã ngừng dùng.');
   if (item.eq_status === 'retired') return bad('Thiết bị đã ngưng sử dụng.');
-  const value = strictNum(k.value), ts = h.localInputToTs(k.performed_local), date = k.performed_local.slice(0, 10);
+  const spec = item.is_p0 ? readSpecimens(k.v, 1) : null;
+  if (spec && (spec.error || !spec[0])) return bad(`Nhập đủ ${N_SPEC} mẫu thử là số.`);
+  const s3 = spec && spec[0].s;
+  if (spec) k.value = h.fmtNum(spec[0].v);
+  const value = spec ? spec[0].v : strictNum(k.value), ts = h.localInputToTs(k.performed_local), date = k.performed_local.slice(0, 10);
   if (value === null || Number.isNaN(value)) return bad('Nhập 1 giá trị đo là số.');
   if (!ts || Number.isNaN(Date.parse(ts))) return bad('Thời gian không hợp lệ.');
   if (Date.parse(ts) > Date.now() + 5 * 60000) return bad('Thời gian đo không được ở tương lai.');
@@ -213,17 +228,17 @@ router.post('/qc/:itemId', enter, async (req, res, next) => {
   const wait = live.find((r) => r.pending);
   if (wait) { flash(req, 'error', wait.pending === 'extra' ? 'Kết quả cảnh báo (C) này chưa đo thêm mẫu. Nhập đủ rồi mới ghi kết quả mới.' : 'Kết quả này chưa ghi hướng xử lý. Ghi xong rồi mới nhập kết quả mới.'); return res.redirect(`/qc/results/${wait.id}`); }
 
-  // Máy Wallace: chưa nhập áp suất hoặc áp suất Không đạt → phải ghi lý do mới lưu được (không chặn cứng).
-  const press = await require('../pressure-store').gate(item.equipment_id, date);
-  if (press && !k.pressure_reason) return bad(`${press.text}. Nhập áp suất trước, hoặc ghi lý do vẫn đo mẫu QC ở ô bên dưới rồi lưu lại.`);
+  // Máy Wallace: chưa nhập áp suất hoặc áp suất Không đạt; máy P0: điểm 0, khe hở chưa Đạt → phải ghi lý do mới lưu được (không chặn cứng).
+  const press = await Q.dayGate(item.equipment_id, date);
+  if (press && !k.pressure_reason) return bad(`${press.text}. ${press.p0 ? 'Làm và ghi kiểm tra hằng ngày trước' : 'Nhập áp suất trước'}, hoặc ghi lý do vẫn đo mẫu QC ở ô bên dưới rồi lưu lại.`);
 
   const ev = X.evaluateX({ value, CL: lim.cl, sigma: lim.sigma, history: Q.trendHistory(rows, k.lot_id, new Date(ts)) }, R);
   if (!ev.ok) return bad(ev.errors.join('; '));
   const lastPass = live.filter((r) => r.result === 'pass' && new Date(r.performed_at) < new Date(ts)).pop();
   const verdict = ev.grade === 'K' ? 'fail' : ev.grade === 'C' ? 'inconclusive' : 'pass';
-  const qc = { limit_id: lim.id, CL: lim.cl, sigma: lim.sigma, status: lim.status, sigma_source: lim.sigma_source, n: lim.n, z: ev.z, side: ev.side, zone: ev.zone, reasons: ev.reasons, needExtra: ev.needExtra, needHandling: ev.needHandling, rules: R, last_pass_at: lastPass ? lastPass.performed_at : null, ...(press ? { pressure: { text: press.text, reason: k.pressure_reason } } : {}) };
+  const qc = { limit_id: lim.id, CL: lim.cl, sigma: lim.sigma, status: lim.status, sigma_source: lim.sigma_source, n: lim.n, z: ev.z, side: ev.side, zone: ev.zone, reasons: ev.reasons, needExtra: ev.needExtra, needHandling: ev.needHandling, rules: R, last_pass_at: lastPass ? lastPass.performed_at : null, ...(s3 ? { specimens: s3 } : {}), ...(press ? { [press.p0 ? 'gate' : 'pressure']: { text: press.text, reason: k.pressure_reason } } : {}) };
   const params = {
-    meta: { item_id: item.id, name: item.name, unit: item.unit || '', method: 'xchart', rule_configured: 'xchart', material: { id: lim.lot_id, code: lim.lot_code, lot_no: lim.lot_no, expiry_date: lim.expiry_date, qc_min: null, qc_max: null }, raw: { readings: k.value } },
+    meta: { item_id: item.id, name: item.name, unit: item.unit || '', method: 'xchart', rule_configured: 'xchart', material: { id: lim.lot_id, code: lim.lot_code, lot_no: lim.lot_no, expiry_date: lim.expiry_date, qc_min: null, qc_max: null }, raw: { readings: s3 ? s3.map((x) => h.fmtNum(x)).join('; ') : k.value }, ...(s3 ? { stat: 'median' } : {}) },
     qc, ruleText: 'X-chart – HD 19-01', errors: [], warnings: ev.reasons, evaluated_at: new Date().toISOString(),
   };
   const id = await db.tx(async (t) => {
@@ -238,13 +253,13 @@ router.post('/qc/:itemId', enter, async (req, res, next) => {
     await t.query('UPDATE reference_materials SET start_date = $2 WHERE id = $1 AND start_date IS NULL', [lim.lot_id, date]);
     return r.rows[0].id;
   });
-  await audit(req, 'create', 'check', id, `${item.code} – ${item.name}, lô ${lim.lot_code}, ${Q.SESSION[k.session].toLowerCase()}: ${h.fmtNum(value)} ${item.unit || ''} → ${ev.grade}${ev.reasons.length ? ` (${ev.reasons.join('; ')})` : ''}; CL ${f(lim.cl)}, σ ${f(lim.sigma)}${press ? `; ${press.text} – vẫn đo vì: ${k.pressure_reason}` : ''}`);
-  const step = offStep(value, item.resolution) ? ` Lưu ý: ${h.fmtNum(value)} không đúng bậc đọc ${h.fmtNum(item.resolution)} của máy, kiểm tra lại số đã ghi.` : '';
+  await audit(req, 'create', 'check', id, `${item.code} – ${item.name}, lô ${lim.lot_code}, ${Q.SESSION[k.session].toLowerCase()}: ${s3 ? `${s3.map((x) => h.fmtNum(x)).join(' / ')}, trung vị ` : ''}${h.fmtNum(value)} ${item.unit || ''} → ${ev.grade}${ev.reasons.length ? ` (${ev.reasons.join('; ')})` : ''}; CL ${f(lim.cl)}, σ ${f(lim.sigma)}${press ? `; ${press.text} – vẫn đo vì: ${k.pressure_reason}` : ''}`);
+  const off = (s3 || [value]).find((x) => offStep(x, item.resolution)), step = off !== undefined ? ` Lưu ý: ${h.fmtNum(off)} không đúng bậc đọc ${h.fmtNum(item.resolution)} của máy, kiểm tra lại số đã ghi.` : '';
   if (ev.grade === 'K') {
     await torqueK(req, item, id, date);
     require('../notify').checkFail(req, id);
     flash(req, 'error', `KHÔNG ĐẠT (K). Ngừng sử dụng ${item.code}. Ghi hướng xử lý và gửi phiếu hành động khắc phục.${step}`);
-  } else if (ev.grade === 'C') flash(req, 'warning', `CẢNH BÁO (C). ${ev.needExtra ? `Đo thêm ${R.extra_n} mẫu QC trước khi đo mẫu thử.` : 'Ghi hướng xử lý cảnh báo xu hướng.'}${step}`);
+  } else if (ev.grade === 'C') flash(req, 'warning', `CẢNH BÁO (C). ${ev.needExtra ? `Đo thêm ${R.extra_n} ${s3 ? `lần, mỗi lần ${N_SPEC} mẫu QC,` : 'mẫu QC'} trước khi đo mẫu thử.` : 'Ghi hướng xử lý cảnh báo xu hướng.'}${step}`);
   else { flash(req, step ? 'warning' : 'success', `Đạt (Đ): ${h.fmtNum(value)} ${item.unit || ''}.${step}`); return res.redirect(`/qc/${item.id}`); }
   res.redirect(`/qc/results/${id}`);
 });
@@ -257,7 +272,7 @@ async function loadResult(id) {
   if (!/^\d+$/.test(String(id))) return null;
   const v = await db.one('SELECT check_item_id FROM check_values v JOIN checks k ON k.id = v.check_id WHERE v.check_id = $1 AND k.qc_grade IS NOT NULL LIMIT 1', [id]);
   if (!v) return null;
-  const item = await Q.loadItem(v.check_item_id) || await db.one("SELECT i.*, e.code, e.name AS eq_name, e.status AS eq_status FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id WHERE i.id = $1", [v.check_item_id]);
+  const item = await Q.loadItem(v.check_item_id) || await db.one(`${Q.ITEM} WHERE i.id = $1`, [v.check_item_id]);
   const rows = await Q.results(v.check_item_id);
   return { item, rows, k: rows.find((r) => r.id === Number(id)) };
 }
@@ -291,19 +306,20 @@ async function settle(t, k) {
 router.post('/qc/results/:id/extra', ...act(enter, async (req, res, d, stop, back) => {
   const { k, item } = d;
   if (k.pending !== 'extra') return stop('Kết quả này không cần đo thêm, hoặc đã nhập rồi.', 'info');
-  const xs = h.arr(req.body.v).map(strictNum);
-  const R = k.qc.rules;
+  const R = k.qc.rules, sets = item.is_p0 ? readSpecimens(h.arr(req.body.v), R.extra_n) : null;
+  if (sets && (sets.error || sets.some((x) => !x))) return stop(`Nhập đủ ${R.extra_n} lần, mỗi lần ${N_SPEC} mẫu thử là số.`);
+  const xs = sets ? sets.map((x) => x.v) : h.arr(req.body.v).map(strictNum);
   if (xs.length !== R.extra_n || xs.some((v) => v === null || Number.isNaN(v))) return stop(`Nhập đủ ${R.extra_n} kết quả là số.`);
   const r = X.resolveExtra({ extra: xs, CL: k.qc.CL, sigma: k.qc.sigma }, R);
   let verdict;
   await db.tx(async (t) => {
-    const up = await t.query('UPDATE checks SET qc_extra = $2 WHERE id = $1 AND qc_extra IS NULL RETURNING id', [k.id, JSON.stringify({ values: xs, at: new Date().toISOString(), by: req.user.full_name, text: r.text })]);
+    const up = await t.query('UPDATE checks SET qc_extra = $2 WHERE id = $1 AND qc_extra IS NULL RETURNING id', [k.id, JSON.stringify({ values: xs, ...(sets ? { sets: sets.map((x) => x.s) } : {}), at: new Date().toISOString(), by: req.user.full_name, text: r.text })]);
     if (!up.rows.length) return;
     k.qc_extra = { values: xs }; k.qc_grade = r.grade;
     verdict = await settle(t, k);
   });
   if (!verdict) return stop('Đã có người nhập kết quả đo thêm.', 'info');
-  await audit(req, 'update', 'check', k.id, `${item.code}: đo thêm QC ${xs.map((v) => h.fmtNum(v)).join('; ')} → ${r.grade === 'K' ? `K (${r.text})` : r.text}`);
+  await audit(req, 'update', 'check', k.id, `${item.code}: đo thêm QC ${xs.map((v, i) => `${h.fmtNum(v)}${sets ? ` [${sets[i].s.map((y) => h.fmtNum(y)).join(' / ')}]` : ''}`).join('; ')} → ${r.grade === 'K' ? `K (${r.text})` : r.text}`);
   if (r.grade === 'K') { await torqueK(req, item, k.id, k.date); require('../notify').checkFail(req, k.id); return stop(`${r.text} → KHÔNG ĐẠT (K). Ngừng sử dụng ${item.code}. Ghi hướng xử lý và gửi phiếu hành động khắc phục.`); }
   return stop(verdict === 'pass' ? 'C – đã xử lý. Được phép đo mẫu.' : 'Mẫu đo thêm đạt. Còn cảnh báo xu hướng: ghi hướng xử lý.', verdict === 'pass' ? 'success' : 'warning');
 }));

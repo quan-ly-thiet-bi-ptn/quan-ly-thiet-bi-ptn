@@ -5,6 +5,13 @@
   // Trình duyệt đánh số trang được ở lề giấy (Chrome, Edge 131 trở lên) → ẩn chân trang trong nội dung khi in.
   if ('CSSMarginRule' in window) document.documentElement.classList.add('has-page-foot');
 
+  // QF 16-25: phần E chỉ hiện khi loại kiểm tra là Ban đầu / Sau sửa chữa
+  var kindSel = document.getElementById('kind'), kindBox = document.querySelector('[data-show-kind]');
+  if (kindSel && kindBox) {
+    var showKind = function () { kindBox.hidden = kindBox.getAttribute('data-show-kind').split(' ').indexOf(kindSel.value) < 0; };
+    kindSel.addEventListener('change', showKind); showKind();
+  }
+
   // Menu trên điện thoại
   var sidebar = document.getElementById('sidebar');
   var toggle = document.querySelector('[data-sidebar-toggle]');

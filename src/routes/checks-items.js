@@ -9,7 +9,17 @@ const vnDate = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: h.TZ, year: 
 const CE = require('../check-eval');
 const { EN_ACTION } = require('../use-status');
 
+const P0 = require('../p0');
+const P0S = require('../p0-store');
+
 const router = express.Router();
+// Biên bản có trang riêng (QF 16-22, 16-23, 16-25) → đường dẫn, hoặc null.
+async function recordUrl(checkId) {
+  const r = await db.one("SELECT 'mooney' AS k FROM mooney_records WHERE check_id = $1 UNION ALL SELECT 'p0' FROM p0_records WHERE check_id = $1", [checkId]);
+  return r ? `/${r.k}/records/${checkId}` : null;
+}
+// Máy P0 không có hiệu chuẩn mômen.
+const enActions = (p0) => (p0 ? { remeasure: EN_ACTION.remeasure, stop: EN_ACTION.stop } : EN_ACTION);
 const FOLLOWUP = { repeat: 'Đo lặp lại (≥ 3 lần, lấy trung bình)', better_ref: 'Kiểm tra lại bằng chuẩn có U nhỏ hơn', manager_decision: 'PT.TB + Trưởng phòng quyết định' };
 const DECISION = { allow: 'Cho phép sử dụng', recheck: 'Kiểm tra lại', stop: 'Ngừng sử dụng – lập phiếu báo hư' };
 
@@ -52,13 +62,15 @@ async function formItems(eqId, scope) {
   const every = await CE.loadItems(db, eqId);
   const all = every.filter((x) => !CE.OWN_PAGE.includes(x.method)); // mẫu QC X-chart nhập ở /qc, QF 16-22 / 16-23 ở /mooney
   const sc = scopeOf(scope, all);
-  return { all, scope: sc, items: all.filter((x) => x.category === sc), qc: every.filter((x) => x.method === 'xchart'), mooney: every.some((x) => CE.MOONEY[x.method]) };
+  return { all, scope: sc, items: all.filter((x) => x.category === sc), qc: every.filter((x) => x.method === 'xchart'), mooney: every.some((x) => CE.MOONEY[x.method]), p0: every.some((x) => x.is_p0) };
 }
 
 async function renderItemsForm(req, res, status, eq, k, extra = {}) {
   const [refs, mats, f] = await Promise.all([referenceStandards(), activeMaterials(), formItems(eq.id, k.scope)]);
-  res.status(status).render('checks/form-items', {
-    title: 'Ghi kết quả kiểm tra', eq, k, refs, mats, items: f.items, all: f.all, scope: f.scope, qc: f.qc, mooney: f.mooney, CE, FOLLOWUP, EN_ACTION,
+  const day = /^\d{4}-\d{2}-\d{2}/.test(k.performed_local || '') ? k.performed_local.slice(0, 10) : h.todayVN();
+  const gate = f.p0 && f.items.some((x) => x.method === 'en') ? await P0S.gate(eq.id, day) : null;
+  res.status(status).render('checks/form-items', { p0: f.p0, gate, gateDay: day, EN_GUIDE: P0.EN_GUIDE,
+    title: 'Ghi kết quả kiểm tra', eq, k, refs, mats, items: f.items, all: f.all, scope: f.scope, qc: f.qc, mooney: f.mooney, CE, FOLLOWUP, EN_ACTION: enActions(f.p0),
     errors: extra.errors || {}, today: h.todayVN(),
     evald: extra.evald ? { overall: extra.evald.overall, blockers: extra.evald.blockers, byId: Object.fromEntries(extra.evald.results.map((r) => [r.item.id, publicResult(r)])) } : null,
   });
@@ -139,6 +151,7 @@ async function save(req, res) {
     notes: h.str(req.body.notes, 3000), followup: h.oneOf(req.body.followup, Object.keys(FOLLOWUP), ''), followup_note: h.str(req.body.followup_note, 500),
     en_action: h.oneOf(req.body.en_action, Object.keys(EN_ACTION), ''),
   };
+  k.gate_reason = h.str(req.body.gate_reason, 500);
   const ts = h.localInputToTs(k.performed_local);
   const { items, entries, checkDate, ev } = await evaluateRequest(req.body, eq);
   k.entries = entries;
@@ -153,6 +166,11 @@ async function save(req, res) {
   if (k.followup === 'manager_decision' && !k.followup_note && ev.overall === 'inconclusive') errors.followup_note = 'Ghi lý do / nội dung cần Trưởng phòng quyết định.';
   const enFail = filled.some((r) => r.item.method === 'en' && r.verdict === 'fail');
   if (enFail && !k.en_action) errors.en_action = 'En > 1 – chọn hướng xử lý (D7.2).';
+  const enP0 = filled.filter((r) => r.item.method === 'en' && r.item.is_p0);
+  if (enP0.length && k.en_action === 'torque_cal') errors.en_action = 'Máy P0: chọn Đo lại hoặc Ngừng sử dụng.';
+  const gate = enP0.length ? await P0S.gate(eq.id, checkDate) : null; // điểm 0, khe hở chưa Đạt → phải ghi lý do
+  if (gate && !k.gate_reason) errors.gate_reason = `${gate.text}. Làm và ghi kiểm tra hằng ngày trước, hoặc ghi lý do vẫn đo mẫu chuẩn.`;
+  if (gate) enP0.forEach((r) => { r.params.gate = { text: gate.text, reason: k.gate_reason }; });
   if (Object.keys(errors).length) return renderItemsForm(req, res, 400, eq, k, { errors, evald: ev });
 
   const result = ev.overall;
@@ -186,12 +204,12 @@ async function save(req, res) {
     return checkId;
   });
   const summary = filled.map((r) => `${r.item.name}: ${r.label}${r.row.error_value !== null ? ` (${r.item.method === 'en' ? 'En' : 'E'} = ${h.fmtNum(r.row.error_value)}${r.row.expanded_u !== null ? `, U = ${h.fmtNum(r.row.expanded_u)}` : ''})` : ''}`).join('; ');
-  await audit(req, 'create', 'check', id, `${eq.code}: ${h.labels.checkResult[result]} – ${summary}${enFail ? ` · En > 1: ${EN_ACTION[k.en_action]}` : ''}${nextDue ? ` · hạn kế tiếp ${h.fmtDate(nextDue)}` : ''}`.slice(0, 2000));
+  await audit(req, 'create', 'check', id, `${eq.code}: ${h.labels.checkResult[result]} – ${summary}${enFail ? ` · En > 1: ${EN_ACTION[k.en_action]}` : ''}${gate ? ` · ${gate.text} – vẫn đo vì: ${k.gate_reason}` : ''}${nextDue ? ` · hạn kế tiếp ${h.fmtDate(nextDue)}` : ''}`.slice(0, 2000));
   if (result === 'fail') {
     if (enFail && k.en_action === 'torque_cal') await require('../care').requestTorque(req, { equipmentId: eq.id, source: 'en', sourceId: id, eventDate: checkDate, reason: 'Mẫu chuẩn En > 1' });
     require('../notify').checkFail(req, id);
     if (enFail && k.en_action !== 'stop' && !filled.some((r) => r.item.method !== 'en' && r.verdict === 'fail')) {
-      flash(req, 'error', `${eq.code}: En > 1 – KHÔNG ĐẠT. Hướng xử lý: ${EN_ACTION[k.en_action]}. Máy bị khoá tới khi mẫu chuẩn này có kết quả En ≤ 1.`);
+      flash(req, 'error', `${eq.code}: En > 1 – KHÔNG ĐẠT. Hướng xử lý: ${EN_ACTION[k.en_action]}. Máy bị khoá tới khi mẫu chuẩn này có kết quả En ≤ 1.${enP0.length ? ` ${P0.EN_GUIDE}` : ''}`);
       return res.redirect(`/checks/${id}`);
     }
     flash(req, 'error', `${eq.code}: kết quả kiểm tra KHÔNG ĐẠT. Ngừng sử dụng thiết bị, lập phiếu báo hư và đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra Đạt gần nhất (ISO 17025 mục 7.10).`);
@@ -222,8 +240,10 @@ router.get('/checks/:id', async (req, res, next) => {
   const k = await loadCheck(req.params.id);
   if (!k) return next();
   if (k.qc_grade) return res.redirect(`/qc/results/${k.id}`);
-  if (await db.one('SELECT 1 AS x FROM mooney_records WHERE check_id = $1', [k.id])) return res.redirect(`/mooney/records/${k.id}`);
-  res.render('checks/show', { title: `Kiểm tra ${k.code} – ${h.fmtDateTime(k.performed_at)}`, k, CE, FOLLOWUP, DECISION, EN_ACTION });
+  const own = await recordUrl(k.id);
+  if (own) return res.redirect(own);
+  const p0en = k.values.some((v) => v.decision_rule === 'en') && await P0S.isP0(k.equipment_id);
+  res.render('checks/show', { enGuide: p0en ? P0.EN_GUIDE : null, gate: (k.values.find((v) => v.params && v.params.gate) || { params: {} }).params.gate || null, title: `Kiểm tra ${k.code} – ${h.fmtDateTime(k.performed_at)}`, k, CE, FOLLOWUP, DECISION, EN_ACTION });
 });
 
 // D6.3: TUR < 2 → Trưởng phòng phê duyệt (người duyệt, ngày, lý do) → tính lại từ ảnh chụp với w = U.
@@ -284,8 +304,7 @@ router.post('/checks/:id/decide', requirePerm('plan.approve'), async (req, res, 
     return res.redirect(`/maintenance/new?equipment_id=${k.equipment_id}&kind=incident&from_check=${k.id}`);
   }
   flash(req, 'success', `Đã ghi quyết định: ${DECISION[decision]}.`);
-  const mr = await db.one('SELECT 1 AS x FROM mooney_records WHERE check_id = $1', [k.id]);
-  res.redirect(mr ? `/mooney/records/${k.id}` : `/checks/${k.id}`);
+  res.redirect(await recordUrl(k.id) || `/checks/${k.id}`);
 });
 
 // Trạng thái sử dụng theo kết quả kiểm tra (D4.3): kết quả Không đạt / Không kết luận được còn mở
@@ -330,4 +349,4 @@ function openFromRows(rows) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { recomputeNextDue, newForm, save, hasItems, openCheckIssues, openCheckIssuesMany, openFromRows, loadCheck, FOLLOWUP, DECISION });
+Object.assign(module.exports, { recordUrl, recomputeNextDue, newForm, save, hasItems, openCheckIssues, openCheckIssuesMany, openFromRows, loadCheck, FOLLOWUP, DECISION });

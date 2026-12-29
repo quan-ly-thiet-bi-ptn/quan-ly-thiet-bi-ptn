@@ -271,6 +271,49 @@ async function seedPressure() {
   });
 }
 
+// Đợt 5: 6 máy đo độ dẻo nhanh vào nhóm P0/PRI, chỉ tiêu, việc hằng ngày, căn 1 mm (tạm), mẫu chuẩn B&D/6-26.
+// Chỉ điền ô đang trống; chỉ tiêu, việc, căn, mẫu chuẩn đã có thì giữ nguyên.
+async function seedP0() {
+  if (await done('dot5_p0')) return;
+  const P = require('./p0');
+  const today = h.todayVN();
+  await db.tx(async (t) => {
+    const q = async (sql, args) => (await t.query(sql, args)).rows;
+    const eq = await q(`SELECT id, code, category FROM equipment WHERE replace(upper(code), ' ', '') = ANY($1) AND status <> 'retired' ORDER BY ${h.eqOrder('')}`, [P.CODES]);
+    if (!eq.length) return; // chưa có thiết bị: lần khởi động sau làm lại
+    await q("INSERT INTO catalog_items (kind, name) SELECT 'category', $1::varchar WHERE NOT EXISTS (SELECT 1 FROM catalog_items WHERE kind = 'category' AND lower(name) = lower($1::varchar))", [P.CATEGORY]);
+    const M = P.MATERIAL, keys = Object.keys(M);
+    const mat = (await q('SELECT id FROM reference_materials WHERE lower(code) = lower($1)', [M.code]))[0]
+      || (await q(`INSERT INTO reference_materials (${keys.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`, keys.map((k) => M[k])))[0];
+    await q("INSERT INTO thickness_gauges (code, nominal_mm, actual_mm, is_provisional, purpose) SELECT 'CAN-1MM-01', 1.000, 1.000, TRUE, 'gap_cal' WHERE NOT EXISTS (SELECT 1 FROM thickness_gauges)");
+    const thermo = (await q("SELECT id FROM equipment WHERE replace(upper(code), ' ', '') = '06/TB' AND reference_standard AND status <> 'retired'"))[0];
+    const add = { items: 0, updated: 0, tasks: 0 };
+    for (const e of eq) {
+      if (!P.isP0Category(e.category)) await q('UPDATE equipment SET category = $2, updated_at = now() WHERE id = $1', [e.id, P.CATEGORY]);
+      await q("UPDATE equipment SET intermediate_check_form = replace(intermediate_check_form, 'QF 16-10', 'QF 16-24') WHERE id = $1 AND intermediate_check_form LIKE '%QF 16-10%'", [e.id]);
+      const items = await q('SELECT * FROM equipment_check_items WHERE equipment_id = $1 AND active ORDER BY seq, id', [e.id]);
+      let seq = Math.max(0, ...items.map((i) => i.seq || 0));
+      const insert = async (v) => { seq += 1; const k = Object.keys(v); await q(`INSERT INTO equipment_check_items (equipment_id, seq, source, ${k.join(', ')}) VALUES ($1, $2, 'Đợt 5', ${k.map((_, i) => `$${i + 3}`).join(', ')})`, [e.id, seq, ...k.map((x) => v[x])]); add.items += 1; };
+      // Mẫu QC: Lmin – Lmax → X-chart theo lô × máy.
+      const qc = items.find((i) => i.method === 'xchart') || items.find((i) => i.method === 'control_limits');
+      if (!qc) await insert({ group_code: '6a', name: 'Mẫu QC', category: 'routine', frequency: 'daily', form_code: 'QF 16-24', method: 'xchart', decision_rule: 'xchart', unit: P.UNIT, resolution: 0.1, notes: 'Giới hạn theo lô × máy, xem trang Mẫu QC (HD 19-01). Giá trị QC = trung vị 3 mẫu thử.' });
+      else { await q("UPDATE equipment_check_items SET method = 'xchart', decision_rule = 'xchart', category = 'routine', limit_text = NULL, form_code = 'QF 16-24', unit = COALESCE(unit, $2), resolution = COALESCE(resolution, 0.1), notes = COALESCE(notes, 'Giới hạn theo lô × máy, xem trang Mẫu QC (HD 19-01). Giá trị QC = trung vị 3 mẫu thử.'), updated_at = now() WHERE id = $1", [qc.id, P.UNIT]); add.updated += 1; }
+      const en = items.find((i) => i.method === 'en');
+      if (!en) await insert({ group_code: '6b', name: 'Mẫu chuẩn P0 (En ≤ 1)', category: 'periodic', frequency: 'weekly', form_code: 'QF 16-24', method: 'en', decision_rule: 'en', unit: P.UNIT, limit_text: 'En ≤ 1', u_lab: P.U_LAB, n_readings: P.N_SPEC, reference_material_id: mat.id });
+      else { await q("UPDATE equipment_check_items SET form_code = 'QF 16-24', unit = COALESCE(unit, $2), u_lab = COALESCE(u_lab, $3), n_readings = COALESCE(n_readings, $4), reference_material_id = COALESCE(reference_material_id, $5), updated_at = now() WHERE id = $1", [en.id, P.UNIT, P.U_LAB, P.N_SPEC, mat.id]); add.updated += 1; }
+      if (!items.some((i) => i.method === 'p0_periodic')) await insert({ name: 'Kiểm tra định kỳ: nhiệt độ mâm, thời gian, lực, độ dày', category: 'periodic', frequency: '6m', form_code: 'QF 16-25', method: 'p0_periodic', decision_rule: 'guarded', unit: '°C', nominal: 100, lower_limit: -1, upper_limit: 1, limit_mode: 'relative', limit_text: 'Giới hạn ghi ở đây là nhiệt độ mâm; các phần khác ở Cấu hình', reference_equipment_id: thermo ? thermo.id : null });
+      const n0 = Number((await q('SELECT COALESCE(MAX(seq), 0)::int AS s FROM maintenance_tasks WHERE equipment_id = $1', [e.id]))[0].s);
+      for (const [i, k] of P.TASKS.entries()) {
+        add.tasks += (await q(`INSERT INTO maintenance_tasks (equipment_id, name, frequency, input_kind, unit, seq, special, start_date)
+          SELECT $1::int, $2::varchar, 'ngay', $3, $4, $5, $6::varchar, $7 WHERE NOT EXISTS (SELECT 1 FROM maintenance_tasks WHERE equipment_id = $1::int AND (lower(name) = lower($2::varchar) OR special = $6::varchar)) RETURNING id`,
+        [e.id, k.name, k.input_kind || 'tick', k.unit || null, n0 + i + 1, k.special || null, today])).length;
+      }
+    }
+    await auditSys(t, `Đợt 5 – máy P0/PRI: ${eq.map((e) => e.code).join(', ')} vào nhóm "${P.CATEGORY}"; sửa ${add.updated}, thêm ${add.items} chỉ tiêu (X-chart, En, QF 16-25), ${add.tasks} việc hằng ngày; U_PTN = ${h.fmtNum(P.U_LAB)} P0; mẫu chuẩn ${M.code}; căn CAN-1MM-01 (tạm, chưa hiệu chuẩn).`);
+    await mark(t, 'dot5_p0', { ...add, before: Object.fromEntries(eq.map((e) => [e.id, e.category])) });
+  });
+}
+
 async function runMigrations() {
   await publicPageFields();
   await seedTemplates();
@@ -278,6 +321,7 @@ async function runMigrations() {
   await seedCatalogs();
   await markReferenceStandards();
   await seedPressure();
+  await seedP0();
 }
 
 module.exports = { runMigrations, parseInterval, splitMaker };

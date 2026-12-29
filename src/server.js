@@ -104,6 +104,7 @@ async function main() {
   app.use(require('./routes/care'));
   app.use(require('./routes/pressure'));
   app.use(require('./routes/mooney'));
+  app.use(require('./routes/p0'));
   app.use(require('./routes/catalogs'));
   app.use(require('./routes/plans'));
   app.use(require('./routes/labels'));

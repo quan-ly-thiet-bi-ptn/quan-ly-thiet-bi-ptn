@@ -1,0 +1,18 @@
+<%# Máy P0: điểm 0, hiệu chuẩn khe hở. Nhiều lần trong ngày, lần cuối quyết định. Biến: p0 (dayState), P0, e, enter, old, date %>
+<% const mayCancel = (c) => enter && (can('maintenance.write') || c.user_id === user.id), report = (c, text) => { %><a class="btn btn-sm mt-2" href="/maintenance/new?equipment_id=<%= e.id %>&kind=incident&from_p0=<%= c.id %>"><%= text %></a><% };
+   const done = (list, text) => list.forEach((c) => { %><div class="care-done"><strong class="mono"><%= text(c) %></strong> <span class="small muted"><%= c.by || '—' %>, <%= h.fmtDateTime(c.created_at) %></span><% if (c.note) { %> <span class="small"><%= c.note %></span><% } %>
+     <% if (mayCancel(c)) { %><details class="small"><summary>Ghi nhầm? Huỷ lần này</summary><form method="post" action="/care/p0/<%= c.id %>/cancel" class="care-cancel"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input name="reason" maxlength="500" required placeholder="Lý do huỷ" aria-label="Lý do huỷ"><button class="btn btn-sm" type="submit">Huỷ</button></form></details><% } %></div><% }); %>
+<input form="care-form" type="hidden" name="p0_seen" value="<%= p0.seen %>">
+<% if (p0.hasZero) { %><fieldset class="care-row"><legend>Điểm 0 với giấy vấn thuốc</legend>
+  <p class="cell-sub">Đạt khi máy hiện 0,0. <span class="badge no-dot tone-<%= P0.TONE[p0.zero] %>"><%= P0.ZERO_STATE[p0.zero] %></span></p>
+  <% done(p0.zeros, (c) => P0.fx(c.value)); %>
+  <% if (p0.zero === 'bad') { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>Không đo, báo Phụ trách thiết bị.</strong><% if (canOn('incident.create', e.id)) { %><br><% report(p0.zeros[p0.zeros.length - 1], 'Lập phiếu báo hư QF 16-07'); %><% } %></span></div><% } %>
+  <% if (enter) { %><div class="care-opts"><label for="p0_zero" class="small"><%= p0.zeros.length ? 'Kiểm tra lại, số đọc' : 'Số đọc' %></label><input form="care-form" id="p0_zero" class="mono care-num" name="p0_zero" value="<%= old('p0_zero') %>" inputmode="text" autocomplete="off"></div><% } else if (!p0.zeros.length) { %><p class="muted small">Chưa ghi.</p><% } %>
+</fieldset><% } %>
+<% if (p0.hasGap) { %><fieldset class="care-row"><legend>Hiệu chuẩn khe hở bằng căn 1 mm</legend>
+  <p class="cell-sub">Ngày kiểm tra căn hằng tuần: <a href="/p0/<%= e.id %>/gauge?date=<%= date %>">đo căn</a> trước, rồi mới hiệu chuẩn khe hở. <span class="badge no-dot tone-<%= P0.TONE[p0.gap] %>"><%= P0.GAP_STATE[p0.gap] %></span></p>
+  <% done(p0.gaps, (c) => P0.GAP[c.result]); %>
+  <% if (p0.gap === 'fail') { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong><%= P0.GAP_STATE.fail %>.</strong> Báo Phụ trách thiết bị.<% if (canOn('incident.create', e.id)) { %><br><% report(p0.gaps[p0.gaps.length - 1], 'Lập phiếu báo hư QF 16-07'); %><% } %></span></div><% } %>
+  <% if (enter) { const g = old('p0_gap'); %><% if (p0.gaps.length) { %><p class="small">Làm lại, ghi thêm:</p><% } %><div class="care-opts"><% Object.entries(P0.GAP).forEach(([k, l]) => { %><label class="care-opt<%= k === 'done' ? '' : ' is-bad' %>"><input form="care-form" type="radio" name="p0_gap" value="<%= k %>"<%= g === k ? ' checked' : '' %>> <span><%= l %></span></label><% }) %><label class="care-opt"><input form="care-form" type="radio" name="p0_gap" value=""<%= g ? '' : ' checked' %>> <span>Không ghi</span></label></div><% } else if (!p0.gaps.length) { %><p class="muted small">Chưa ghi.</p><% } %>
+</fieldset><% } %>
+<% if (enter && (p0.hasZero || p0.hasGap)) { %><input form="care-form" name="p0_note" value="<%= old('p0_note') %>" maxlength="500" placeholder="Ghi chú điểm 0, khe hở (không bắt buộc)" aria-label="Ghi chú điểm 0, khe hở" class="care-note"><% } %>

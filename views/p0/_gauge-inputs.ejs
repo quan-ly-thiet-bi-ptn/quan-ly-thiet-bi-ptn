@@ -1,0 +1,3 @@
+<%# Ô nhập điểm 0 và R₁–R₃. Biến: b, g, zKey, rKey, z2Key|null, label %>
+<% const c = (k, i) => String([].concat(b[`${k}_${g.id}`] ?? [])[i] ?? ''), box = (k, i, l) => { %><div class="field"><label for="<%= k %>_<%= g.id %>_<%= i %>"><%= l %></label><input id="<%= k %>_<%= g.id %>_<%= i %>" name="<%= k %>_<%= g.id %>" value="<%= c(k, i) %>" inputmode="decimal" class="mono" autocomplete="off" aria-label="<%= label %>: <%= l %>"></div><% }; %>
+<div class="p0-reads"><% box(zKey, 0, z2Key ? 'Z₁ (điểm 0 trước)' : 'Điểm 0'); for (let i = 0; i < 3; i += 1) box(rKey, i, ['R₁', 'R₂', 'R₃'][i]); if (z2Key) box(z2Key, 0, 'Z₂ (điểm 0 sau)'); %></div>

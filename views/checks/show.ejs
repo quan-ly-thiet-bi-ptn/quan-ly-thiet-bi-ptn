@@ -17,7 +17,8 @@
 <% } else if (k.result === 'fail') { %>
 <div class="alert alert-error" role="status"><%- icon('alert') %><span><strong>Không đạt</strong> – ngừng sử dụng, lập phiếu báo hư, đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra Đạt gần nhất (ISO 17025 mục 7.10). <a href="/maintenance/new?equipment_id=<%= k.equipment_id %>&kind=incident&from_check=<%= k.id %>">Lập phiếu báo hư</a></span></div>
 <% } %>
-<% if (k.en_action) { %><p>Mẫu chuẩn En &gt; 1. Hướng xử lý đã chọn: <strong><%= EN_ACTION[k.en_action] %></strong>.</p><% } %>
+<% if (k.en_action) { %><p>Mẫu chuẩn En &gt; 1. Hướng xử lý đã chọn: <strong><%= EN_ACTION[k.en_action] %></strong>.<% if (enGuide) { %> <%= enGuide %><% } %></p><% } %>
+<% if (gate) { %><p class="small"><%= gate.text %>. Lý do vẫn đo: <%= gate.reason %></p><% } %>
 <% if (k.decision) { %><p class="small">Quyết định của Trưởng phòng: <strong><%= DECISION[k.decision] %></strong> – <%= k.decided_by_name %>, <%= h.fmtDateTime(k.decided_at) %>.</p><% } %>
 <% if (k.low_tur_approved_at) { %><p class="small">TUR &lt; 2 đã được phê duyệt (w = U): <%= k.low_tur_by_name %>, <%= h.fmtDateTime(k.low_tur_approved_at) %> – <%= k.low_tur_reason %>.</p><% } %>
 

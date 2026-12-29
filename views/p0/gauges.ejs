@@ -1,0 +1,24 @@
+<%- include('../partials/top') %>
+<% const v = (k) => { const x = form[k]; return x === null || x === undefined ? '' : typeof x === 'number' ? h.fmtNum(x) : x; }; const mm = (x, d = 3) => (x === null ? '—' : P.fx(x, d)); const tam = form.is_provisional !== false; %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/p0">Máy P0/PRI</a> / Căn chuẩn</div><h1>Căn chuẩn độ dày</h1><p class="muted">Dùng chung cho mọi máy P0/PRI. Căn chưa có giấy chứng nhận thì dùng giá trị danh định, kết quả ghi "<%= P.PROVISIONAL %>".</p></div></div>
+<% if (error) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+<section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>Mã căn</th><th>Mục đích</th><th>Danh định (mm)</th><th>Giá trị thực (mm)</th><th>U, k = 2 (mm)</th><th>Giấy chứng nhận</th><th></th></tr></thead><tbody>
+<% gauges.forEach((g) => { const w = P.certWarn(g, today, R); %><tr class="<%= g.active ? '' : 'row-muted' %>"><td class="mono"><%= g.code %><% if (!g.active) { %><div class="cell-sub">Ngừng dùng</div><% } %></td><td><%= P.PURPOSE[g.purpose] %></td><td class="mono"><%= mm(g.nominal_mm) %></td><td class="mono"><%= g.is_provisional ? '—' : mm(g.actual_mm, 4) %></td><td class="mono"><%= g.u_mm === null ? '—' : h.fmtNum(g.u_mm) %><% if (g.u_mm > R.gauge_u_max) { %><div class="small warn-text">Lớn hơn <%= h.fmtNum(R.gauge_u_max) %></div><% } %></td>
+  <td><% if (g.is_provisional) { %><span class="badge no-dot tone-warning"><%= P.PROVISIONAL %></span><% } else { %><%= g.cert_no %>, <%= h.fmtDate(g.cert_date) %><div class="cell-sub">Hạn <%= h.fmtDate(g.cert_expiry) %></div><% if (w) { %><span class="badge no-dot tone-<%= w.late ? 'danger' : 'warning' %>"><%= w.late ? 'Hết hạn' : 'Sắp hết hạn' %></span><% } %><% } %></td>
+  <td><% if (can('catalog.manage')) { %><a class="btn btn-sm btn-ghost" href="/p0/gauges?edit=<%= g.id %>#form" aria-label="Sửa <%= g.code %>"><%- icon('edit', 16) %></a><% } %></td></tr><% }) %>
+</tbody></table></div></section>
+<% if (can('catalog.manage')) { %><section class="card mt-3" id="form"><h2 class="card-title"><%= form.id ? 'Sửa căn, nhập giấy chứng nhận' : 'Thêm căn' %></h2>
+<form method="post" action="/p0/gauges" novalidate><input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (form.id) { %><input type="hidden" name="gauge_id" value="<%= form.id %>"><% } %>
+  <div class="form-grid"><div class="field"><label for="code">Mã căn</label><input id="code" name="code" value="<%= v('code') %>" maxlength="60" required></div>
+  <div class="field"><label for="purpose">Mục đích</label><select id="purpose" name="purpose"><% Object.entries(P.PURPOSE).forEach(([k, l]) => { %><option value="<%= k %>"<%= form.purpose === k ? ' selected' : '' %>><%= l %></option><% }) %></select></div>
+  <div class="field"><label for="nominal_mm">Danh định (mm)</label><input id="nominal_mm" name="nominal_mm" value="<%= v('nominal_mm') %>" inputmode="decimal" class="mono" required></div>
+  <div class="field"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= v('notes') %>" maxlength="500"></div></div>
+  <fieldset class="form-section mt-3"><legend>Giấy chứng nhận hiệu chuẩn (bỏ trống nếu chưa có)</legend><div class="form-grid">
+  <div class="field"><label for="actual_mm">Giá trị thực (mm)</label><input id="actual_mm" name="actual_mm" value="<%= tam && typeof form.actual_mm === 'number' ? '' : v('actual_mm') %>" inputmode="decimal" class="mono"></div>
+  <div class="field"><label for="u_mm">U, k = 2 (mm)</label><input id="u_mm" name="u_mm" value="<%= v('u_mm') %>" inputmode="decimal" class="mono"></div>
+  <div class="field"><label for="cert_no">Số giấy chứng nhận</label><input id="cert_no" name="cert_no" value="<%= v('cert_no') %>" maxlength="120"></div>
+  <div class="field"><label for="cert_date">Ngày cấp</label><input id="cert_date" type="date" name="cert_date" value="<%= v('cert_date') %>"></div>
+  <div class="field"><label for="cert_expiry">Hạn hiệu chuẩn</label><input id="cert_expiry" type="date" name="cert_expiry" value="<%= v('cert_expiry') %>"><span class="help">Bỏ trống: 1 năm kể từ ngày cấp.</span></div></div></fieldset>
+  <label class="check mt-3"><input type="checkbox" name="active" value="1"<%= form.active ? ' checked' : '' %>> <span>Đang dùng</span></label>
+  <div class="form-actions"><% if (form.id) { %><a class="btn" href="/p0/gauges">Huỷ</a><% } %><button class="btn btn-primary" type="submit">Lưu</button></div></form></section><% } %>
+<%- include('../partials/bottom') %>

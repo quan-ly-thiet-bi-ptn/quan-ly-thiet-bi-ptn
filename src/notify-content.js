@@ -77,7 +77,7 @@ function buildAlert({ kind, code, name, location, date, by, detail, url, org }) 
   const heading = inc ? `Phiếu báo hư mới: ${code} – ${name}` : `Kết quả kiểm tra KHÔNG ĐẠT: ${code} – ${name}`;
   const e = h.esc;
   const rows = [['Thiết bị', `${code} – ${name}`], ['Vị trí', location || '—'], [inc ? 'Ngày báo' : 'Thời gian kiểm tra', date], [inc ? 'Người báo' : 'Người kiểm tra', by || '—'], [inc ? 'Nội dung' : 'Chỉ tiêu không đạt', detail || '—']];
-  const note = inc ? 'Vui lòng xem phiếu và xử lý.' : 'Ngừng sử dụng thiết bị, lập phiếu báo hư và đánh giá ảnh hưởng đến kết quả thử.';
+  const note = inc ? 'Vui lòng xem phiếu và xử lý.' : kind === 'gauge_before' ? 'Phụ trách thiết bị đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra căn Đạt gần nhất.' : 'Ngừng sử dụng thiết bị, lập phiếu báo hư và đánh giá ảnh hưởng đến kết quả thử.';
   const foot = `Email tự động từ phần mềm quản lý thiết bị${org ? ' – ' + org : ''}.`;
   return {
     subject: `[QLTB] ${heading}`.replace(/\s+/g, ' ').slice(0, 200),

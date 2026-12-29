@@ -8,6 +8,9 @@ const C = require('../care');
 const PS = require('../pressure-store');
 const CE = require('../check-eval');
 const { buildMonth } = require('../month-1610');
+const { buildMonth1624 } = require('../month-1624');
+const P0 = require('../p0');
+const P0S = require('../p0-store');
 const { renderChart } = require('../xchart-svg');
 const { requirePerm, flash, audit } = require('../middleware');
 
@@ -25,7 +28,7 @@ async function enOf(equipmentId, month) {
   return rows.map((r) => {
     const p = r.params || {}, i = p.input || {}, m = (p.meta && p.meta.material) || {};
     return { date: Q.vnDay(r.performed_at), material: m.code || r.name, certificate: r.certificate_no, expiry: day(m.expiry_date) || day(r.expiry_date), assigned: Number(i.assigned), U_ref: Number(i.U_ref), U_lab: Number(i.U_lab),
-      readings: CE.parseReadings(p.meta && p.meta.raw && p.meta.raw.readings, p.meta && p.meta.unit).values, measured: Number(r.measured), En: p.En === undefined || p.En === null ? null : Number(p.En), verdict: r.verdict, by: r.by, notes: [r.en_action && r.verdict !== 'pass' ? `Xử lý: ${A[r.en_action]}` : '', r.notes || ''].filter(Boolean).join('; ') };
+      readings: CE.parseReadings(p.meta && p.meta.raw && p.meta.raw.readings, p.meta && p.meta.unit).values, measured: Number(r.measured), En: p.En === undefined || p.En === null ? null : Number(p.En), verdict: r.verdict, by: r.by, notes: [r.en_action && r.verdict !== 'pass' ? `Xử lý: ${A[r.en_action]}` : '', p.gate ? `${p.gate.text.replace(/^Kiểm tra máy P0 trong ngày: /, 'Đo khi ')} – ${p.gate.reason}` : '', r.notes || ''].filter(Boolean).join('; ') };
   });
 }
 
@@ -44,7 +47,8 @@ async function load(item, month) {
   ]);
   const results = all.filter((r) => r.date.startsWith(month));
   const live = logs.map(C.fixLog);
-  const m = buildMonth({ month, results, en, tasks: tasks.map(C.fixTask), logs: live.filter((l) => !l.cancelled_at), idle: idle.map((x) => x.d), maint, torque, pressure: { limits: pLimits, checks: pChecks } });
+  const p0 = item.is_p0 ? await Promise.all([P0S.daily([item.equipment_id], from, to, { withCancelled: true }), P0S.gaugeChecks([item.equipment_id], from, to), P0S.recordsOf(item.equipment_id), P0S.rules()]) : null;
+  const m = (p0 ? buildMonth1624 : buildMonth)({ ...(p0 ? { daily: p0[0], gauges: p0[1], records: p0[2], R: p0[3] } : {}), month, results, en, tasks: tasks.map(C.fixTask), logs: live.filter((l) => !l.cancelled_at), idle: idle.map((x) => x.d), maint, torque, pressure: { limits: pLimits, checks: pChecks } });
   // Giới hạn đã dùng để đánh giá trong tháng; chưa có kết quả thì lấy giới hạn đang áp dụng.
   const used = new Set(results.map((r) => r.qc_limit_id));
   const shown = used.size ? limits.filter((l) => used.has(l.id)) : [...Q.currentByLot(limits.filter((l) => l.approved_at && Q.vnDay(l.approved_at) <= to)).values()].filter((l) => Q.lotUsable(l, to));
@@ -54,9 +58,17 @@ async function load(item, month) {
     const at = new Date(reviews[0].reviewed_at);
     const c = await db.one(`SELECT 1 AS x FROM checks WHERE equipment_id = $1 AND to_char(performed_at AT TIME ZONE '${h.TZ}', 'YYYY-MM') = $2
       AND GREATEST(created_at, handled_at, ca_submitted_at, ca_approved_at, cancelled_at) > $3 AND (qc_grade IS NOT NULL OR EXISTS (SELECT 1 FROM check_values v WHERE v.check_id = checks.id AND v.decision_rule = 'en')) LIMIT 1`, [item.equipment_id, month, reviews[0].reviewed_at]);
-    changed = !!c || [...logs, ...pChecks].some((l) => new Date(l.created_at) > at || (l.cancelled_at && new Date(l.cancelled_at) > at));
+    changed = !!c || [...logs, ...pChecks, ...(p0 ? [...p0[0], ...p0[1]] : [])].some((l) => [l.created_at, l.cancelled_at, l.impact_at].some((x) => x && new Date(x) > at));
   }
   return { results, limits: shown, m, reviews, changed, pending: results.filter((r) => r.pending).length };
+}
+
+// Phần đầu QF 16-24: căn chuẩn và mẫu chuẩn đã dùng trong tháng; chưa có thì lấy đang cấu hình.
+async function printP0(item, m, month) {
+  const used = (await P0S.gaugeChecks([item.equipment_id], `${month}-01`, h.addDays(`${shift(month, 1)}-01`, -1))).filter((c) => !c.cancelled_at).map((c) => c.gauge);
+  const gauges = used.length ? [...new Map(used.map((g) => [`${g.code}|${g.ref}|${g.provisional}`, g])).values()] : (await P0S.gauges({ activeOnly: true })).map(P0.snapGauge);
+  const it = await db.one("SELECT i.u_lab, m.code, m.assigned_value, m.uncertainty, m.expiry_date FROM equipment_check_items i LEFT JOIN reference_materials m ON m.id = i.reference_material_id WHERE i.equipment_id = $1 AND i.method = 'en' AND i.active ORDER BY i.seq, i.id LIMIT 1", [item.equipment_id]);
+  return { gauges, enItem: it, P0 };
 }
 
 router.get('/qc/:itemId/print', async (req, res, next) => {
@@ -66,7 +78,8 @@ router.get('/qc/:itemId/print', async (req, res, next) => {
   const [d, eq, R] = await Promise.all([load(item, month), db.one('SELECT * FROM equipment WHERE id = $1', [item.equipment_id]), Q.rules()]);
   const rules = (d.results.length && d.results[d.results.length - 1].qc.rules) || R;
   const svg = renderChart(d.results.map((r) => ({ value: r.value, grade: r.qc_grade, date: r.date, session: Q.SESSION[r.qc_session], lot: r.lot_code, CL: r.qc.CL, sigma: r.qc.sigma, tam: r.qc.status === 'tam', note: (r.qc.reasons || []).join('; ') })), rules, { unit: item.unit || '', title: `X-chart tháng ${month}` });
-  res.render('qc/print-1610', { item, eq, month, today, prev: shift(month, -1), next: shift(month, 1), R: rules, svg, X, Q, ...d });
+  const p0 = item.is_p0 ? await printP0(item, d.m, month) : {};
+  res.render(item.is_p0 ? 'qc/print-1624' : 'qc/print-1610', { ...p0, item, eq, month, today, prev: shift(month, -1), next: shift(month, 1), R: rules, svg, X, Q, ...d });
 });
 
 router.post('/qc/:itemId/review', requirePerm('check.manage'), async (req, res, next) => {
@@ -79,7 +92,7 @@ router.post('/qc/:itemId/review', requirePerm('check.manage'), async (req, res, 
   const d = await load(item, month);
   if (d.pending) { flash(req, 'error', `Chưa xác nhận được: còn ${d.pending} kết quả QC chưa xử lý xong trong tháng.`); return res.redirect(back); }
   const r = await db.one('INSERT INTO monthly_reviews (equipment_id, check_item_id, month, comment, reviewed_by) VALUES ($1, $2, $3, $4, $5) RETURNING id', [item.equipment_id, item.id, month, comment, req.user.id]);
-  await audit(req, 'approve', 'monthly_review', r.id, `${item.code} – ${item.name}: đã xem xét QF 16-10 tháng ${month.split('-').reverse().join('/')} – ${comment}`);
+  await audit(req, 'approve', 'monthly_review', r.id, `${item.code} – ${item.name}: đã xem xét ${item.is_p0 ? 'QF 16-24' : 'QF 16-10'} tháng ${month.split('-').reverse().join('/')} – ${comment}`);
   flash(req, 'success', `Đã ghi xem xét tháng ${month.split('-').reverse().join('/')}.`);
   res.redirect(back);
 });

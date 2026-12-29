@@ -36,8 +36,9 @@ router.get('/', async (req, res) => {
   const qcTodo = (await require('../qc').overview(today)).todo;
   const care = await require('../care').overview();
   const mooneyTodo = (await require('../mooney-store').overview()).todo;
+  const p0 = await require('../p0-store').overview();
   const pressureTrends = await require('../pressure-store').trends();
-  res.render('dashboard', { title: 'Tổng quan', pressureTrends, mooneyTodo, qcTodo, care, counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today, storage, fmtBytes: st.fmtBytes });
+  res.render('dashboard', { title: 'Tổng quan', p0, pressureTrends, mooneyTodo, qcTodo, care, counts, calOverdue, calSoon, maintDue, openIssues, active, byStatus, today, storage, fmtBytes: st.fmtBytes });
 });
 
 module.exports = router;

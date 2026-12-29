@@ -13,7 +13,7 @@ const router = express.Router();
 const admin = requirePerm('users.manage');
 
 // Dấu vân tay của mã nguồn tính toán: đổi khi có module nào đổi, kể cả khi không biết mã commit.
-const FILES = ['decision', 'xchart', 'xchart-svg', 'mooney', 'maint-tasks', 'pressure', 'month-1610', 'validation-cases'];
+const FILES = ['decision', 'xchart', 'xchart-svg', 'mooney', 'maint-tasks', 'pressure', 'p0', 'month-1610', 'month-1624', 'validation-cases'];
 const calcHash = crypto.createHash('sha1').update(FILES.map((f) => fs.readFileSync(path.join(__dirname, '..', `${f}.js`), 'utf8').replace(/\r\n/g, '\n')).join('\0')).digest('hex').slice(0, 10);
 const commit = (process.env.RENDER_GIT_COMMIT || '').slice(0, 7);
 const VERSION = `${pkg.version}${commit ? ` (${commit})` : ''}`;

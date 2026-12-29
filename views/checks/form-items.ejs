@@ -19,15 +19,16 @@
     <a class="btn btn-sm btn-ghost" href="/checks/new?equipment_id=<%= eq.id %>&legacy=1">Phiếu cũ (mẫu phiếu)</a>
   </div>
 </div>
-<% if ((hasPer && hasRou) || qc.length || mooney) { %>
+<% if ((hasPer && hasRou) || qc.length || mooney || p0) { %>
 <nav class="tabs mb-3" aria-label="Loại kiểm tra">
   <% qc.forEach((q) => { %><a href="/qc/<%= q.id %>"><%- icon('gauge', 16) %> <%= q.name %></a><% }) %>
   <% if (mooney) { %><a href="/mooney"><%- icon('gauge', 16) %> Mômen, nhiệt độ mâm</a><% } %>
+  <% if (p0) { %><a href="/p0"><%- icon('gauge', 16) %> Căn chuẩn, kiểm tra định kỳ</a><% } %>
   <% if (hasRou) { %>  <a href="?equipment_id=<%= eq.id %>&scope=routine" class="<%= scope === 'routine' ? 'is-active' : '' %>"<%- scope === 'routine' ? ' aria-current="page"' : '' %>><%- icon('clock', 16) %> Hằng ngày / mỗi lần sử dụng</a><% } %>
   <% if (hasPer) { %>  <a href="?equipment_id=<%= eq.id %>&scope=periodic" class="<%= scope === 'periodic' ? 'is-active' : '' %>"<%- scope === 'periodic' ? ' aria-current="page"' : '' %>><%- icon('calendar', 16) %> Giữa hai kỳ hiệu chuẩn</a><% } %>
 </nav>
 <% } %>
-<% if (errors.items) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.items %></span></div><% } else if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.followup || errors.followup_note || errors.en_action || errors.performed_local || 'Vui lòng kiểm tra lại.' %></span></div><% } %>
+<% if (errors.items) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.items %></span></div><% } else if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= errors.followup || errors.followup_note || errors.en_action || errors.gate_reason || errors.performed_local || 'Vui lòng kiểm tra lại.' %></span></div><% } %>
 
 <form class="card" method="post" action="/checks" novalidate data-items-form>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -37,8 +38,10 @@
   <div class="form-grid">
     <div class="field"><label for="performed_local">Thời gian</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= k.performed_local %>" required<%- inv('performed_local') %>><%- err('performed_local') %></div>
   </div>
-  <p class="help mt-2">Nhập số đo của các chỉ tiêu đã kiểm tra (chỉ tiêu để trống được bỏ qua). Có thể ghi kèm đơn vị (VD <span class="mono">20,0003 g</span>); đo lặp nhiều lần ngăn cách bằng dấu <span class="mono">;</span> – phần mềm lấy trung bình. Kết quả tính ngay khi nhập.</p>
+  <p class="help mt-2">Nhập số đo của các chỉ tiêu đã kiểm tra (chỉ tiêu để trống được bỏ qua). Có thể ghi kèm đơn vị (VD <span class="mono">20,0003 g</span>); đo lặp nhiều lần ngăn cách bằng dấu <span class="mono">;</span> – phần mềm lấy <%= p0 ? 'trung vị' : 'trung bình' %>. Kết quả tính ngay khi nhập.</p>
 
+  <% if (gate) { %><div class="alert alert-<%= gate.stop ? 'error' : 'warning' %> mt-3" role="alert"><%- icon('alert') %><span><strong><%= gate.text %>.</strong> <a href="/care/<%= eq.id %>?date=<%= gateDay %>">Ghi điểm 0, hiệu chuẩn khe hở trước khi đo</a>. Vẫn muốn lưu mẫu chuẩn thì ghi lý do.</span></div>
+  <div class="field"><label for="gate_reason">Lý do vẫn đo mẫu chuẩn</label><input id="gate_reason" name="gate_reason" value="<%= k.gate_reason || '' %>" maxlength="500"<%- inv('gate_reason') %>><%- err('gate_reason') %></div><% } %>
   <div class="check-items mt-3">
   <% items.forEach((it, i) => { const e = ent(it.id); const lim = CE.limitText(it); const noLim = !isNum(it.lower_limit) && !isNum(it.upper_limit);
        const qualitative = it.method === 'monitor' && noLim; const usesRef = ['indication', 'setpoint'].includes(it.method); const usesMat = ['en', 'control_limits'].includes(it.method) || (usesRef && (it.reference_material_id || !it.reference_equipment_id));
@@ -97,6 +100,7 @@
   <fieldset class="form-section mt-3" data-en-action<%= enBad || errors.en_action ? '' : ' hidden' %>>
     <legend>En &gt; 1: hướng xử lý</legend>
     <div class="field"><label for="en_action">Chọn <span class="req">*</span></label><select id="en_action" name="en_action"<%- inv('en_action') %>><option value="">— Chọn —</option><% Object.entries(EN_ACTION).forEach(([kk, l]) => { %><option value="<%= kk %>"<%= k.en_action === kk ? ' selected' : '' %>><%= l %></option><% }) %></select><%- err('en_action') %></div>
+    <% if (p0) { %><p><%= EN_GUIDE %></p><% } %>
     <p class="help">Trang QR báo đỏ tới khi mẫu chuẩn này có kết quả En ≤ 1.</p>
   </fieldset>
   <div class="form-grid mt-3">

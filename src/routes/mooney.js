@@ -5,7 +5,6 @@ const db = require('../db');
 const h = require('../helpers');
 const M = require('../mooney');
 const S = require('../mooney-store');
-const D = require('../decision');
 const CE = require('../check-eval');
 const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
 const { upload, saveFiles } = require('../services');
@@ -192,8 +191,7 @@ async function evalTemp(m, b) {
   else if (!ref.usable.ok) errors.push(`Chuẩn ${ref.equipment.code}: ${ref.usable.reason}`);
   else if (set !== null) {
     data.ref = S.calInfo(ref);
-    // GCN ghi riêng từng kênh thì lấy đúng dòng kênh 1 / kênh 2; ghi chung thì 1 số hiệu chính cho cả 2 kênh.
-    const ch = [1, 2].map((i) => { const own = ref.points.filter((p) => new RegExp(`kênh\\s*(số\\s*)?${i}(?!\\d)`, 'i').test(p.quantity || '')); return D.refCorrectionAt(CE.refPointsInUnit(own.length ? own : ref.points, it.unit || '°C').points, set, { mode: it.reference_mode || 'interpolate' }); });
+    const ch = S.channelCorrections(ref, it, set);
     const bad = ch.find((c) => !c.ok);
     if (bad) errors.push(`Chuẩn ${ref.equipment.code} tại ${f(set)} °C: ${bad.reason}`);
     else if (it.T === null) errors.push('Chỉ tiêu nhiệt độ mâm chưa có giới hạn.');

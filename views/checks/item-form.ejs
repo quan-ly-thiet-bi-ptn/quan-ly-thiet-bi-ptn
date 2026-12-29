@@ -30,7 +30,7 @@
 
   <fieldset class="form-section mt-4"><legend>Cách tính và giới hạn (D4.1, D4.2)</legend>
   <div class="form-grid">
-    <div class="field span-2"><label for="method">Cách tính</label><select id="method" name="method"><% Object.entries(CE.METHOD_LABEL).forEach(([k, l]) => { %><option value="<%= k %>"<%= sel('method', k) %>><%= l %></option><% }) %></select>
+    <div class="field span-2"><label for="method">Cách tính</label><select id="method" name="method"><% Object.entries(CE.METHOD_LABEL).forEach(([k, l]) => { if (CE.P0[k] && !isP0 && x.method !== k) return; %><option value="<%= k %>"<%= sel('method', k) %>><%= l %></option><% }) %></select>
       <span class="help">Tủ / lò / mâm nhiệt: “Điểm cài đặt”. Cân, máy đo tốc độ, pH, đồng hồ: “Sai số chỉ thị”.</span></div>
     <div class="field"><label for="decision_rule">Quy tắc quyết định</label><select id="decision_rule" name="decision_rule"<%- inv('decision_rule') %>><% Object.entries(CE.RULE_LABEL).forEach(([k, l]) => { %><option value="<%= k %>"<%= sel('decision_rule', k) %>><%= l %></option><% }) %></select><%- err('decision_rule') %>
       <span class="help">Phần mềm tự áp quy tắc chặt hơn theo TUR (D6.3) và cảnh báo. “Theo giá trị đọc” cần U₀ ≤ T/2 và Trưởng phòng duyệt mục 8.3 ở trang danh sách chỉ tiêu.</span></div>

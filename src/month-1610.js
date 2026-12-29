@@ -59,7 +59,7 @@ function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle 
   const mark = (l, d) => (l.value !== null && l.value !== undefined ? `${fx(l.value, d)}${l.status === 'abnormal' ? ' ✗' : ''}` : l.status === 'abnormal' ? '✗' : '✓');
   const daily = rowsOf('ngay').map((t) => {
     const ls = mlogs.filter((l) => l.task_id === t.id), d = decimals(ls.map((l) => l.value));
-    return { name: `${t.name}${t.unit ? ` (${t.unit})` : ''}`, cells: days.map((x) => { const l = x && ls.find((z) => z.log_date === x); return l ? { text: mark(l, Math.max(d, t.input_kind === 'so' ? 1 : 0)), bad: l.status === 'abnormal' } : { text: x && idleSet.has(x) ? '–' : '' }; }) };
+    return { special: t.special, name: `${t.name}${t.unit ? ` (${t.unit})` : ''}`, cells: days.map((x) => { const l = x && ls.find((z) => z.log_date === x); return l ? { text: mark(l, Math.max(d, t.input_kind === 'so' ? 1 : 0)), bad: l.status === 'abnormal' } : { text: x && idleSet.has(x) ? '–' : '' }; }) };
   });
   // Áp suất khí (máy Wallace) đứng đầu bảng việc hằng ngày.
   const pr = pressure ? require('./pressure').monthRows({ ...pressure, days, idle: idleSet }) : { rows: [], notes: [], abnormal: [] };
@@ -86,8 +86,8 @@ function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle 
   // Mục 6
   const tq = (src, id) => { const r = torque.find((t) => t.source === src && t.source_id === id && !t.withdrawn); return !r ? 'Không' : r.closed_at ? `Có – ${h.fmtDate(r.cal_date)}${r.close_ref ? `, ${r.close_ref}` : ''}` : `Có – CHƯA LÀM (hạn ${h.fmtDate(r.due_date)})`; };
   const jobs = [
-    ...mlogs.filter((l) => !['ngay', 'tuan'].includes(l.frequency)).map((l) => ({ d: l.log_date, text: `${l.task_name}${l.value !== null && l.value !== undefined ? `: ${h.fmtNum(l.value)} ${l.unit || ''}` : ''}${l.status === 'abnormal' ? ' – BẤT THƯỜNG' : ''}${l.note ? ` – ${l.note}` : ''}`, torque: tq('task', l.id), who: who.of(l.by) })),
-    ...maint.filter((x) => x.status === 'done' && inMonth(x.performed_date)).map((x) => ({ d: x.performed_date, text: `${h.labels.maintKind[x.kind]}: ${x.title}`, torque: tq('repair', x.id), who: x.performed_by || '' })),
+    ...mlogs.filter((l) => !['ngay', 'tuan'].includes(l.frequency)).map((l) => ({ d: l.log_date, text: `${l.task_name}${l.value !== null && l.value !== undefined ? `: ${h.fmtNum(l.value)} ${l.unit || ''}` : ''}${l.status === 'abnormal' ? ' – BẤT THƯỜNG' : ''}${l.note ? ` – ${l.note}` : ''}`, torque: tq('task', l.id), result: l.status === 'abnormal' ? 'Bất thường' : 'Bình thường', who: who.of(l.by) })),
+    ...maint.filter((x) => x.status === 'done' && inMonth(x.performed_date)).map((x) => ({ d: x.performed_date, text: `${h.labels.maintKind[x.kind]}: ${x.title}`, torque: tq('repair', x.id), result: h.labels.maintStatus[x.status], who: x.performed_by || '' })),
   ].sort((a, b) => a.d.localeCompare(b.d)).map((x) => ({ ...x, date: dm(x.d) }));
 
   // Mục 7
@@ -99,7 +99,7 @@ function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle 
     ...results.filter((r) => r.qc_grade === 'K').map((r) => `${dm(r.date)}: mẫu QC Không đạt (K)`),
     ...ens.filter((r) => r.verdict !== 'pass').map((r) => `${dm(r.date)}: ${r.material} En = ${fx(r.En, 2)}`),
   ];
-  return { days, nDays, grid, stats, daily, dailyWho, pressureNotes: pr.notes, weekly, enMax, weeklyWho, enRows, enInfo, uLab, nRead, jobs, abnormal, hasIdle: days.some((d) => d && idleSet.has(d)), legend: who.legend };
+  return { days, nDays, grid, stats, daily, dailyWho, pressureNotes: pr.notes, weekly, enMax, weeklyWho, enRows, enInfo, uLab, nRead, jobs, abnormal, hasIdle: days.some((d) => d && idleSet.has(d)), who, legend: who.legend };
 }
 
 module.exports = { buildMonth, weekOf, initialsMap, fx };

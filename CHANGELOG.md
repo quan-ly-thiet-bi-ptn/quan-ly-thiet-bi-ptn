@@ -2,6 +2,28 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 5 – Máy đo độ dẻo nhanh P0/PRI, HD 16-12 (29/12/2026)
+
+### Thay đổi CSDL
+Chạy lại nhiều lần an toàn: 4 bảng `thickness_gauges`, `p0_daily_checks`, `p0_gauge_checks`, `p0_records` (đều có trong bản sao lưu), cột `maintenance_tasks.special`, cách tính `p0_periodic`. Lần khởi động đầu: 90, 92, 155, 160, 162, 172/TB vào nhóm "Máy đo độ dẻo nhanh (P0/PRI)"; mẫu QC chuyển từ Lmin–Lmax sang X-chart; U_PTN = 1,4255 P0; mẫu chuẩn B&D/6-26; căn CAN-1MM-01 (tạm); 5 việc hằng ngày mỗi máy; biểu mẫu QF 16-24, QF 16-25. Đường lùi: `db/rollback/2026-12-29-dot-5.sql`.
+
+### Đã làm
+- **Trang Máy P0/PRI** (Kiểm tra thiết bị → Máy P0/PRI): tình trạng hôm nay, căn và mẫu chuẩn tuần này, hạn QF 16-25, việc cần làm.
+- **Mẫu QC**: nhập 3 mẫu thử, giá trị QC là trung vị. Cảnh báo (C) ngoài ±2σ: đo thêm 2 lần, mỗi lần 3 mẫu, lưu riêng.
+- **Hằng ngày**: điểm 0 nhập số; hiệu chuẩn khe hở "Hoàn tất" hoặc H:P1, H:P2, H:P3, ghi được nhiều lần. Chưa Đạt mà vẫn lưu mẫu QC hoặc mẫu chuẩn thì phải ghi lý do.
+- **Căn hằng tuần**: đo trước hiệu chuẩn khe hở; Không đạt thì đo lại sau hiệu chuẩn và báo PT.TB đánh giá ảnh hưởng. Sau vẫn Không đạt thì máy chuyển "Hỏng / chờ sửa". Trước Không đạt từ 2 lần trong 3 tháng thì báo ở Tổng quan.
+- **QF 16-25**: nhiệt độ 2 mâm, thời gian, lực (không bắt buộc), độ dày, kích thước mâm (Ban đầu, Sau sửa chữa). Trưởng phòng duyệt trên phần mềm.
+- **Căn chuẩn độ dày**: thêm căn, đổi mã, nhập giấy chứng nhận. Nhắc trước hạn 30 ngày; giấy hết hạn thì không cho đo.
+- **Bản in** QF 16-24 (A4 ngang), QF 16-25 (A4 đứng, 1 trang). **Cấu hình**: giới hạn P0/PRI và U_PTN.
+- **Xác nhận tính toán**: thêm ca 13–16. Cần bấm "Ghi nhận" lại.
+
+### Cần biết
+- Mỗi máy phải có 10 kết quả QC ban đầu (mỗi kết quả 3 mẫu) và PT.TB duyệt giới hạn thì mới nhập QC hằng ngày được.
+- Kết quả đã lưu giữ giá trị căn lúc đo và nhãn "Tạm". Giấy chứng nhận chỉ áp dụng cho lần đo sau (PTN chốt 29/12/2026).
+- Máy "Hỏng / chờ sửa" chỉ dùng lại qua QF 16-08, sau khi có kết quả Đạt mới.
+- Phần A của QF 16-25 trên phần mềm có 2 mâm, mỗi mâm 6 lần đọc. Mẫu Word mới có 1 bảng 5 cột và kết luận chung thiếu ô "Không kết luận được": cần sửa mẫu Word cho khớp.
+- Chưa có biên bản QF 16-25 nào thì phần mềm chỉ nhắc, không khoá máy.
+
 ## Tem thiết bị dùng lâu dài
 
 - Mẫu tem mặc định đổi theo tệp "Tem QR thiet bi 2026": mã, tên Việt/Anh, năm đưa vào sử dụng, mục đích, chu kỳ HC, chu kỳ BT, người kiểm soát, dòng trống ghi tay số hiệu chính. Không in ngày hay trạng thái, nên không phải in lại sau mỗi lần hiệu chuẩn; hạn và trạng thái xem khi quét QR.

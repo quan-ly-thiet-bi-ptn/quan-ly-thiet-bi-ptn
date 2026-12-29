@@ -92,6 +92,35 @@ const CASES = [
       same('Nhập 35 bar: không lưu', lo('35').rows.length === 0 && lo('35').errors.length === 1, true), same('148/TB (không có giới hạn): không có ô nhập', enter('bar', { pf_lower: '3,5' }, []).rows.length, 0),
       same('3 lần Cảnh báo trong 7 ngày', P.adjustCount(three, '2026-03-08') >= P.TREND.count, true), same('Lần đầu đã quá 7 ngày: chưa cảnh báo', P.adjustCount(three, '2026-03-09') >= P.TREND.count, false), same('Đơn vị psi, mâm trên 75', S[up('75', '', 'psi').st('upper')], 'Đạt')];
   } },
+  // Đợt 5 – máy đo độ dẻo nhanh P0/PRI. Số trong ngoặc: ca ở mục 6 của yêu cầu Đợt 5.
+  { id: 13, name: 'P0: trung vị mẫu QC và mẫu chuẩn B&D/6-26 (Đợt 5, ca 1, 6–9)', run() {
+    const P = require('./p0'), CE = require('./check-eval'), M = { ...P.MATERIAL, id: 1, active: true };
+    const en = (t, date = '2026-12-30') => CE.evaluateItem({ id: 1, name: 'Mẫu chuẩn', method: 'en', decision_rule: 'en', unit: P.UNIT, u_lab: P.U_LAB, n_readings: 3, is_p0: true }, { readings: t }, { material: M, materialUsable: CE.materialUsable(M, date) });
+    const a = en('34,5; 35,0; 34,0'), b = en('35,7; 35,2; 36,0'), c = en('36,8; 37,0; 36,1');
+    return [near('QC 45,0 / 46,5 / 45,5: trung vị', P.median([45, 46.5, 45.5]), 45.5, 1), near('Mẫu chuẩn 34,5 / 35,0 / 34,0: x', a.row.measured, 34.5, 1), near('√(U_PTN² + U_chuẩn²)', Math.hypot(P.U_LAB, M.uncertainty), 1.9293, 4), near('x = 34,5: En', a.params.En, 0.36, 2), same('x = 34,5', a.verdict, 'pass'),
+      near('x = 35,7: En', b.params.En, 0.98, 2), same('x = 35,7', b.verdict, 'pass'), near('x = 36,8: En', c.params.En, 1.55, 2), same('x = 36,8', c.verdict, 'fail'), same('Ngày 08/02/2027: dùng được lô B&D/6-26', CE.materialUsable(M, '2027-02-08').ok, true), same('Ngày 09/02/2027: dùng được lô B&D/6-26', CE.materialUsable(M, '2027-02-09').ok, false)];
+  } },
+  { id: 14, name: 'P0: căn chuẩn độ dày hằng tuần (Đợt 5, ca 2–4, 16, 17)', run() {
+    const P = require('./p0'), tam = P.snapGauge({ id: 1, code: 'CAN-1MM-01', nominal_mm: 1, actual_mm: 1, is_provisional: true }), gcn = P.snapGauge({ id: 1, code: 'CAN-1MM-01', nominal_mm: 1, actual_mm: 1.002, u_mm: 0.002, is_provisional: false });
+    const w = (R, after, gauge = tam) => P.evaluateWeekly({ gauge, before: { zero: 0, R }, after }), ok = [100, 100.5, 100], a = w(ok), b = w([101.5, 101, 101.5]), b2 = w([101.5, 101, 101.5], { zero: 0, R: ok }), c = w([99.5, 100.5, 101]), g = w(ok, null, gcn);
+    const bad = (date) => ({ date, before: { verdict: 'fail' } }), T = (ds) => P.inTrend(ds.map(bad), '2026-12-30') >= P.RULES.trend_n;
+    return [near('100,0 / 100,5 / 100,0: R̄ (mm)', a.before.mean, 1.0017, 4), near('E (mm)', a.before.E, 0.0017, 4), near('ΔR (mm)', a.before.dR, 0.005, 3), same('Kết luận', a.verdict, 'pass'), same('Căn chưa hiệu chuẩn: ghi "Tạm"', tam.provisional, true),
+      near('101,5 / 101,0 / 101,5: R̄ (mm)', b.before.mean, 1.0133, 4), near('E (mm)', b.before.E, 0.0133, 4), same('Phần Trước', b.before.verdict, 'fail'), same('Bắt buộc nhập phần Sau', b.needAfter && b.verdict === null, true), same('Sau Đạt: báo PT.TB', b2.notify, true), same('Sau Đạt: kết luận', b2.verdict, 'pass'), same('Sau vẫn Không đạt: ngừng sử dụng máy', w([101.5, 101, 101.5], { zero: 0, R: [102, 102, 102] }).stop, true),
+      near('99,5 / 100,5 / 101,0: E (mm)', c.before.E, 0.0033, 4), near('ΔR (mm)', c.before.dR, 0.015, 3), same('Phần Trước (ΔR)', c.before.verdict, 'fail'), same('2 lần Trước Không đạt trong 3 tháng: cảnh báo', T(['2026-10-05', '2026-12-28']), true), same('Lần đầu đã quá 3 tháng: cảnh báo', T(['2026-09-28', '2026-12-28']), false),
+      near('Có GCN, giá trị thực 1,002: E (mm)', g.before.E, -0.0003, 4), same('Có GCN: kết luận', g.verdict, 'pass'), same('Có GCN: ghi "Tạm"', gcn.provisional, false)];
+  } },
+  { id: 15, name: 'P0: điểm 0 và hiệu chuẩn khe hở hằng ngày (Đợt 5, ca 10, 11)', run() {
+    const P = require('./p0'), gap = (...r) => P.gapState(r.map((result) => ({ result }))), z = (...v) => P.zeroState(v.map((value) => ({ value })));
+    return [same('H:P2, H:P2', P.GAP_STATE[gap('H:P2', 'H:P2')], 'Không đạt – không đo mẫu'), same('H:P2, H:P2: lưu mẫu QC phải ghi lý do', !!P.gateText({ gap: gap('H:P2', 'H:P2'), zero: 'ok' }), true), same('H:P2, Hoàn tất', P.GAP_STATE[gap('H:P2', 'done')], 'Hoàn tất'), same('Một lần lỗi', P.GAP_STATE[gap('H:P1')], 'Lỗi, làm lại'),
+      same('Hoàn tất, điểm 0 = 0,0: lưu mẫu QC phải ghi lý do', !!P.gateText({ gap: gap('done'), zero: z(0) }), false), same('Điểm 0 = 0,3', P.ZERO_STATE[z(0.3)], 'Không đo, báo Phụ trách thiết bị'), same('Điểm 0 = 0,0', P.ZERO_STATE[z(0)], 'Đạt')];
+  } },
+  { id: 16, name: 'P0: biên bản định kỳ QF 16-25 (Đợt 5, ca 5, 12–15)', run() {
+    const P = require('./p0'), rows = (mx) => [100, 100.1, 100, mx, 100, 99.9].map((read, i) => ({ t: i * 2, read, shown: null })), t = (mx) => P.evaluateTemp({ U: 0.2, corr: [0, 0], top: rows(mx), bottom: rows(100) });
+    const gauge = P.snapGauge({ code: 'CAN-1MM-01', nominal_mm: 1, actual_mm: 1, is_provisional: true }), d = (zero2) => P.evaluateThickness([{ gauge, before: { zero: 0, R: [100, 100.5, 100], zero2 }, after: null }]).verdict, s = (x) => P.evaluateTime({ heat: [15, 15, 15], press: [x, x, x] }).verdict;
+    return [near('U = 0,2: cận trên (°C)', t(100).hi, 100.8, 1), same('Nhiệt độ cao nhất 100,6', t(100.6).verdict, 'pass'), same('Cao nhất 101,0', t(101).verdict, 'inconclusive'), same('Cao nhất 101,3', t(101.3).verdict, 'fail'), same('Thời gian nén trung bình 15,3 s', s(15.3), 'pass'), same('Thời gian nén trung bình 15,6 s', s(15.6), 'fail'),
+      same('Độ dày, Z₂ = 0,0', d(0), 'pass'), same('Độ dày, Z₂ = 0,2', d(0.2), 'fail'), same('Lực 100,5 N, U = 0,3 N', P.evaluateForce({ xs: [100.5, 100.5, 100.5], U: 0.3 }).verdict, 'pass'), same('Lực 101,0 N, U = 0,3 N', P.evaluateForce({ xs: [101, 101, 101], U: 0.3 }).verdict, 'inconclusive'),
+      same('Đường kính 10,02 mm (đúng biên)', P.evaluateInitial({ dia: 10.02, surface: 'pass', cutter: 'pass' }).verdict, 'pass'), same('Một phần Không đạt: kết luận chung', P.overall({ a: { verdict: 'pass' }, b: { verdict: 'inconclusive' }, c: { verdict: 'fail' } }), 'fail'), same('Có phần Không kết luận được', P.overall({ a: { verdict: 'pass' }, b: { verdict: 'inconclusive' }, c: null }), 'inconclusive')];
+  } },
 ];
 
 module.exports = { CASES, INITIAL, DAILY };

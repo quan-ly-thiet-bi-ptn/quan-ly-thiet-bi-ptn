@@ -487,7 +487,7 @@ ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS start_date DATE;       
 ALTER TABLE reference_materials ADD COLUMN IF NOT EXISTS test_condition VARCHAR(200);
 
 ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_method_check;
-ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart', 'torque', 'torque_sw', 'speed', 'plate_temp')); -- nới thêm ở Đợt 4c
+ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart', 'torque', 'torque_sw', 'speed', 'plate_temp', 'p0_periodic')); -- nới thêm ở Đợt 4c, Đợt 5
 ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_decision_rule_check;
 ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_decision_rule_check CHECK (decision_rule IN ('simple', 'guarded', 'monitor', 'en', 'control_limits', 'xchart', 'reading_simple'));
 ALTER TABLE equipment_check_items ADD COLUMN IF NOT EXISTS n_readings INTEGER;           -- số lần đo bắt buộc mỗi lần kiểm tra
@@ -633,7 +633,7 @@ CREATE INDEX IF NOT EXISTS idx_monthly_reviews ON monthly_reviews (check_item_id
 -- ===== Đợt 4c (26/12/2026) – D7.5, D7.6: hiệu chuẩn mômen, tốc độ rôto (QF 16-22), nhiệt độ mâm (QF 16-23) =====
 -- Chỉ THÊM bảng, thêm cột, nới ràng buộc cách tính. Hướng rollback: db/rollback/2026-12-26-dot-4c.sql.
 ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_method_check;
-ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart', 'torque', 'torque_sw', 'speed', 'plate_temp'));
+ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart', 'torque', 'torque_sw', 'speed', 'plate_temp', 'p0_periodic'));
 
 -- Bộ gá hiệu chuẩn mômen: 2 quả cân lấy khối lượng từ GCN của thiết bị quả cân (đúng dòng PC-1, PC-2) + tang.
 CREATE TABLE IF NOT EXISTS mooney_kits (
@@ -743,3 +743,82 @@ CREATE TABLE IF NOT EXISTS pressure_checks (
 );
 CREATE INDEX IF NOT EXISTS idx_pressure_checks ON pressure_checks (equipment_id, check_date);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_pressure_checks_day ON pressure_checks (equipment_id, check_date, position, is_after_adjust) WHERE cancelled_at IS NULL;
+
+-- ===== Đợt 5 – Máy đo độ dẻo nhanh P0/PRI (HD 16-12, QF 16-24, QF 16-25; 29/12/2026) =====
+-- Chỉ THÊM bảng, thêm cột, nới ràng buộc cách tính. Hướng rollback: db/rollback/2026-12-29-dot-5.sql.
+ALTER TABLE equipment_check_items DROP CONSTRAINT IF EXISTS equipment_check_items_method_check;
+ALTER TABLE equipment_check_items ADD CONSTRAINT equipment_check_items_method_check CHECK (method IN ('indication', 'setpoint', 'monitor', 'en', 'control_limits', 'xchart', 'torque', 'torque_sw', 'speed', 'plate_temp', 'p0_periodic'));
+ALTER TABLE maintenance_tasks ADD COLUMN IF NOT EXISTS special VARCHAR(10) CHECK (special IN ('p0_zero', 'p0_gap')); -- nhập ở khối riêng: điểm 0, hiệu chuẩn khe hở
+
+-- Căn chuẩn độ dày, dùng chung cho mọi máy P0. Chưa có giấy chứng nhận: is_provisional, dùng giá trị danh định.
+CREATE TABLE IF NOT EXISTS thickness_gauges (
+  id              SERIAL PRIMARY KEY,
+  code            VARCHAR(60) NOT NULL,
+  nominal_mm      NUMERIC NOT NULL CHECK (nominal_mm > 0),
+  actual_mm       NUMERIC NOT NULL CHECK (actual_mm > 0),
+  u_mm            NUMERIC CHECK (u_mm > 0),          -- U (k = 2)
+  cert_no         VARCHAR(120),
+  cert_date       DATE,
+  cert_expiry     DATE,
+  is_provisional  BOOLEAN NOT NULL DEFAULT TRUE,
+  purpose         VARCHAR(12) NOT NULL CHECK (purpose IN ('gap_cal', 'range_check')),
+  active          BOOLEAN NOT NULL DEFAULT TRUE,
+  notes           VARCHAR(500),
+  created_by      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (is_provisional OR (u_mm IS NOT NULL AND cert_no IS NOT NULL AND cert_date IS NOT NULL AND cert_expiry IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_thickness_gauges_code ON thickness_gauges (lower(code));
+
+-- Điểm 0 và hiệu chuẩn khe hở hằng ngày: nhiều lần mỗi ngày. Không sửa, không xoá – ghi nhầm thì huỷ có lý do.
+CREATE TABLE IF NOT EXISTS p0_daily_checks (
+  id             SERIAL PRIMARY KEY,
+  equipment_id   INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  check_date     DATE NOT NULL,
+  kind           VARCHAR(4) NOT NULL CHECK (kind IN ('zero', 'gap')),
+  value          NUMERIC,
+  result         VARCHAR(5) CHECK (result IN ('done', 'H:P1', 'H:P2', 'H:P3')),
+  note           VARCHAR(500),
+  user_id        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cancelled_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancelled_at   TIMESTAMPTZ,
+  cancel_reason  VARCHAR(500),
+  CHECK ((kind = 'zero' AND value IS NOT NULL AND result IS NULL) OR (kind = 'gap' AND value IS NULL AND result IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_p0_daily ON p0_daily_checks (equipment_id, check_date);
+
+-- Kiểm tra độ dày bằng căn hằng tuần (QF 16-24 mục 4). gauge, before, after: ảnh chụp căn, số đọc và kết quả lúc ghi.
+CREATE TABLE IF NOT EXISTS p0_gauge_checks (
+  id              SERIAL PRIMARY KEY,
+  equipment_id    INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  check_date      DATE NOT NULL,
+  gauge_id        INTEGER NOT NULL REFERENCES thickness_gauges(id),
+  gauge           JSONB NOT NULL,
+  before          JSONB NOT NULL,
+  after           JSONB,
+  result          VARCHAR(4) NOT NULL CHECK (result IN ('pass', 'fail')),
+  order_reason    VARCHAR(500),      -- đo sau khi đã hiệu chuẩn khe hở trong ngày
+  notes           VARCHAR(500),
+  impact_comment  VARCHAR(2000),     -- PT.TB đánh giá ảnh hưởng khi phần "Trước" Không đạt
+  impact_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  impact_at       TIMESTAMPTZ,
+  user_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cancelled_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cancelled_at    TIMESTAMPTZ,
+  cancel_reason   VARCHAR(500)
+);
+CREATE INDEX IF NOT EXISTS idx_p0_gauge_checks ON p0_gauge_checks (equipment_id, check_date);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_p0_gauge_checks_day ON p0_gauge_checks (equipment_id, check_date, gauge_id) WHERE cancelled_at IS NULL;
+
+-- Biên bản QF 16-25. Kết quả chung nằm ở checks / check_values. Không sửa, không xoá: nhập nhầm thì Trưởng phòng huỷ có lý do.
+CREATE TABLE IF NOT EXISTS p0_records (
+  check_id      INTEGER PRIMARY KEY REFERENCES checks(id) ON DELETE CASCADE,
+  kind          VARCHAR(10) NOT NULL CHECK (kind IN ('periodic', 'initial', 'repair', 'adhoc')),
+  data          JSONB NOT NULL,
+  approved_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at   TIMESTAMPTZ,
+  approve_note  VARCHAR(500)
+);

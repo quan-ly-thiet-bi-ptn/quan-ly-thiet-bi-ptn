@@ -10,10 +10,12 @@ const fmt = (v) => (isNum(v) ? String(Math.round(v * 1e6) / 1e6).replace('.', ',
 
 const FREQ_LABEL = { each_use: 'Mỗi lần sử dụng', daily: 'Hằng ngày', weekly: '1 tuần', monthly: '1 tháng', '3m': '3 tháng', '6m': '6 tháng', '12m': '12 tháng', procedure: 'Theo HD' };
 const METHOD_LABEL = { indication: 'Sai số chỉ thị (E = x_chỉ thị − x_ref)', setpoint: 'Điểm cài đặt (E = x_ref − cài đặt)', monitor: 'Theo dõi (không tính U)', en: 'Mẫu chuẩn – En', control_limits: 'Mẫu QC – giới hạn kiểm soát Lmin–Lmax', xchart: 'Mẫu QC – X-chart (HD 19-01)',
-  torque: 'Mooney – mômen bằng quả cân (QF 16-22)', torque_sw: 'Mooney – mômen bằng phần mềm hãng (QF 16-22)', speed: 'Mooney – tốc độ rôto (QF 16-22)', plate_temp: 'Mooney – nhiệt độ mâm (QF 16-23)' };
+  torque: 'Mooney – mômen bằng quả cân (QF 16-22)', torque_sw: 'Mooney – mômen bằng phần mềm hãng (QF 16-22)', speed: 'Mooney – tốc độ rôto (QF 16-22)', plate_temp: 'Mooney – nhiệt độ mâm (QF 16-23)',
+  p0_periodic: 'Máy P0 – kiểm tra định kỳ (QF 16-25)' };
 // Chỉ tiêu nhập ở trang riêng, không vào phiếu kiểm tra chung.
 const MOONEY = { torque: 'reading_simple', torque_sw: 'simple', speed: 'simple', plate_temp: 'guarded' };
-const OWN_PAGE = ['xchart', ...Object.keys(MOONEY)];
+const P0 = { p0_periodic: 'guarded' };
+const OWN_PAGE = ['xchart', ...Object.keys(MOONEY), ...Object.keys(P0)];
 const RULE_LABEL = { simple: 'Đơn giản (w = 0)', guarded: 'Dải bảo vệ (w = U)', monitor: 'Theo dõi', en: 'En ≤ 1', control_limits: 'Giới hạn kiểm soát', xchart: 'X-chart (CL ± 2σ, ± 3σ)', reading_simple: 'Theo giá trị đọc (HD 16-02 mục 8.3)' };
 
 // Số ngày / tháng tới lần kế tiếp của 1 chỉ tiêu giữa kỳ (hằng ngày / mỗi lần dùng / theo HD → không có hạn).
@@ -52,6 +54,8 @@ function refPointsInUnit(points, unit) {
 }
 
 const mean = (xs) => (xs.length ? D.mean(xs) : null);
+// Máy P0 báo cáo trung vị của các mẫu thử (HD 16-12 mục 8); các máy khác lấy trung bình.
+const center = (item, xs) => (xs.length && item.is_p0 ? require('./p0').median(xs) : mean(xs));
 
 // Đánh giá 1 chỉ tiêu.
 //   item: dòng equipment_check_items (NUMERIC có thể là chuỗi)
@@ -81,6 +85,7 @@ function evaluateItem(item, entry = {}, ctx = {}) {
     ref: ctx.ref && ctx.ref.equipment ? { id: ctx.ref.equipment.id, code: ctx.ref.equipment.code, certificate_no: ctx.ref.calibration ? ctx.ref.calibration.certificate_no : null, cal_date: ctx.ref.calibration ? ctx.ref.calibration.performed_date : null, due: ctx.ref.equipment.next_calibration_date || null } : null,
     material: ctx.material ? { id: ctx.material.id, code: ctx.material.code, lot_no: ctx.material.lot_no, expiry_date: ctx.material.expiry_date, assigned_value: n(ctx.material.assigned_value), uncertainty: n(ctx.material.uncertainty), qc_min: n(ctx.material.qc_min), qc_max: n(ctx.material.qc_max), qc_mean: n(ctx.material.qc_mean), qc_sd: n(ctx.material.qc_sd) } : null,
     raw: { readings: entry.readings || '', refReadings: entry.refReadings || '', setpoint: entry.setpoint || '', qualitative },
+    ...(item.is_p0 && ['en', 'control_limits'].includes(method) ? { stat: 'median' } : {}),
   };
   // D7.2: số lần đo bắt buộc (VD mẫu chuẩn đo 2 lần).
   const need = Number(item.n_readings) || 0;
@@ -96,12 +101,12 @@ function evaluateItem(item, entry = {}, ctx = {}) {
     const m = ctx.material;
     if (!m) errors.push('Chưa chọn mẫu chuẩn (danh mục chất chuẩn)');
     if (!isNum(n(item.u_lab))) errors.push('Chỉ tiêu chưa có U_PTN');
-    input = { measured: mean(rd.values), assigned: m ? n(m.assigned_value) : null, U_lab: n(item.u_lab), U_ref: m ? n(m.uncertainty) : null };
+    input = { measured: center(item, rd.values), assigned: m ? n(m.assigned_value) : null, U_lab: n(item.u_lab), U_ref: m ? n(m.uncertainty) : null };
     r = D.evaluateEn(input);
   } else if (method === 'control_limits') {
     const m = ctx.material;
     if (!m) errors.push('Chưa chọn lô mẫu QC (danh mục chất chuẩn)');
-    input = { value: mean(rd.values), Lmin: m ? n(m.qc_min) : null, Lmax: m ? n(m.qc_max) : null, mean: m ? n(m.qc_mean) : null, s: m ? n(m.qc_sd) : null, history: ctx.history || [] };
+    input = { value: center(item, rd.values), Lmin: m ? n(m.qc_min) : null, Lmax: m ? n(m.qc_max) : null, mean: m ? n(m.qc_mean) : null, s: m ? n(m.qc_sd) : null, history: ctx.history || [] };
     r = D.evaluateControl(input);
   } else if (qualitative && !isNum(LL) && !isNum(UL)) {
     // Chỉ tiêu định tính (VD độ kín): người kiểm tra chọn Đạt / Không đạt.
@@ -161,7 +166,7 @@ function finishItem(item, r, input, errors, warnings, meta, readings) {
   if (allErrors.length && verdict === 'pass') verdict = 'inconclusive';
   const row = {
     check_item_id: item.id,
-    measured: readings.length ? D.mean(readings) : (isNum(r.E) && input && input.kind === 'setpoint' ? r.x_ref : null),
+    measured: readings.length ? (meta && meta.stat === 'median' ? center({ is_p0: true }, readings) : D.mean(readings)) : (isNum(r.E) && input && input.kind === 'setpoint' ? r.x_ref : null),
     ref_reading: input && Array.isArray(input.refReading) && input.refReading.length ? D.mean(input.refReading) : null,
     x_ref: isNum(r.x_ref) ? r.x_ref : null,
     error_value: isNum(r.E) ? r.E : (isNum(r.En) ? r.En : null),
@@ -228,8 +233,8 @@ function nominalText(item) {
 }
 
 // ---------- CSDL (chỉ đọc) ----------
-const ITEM_SQL = `SELECT i.*, r.code AS ref_code, r.name AS ref_name, m.code AS material_code, m.name AS material_name
-  FROM equipment_check_items i
+const ITEM_SQL = `SELECT i.*, r.code AS ref_code, r.name AS ref_name, m.code AS material_code, m.name AS material_name, COALESCE(${require('./p0').SQL_P0('e')}, FALSE) AS is_p0
+  FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id
   LEFT JOIN equipment r ON r.id = i.reference_equipment_id
   LEFT JOIN reference_materials m ON m.id = i.reference_material_id`;
 
@@ -261,14 +266,14 @@ async function refContext(db, refEquipmentId, checkDate) {
   return { equipment: eq, calibration: cal, points, usable, notes };
 }
 
+function materialUsable(m, checkDate) {
+  if (!m.active) return { ok: false, reason: 'đã ngưng sử dụng' };
+  if (m.expiry_date && String(m.expiry_date).slice(0, 10) < String(checkDate).slice(0, 10)) return { ok: false, reason: `đã hết hạn dùng (${String(m.expiry_date).slice(0, 10)})` };
+  return { ok: true };
+}
 async function materialContext(db, id, checkDate) {
-  if (!id) return { material: null, usable: null };
-  const m = await db.one('SELECT * FROM reference_materials WHERE id = $1', [id]);
-  if (!m) return { material: null, usable: null };
-  let usable = { ok: true };
-  if (!m.active) usable = { ok: false, reason: 'đã ngưng sử dụng' };
-  else if (m.expiry_date && String(m.expiry_date).slice(0, 10) < String(checkDate).slice(0, 10)) usable = { ok: false, reason: `đã hết hạn dùng (${String(m.expiry_date).slice(0, 10)})` };
-  return { material: m, usable };
+  const m = id ? await db.one('SELECT * FROM reference_materials WHERE id = $1', [id]) : null;
+  return m ? { material: m, usable: materialUsable(m, checkDate) } : { material: null, usable: null };
 }
 
 async function controlHistory(db, itemId, materialId) {
@@ -331,7 +336,7 @@ async function section83(db, item, date) {
 }
 
 module.exports = {
-  MOONEY, OWN_PAGE, itemDue, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
+  MOONEY, P0, OWN_PAGE, itemDue, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
   parseReadings, refPointsInUnit, evaluateItem, overallVerdict, reevaluateApproved, nextDueOf, limitText, nominalText,
-  loadItems, refContext, materialContext, controlHistory, evaluateEntries, normUnit,
+  loadItems, refContext, materialContext, materialUsable, controlHistory, evaluateEntries, normUnit,
 };

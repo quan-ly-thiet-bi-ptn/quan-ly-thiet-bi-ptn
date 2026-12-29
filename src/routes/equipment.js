@@ -132,8 +132,12 @@ async function releaseEvidence(equipmentId) {
   const m = await db.one(
     `SELECT COALESCE(performed_date, reported_date) AS since, created_at FROM maintenance
      WHERE equipment_id = $1 AND kind IN ('repair', 'incident') ORDER BY reported_date DESC, id DESC LIMIT 1`, [equipmentId]);
-  const since = m ? m.since : '1900-01-01';
-  const after = m ? m.created_at : new Date(0);
+  // Máy P0 tự chuyển "Hỏng / chờ sửa" khi kiểm tra Không đạt: bằng chứng phải có sau lần Không đạt gần nhất.
+  const bad = await db.one(`SELECT day, at FROM (SELECT check_date AS day, created_at AS at FROM p0_gauge_checks WHERE equipment_id = $1 AND result = 'fail' AND cancelled_at IS NULL
+    UNION ALL SELECT (k.performed_at AT TIME ZONE '${h.TZ}')::date, k.created_at FROM checks k JOIN p0_records r ON r.check_id = k.id WHERE k.equipment_id = $1 AND k.result = 'fail' AND k.cancelled_at IS NULL) x ORDER BY at DESC LIMIT 1`, [equipmentId]);
+  const src = [m && { day: m.since, at: m.created_at }, bad].filter(Boolean).sort((a, b) => new Date(b.at) - new Date(a.at))[0];
+  const since = src ? src.day : '1900-01-01';
+  const after = src ? src.at : new Date(0);
   const cal = await db.one(
     `SELECT id, performed_date FROM calibrations WHERE equipment_id = $1 AND result IN ('pass', 'conditional')
        AND performed_date >= $2 AND created_at > $3
@@ -363,8 +367,9 @@ router.get('/equipment/:id', async (req, res, next) => {
   const hasCare = !!(await db.one('SELECT 1 AS x FROM maintenance_tasks WHERE equipment_id = $1 AND active UNION ALL SELECT 1 FROM pressure_limits WHERE equipment_id = $1 LIMIT 1', [e.id]));
   const pressure = await require('../pressure-store').profile(e.id, tab === 'maintenance');
   const hasMooney = !!(await db.one('SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = ANY($2) AND active LIMIT 1', [e.id, Object.keys(require('../check-eval').MOONEY)]));
+  const P0S = require('../p0-store'), p0 = await P0S.isP0(e.id) ? { day: await P0S.dayState(e.id, h.todayVN()), qc: await P0S.qcToday(e.id), trend: (await P0S.trends([e.id]))[0] || null } : null;
   const testParams = await db.many('SELECT p.id, p.name FROM test_params p JOIN test_param_equipment x ON x.param_id = p.id WHERE x.equipment_id = $1 AND p.active ORDER BY p.shared DESC, p.id', [e.id]);
-  res.render('equipment/show', { pressure, hasMooney, testParams, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  res.render('equipment/show', { p0, P0: require('../p0'), pressure, hasMooney, testParams, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------
@@ -569,9 +574,10 @@ router.post('/attachments/:id/delete', requirePerm('attachment.write'), async (r
     flash(req, 'error', 'Tệp này thuộc phiếu hành động khắc phục đã gửi duyệt, không xoá được.');
     return res.redirect(`/qc/results/${a.check_id}`);
   }
-  if (a.check_id && await db.one('SELECT 1 AS x FROM mooney_records WHERE check_id = $1', [a.check_id])) {
-    flash(req, 'error', 'Tệp này thuộc biên bản QF 16-22 / QF 16-23, không xoá được.');
-    return res.redirect(`/mooney/records/${a.check_id}`);
+  const own = a.check_id && await require('./checks-items').recordUrl(a.check_id);
+  if (own) {
+    flash(req, 'error', 'Tệp này thuộc biên bản QF 16-22 / QF 16-23 / QF 16-25, không xoá được.');
+    return res.redirect(own);
   }
   await db.query('DELETE FROM attachments WHERE id = $1', [a.id]);
   await filestore.remove(a);

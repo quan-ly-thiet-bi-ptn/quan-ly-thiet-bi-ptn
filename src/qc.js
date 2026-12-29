@@ -13,7 +13,7 @@ const STATUS = { tam: 'Tạm', chinh_thuc: 'Chính thức' };
 
 const rules = () => getSetting('qc_rules');
 
-const ITEM = `SELECT i.*, e.code, e.name AS eq_name, e.status AS eq_status FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id`;
+const ITEM = `SELECT i.*, e.code, e.name AS eq_name, e.status AS eq_status, COALESCE(${require('./p0').SQL_P0('e')}, FALSE) AS is_p0 FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id`;
 async function loadItem(id) {
   if (!/^\d+$/.test(String(id))) return null;
   const it = await db.one(`${ITEM} WHERE i.id = $1 AND i.method = 'xchart'`, [id]);
@@ -133,4 +133,7 @@ async function overview(today = h.todayVN()) {
   return { machines, todo, rules: R };
 }
 
-module.exports = { SESSION, STATE, STATUS, rules, loadItem, itemsOf, limitsFor, lotUsable, currentByLot, latestOfficial, latestReview, results, pendingOf, openKs, trendHistory, sigmaProposal, recentEn, overview, vnDay };
+// Điều kiện trong ngày trước khi lưu mẫu QC: áp suất khí (Mooney Wallace) hoặc điểm 0, khe hở (máy P0). null = được đo.
+const dayGate = async (equipmentId, date) => await require('./pressure-store').gate(equipmentId, date) || require('./p0-store').gate(equipmentId, date);
+
+module.exports = { ITEM, dayGate, SESSION, STATE, STATUS, rules, loadItem, itemsOf, limitsFor, lotUsable, currentByLot, latestOfficial, latestReview, results, pendingOf, openKs, trendHistory, sigmaProposal, recentEn, overview, vnDay };

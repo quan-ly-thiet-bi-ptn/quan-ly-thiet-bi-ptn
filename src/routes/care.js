@@ -7,6 +7,8 @@ const T = require('../maint-tasks');
 const C = require('../care');
 const P = require('../pressure');
 const PS = require('../pressure-store');
+const P0 = require('../p0');
+const P0S = require('../p0-store');
 const { requirePerm, flash, audit, can } = require('../middleware');
 
 const router = express.Router();
@@ -63,6 +65,8 @@ router.post('/care/idle', enter, async (req, res) => {
     for (let d = from; d <= to; d = h.addDays(d, 1)) {
       const used = await db.one(`SELECT 1 AS x FROM maintenance_task_logs WHERE equipment_id = $1 AND log_date = $2::date AND frequency = 'ngay' AND cancelled_at IS NULL
         UNION ALL SELECT 1 FROM pressure_checks WHERE equipment_id = $1 AND check_date = $2::date AND cancelled_at IS NULL
+        UNION ALL SELECT 1 FROM p0_daily_checks WHERE equipment_id = $1 AND check_date = $2::date AND cancelled_at IS NULL
+        UNION ALL SELECT 1 FROM p0_gauge_checks WHERE equipment_id = $1 AND check_date = $2::date AND cancelled_at IS NULL
         UNION ALL SELECT 1 FROM checks WHERE equipment_id = $1 AND qc_grade IS NOT NULL AND cancelled_at IS NULL AND (performed_at AT TIME ZONE '${h.TZ}')::date = $2::date LIMIT 1`, [e.id, d]);
       if (used) { skip.push(`${e.code} ${h.fmtDate(d).slice(0, 5)}`); continue; }
       const r = await db.one('INSERT INTO equipment_idle_days (equipment_id, idle_date, reason, created_by) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id', [e.id, d, reason, req.user.id]);
@@ -121,7 +125,8 @@ router.post('/care/:id/tasks', manage, async (req, res, next) => {
   if (id && !old) return next();
   const { t, errors } = readTask(req.body);
   if (old && old.n_logs && (t.frequency !== old.frequency || t.input_kind !== old.input_kind)) errors.push('Việc đã có nhật ký: không đổi được tần suất và kiểu nhập. Hãy ngừng dùng rồi tạo việc mới');
-  if (errors.length) return renderTasks(res, 400, e, { ...t, id, n_logs: old ? old.n_logs : 0 }, errors.join('; ') + '.');
+  if (old && old.special && (t.frequency !== old.frequency || t.input_kind !== old.input_kind || t.unit !== old.unit)) errors.push('Điểm 0, hiệu chuẩn khe hở của máy P0: không đổi được tần suất, kiểu nhập và đơn vị');
+  if (errors.length) return renderTasks(res, 400, e, { ...t, id, n_logs: old ? old.n_logs : 0, special: old && old.special }, errors.join('; ') + '.');
   const vals = TASK_COLS.map((c) => t[c]);
   if (old) await db.query(`UPDATE maintenance_tasks SET ${TASK_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = now() WHERE id = $1`, [old.id, ...vals]);
   const r = old || await db.one(`INSERT INTO maintenance_tasks (equipment_id, created_by, ${TASK_COLS.join(', ')}) VALUES ($1, $2, ${TASK_COLS.map((_, i) => `$${i + 3}`).join(', ')}) RETURNING id`, [e.id, req.user.id, ...vals]);
@@ -133,18 +138,18 @@ router.post('/care/:id/tasks/:taskId/delete', manage, async (req, res, next) => 
   const e = await loadEq(req.params.id), id = h.intOrNull(req.params.taskId);
   const t = e && id && await db.one('SELECT * FROM maintenance_tasks WHERE id = $1 AND equipment_id = $2', [id, e.id]);
   if (!t) return next();
-  const r = await db.one('DELETE FROM maintenance_tasks t WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM maintenance_task_logs l WHERE l.task_id = t.id) RETURNING id', [t.id]);
+  const r = await db.one('DELETE FROM maintenance_tasks t WHERE id = $1 AND special IS NULL AND NOT EXISTS (SELECT 1 FROM maintenance_task_logs l WHERE l.task_id = t.id) RETURNING id', [t.id]);
   if (r) await audit(req, 'delete', 'maintenance_task', t.id, `${e.code}: ${taskText(C.fixTask(t))}`);
-  flash(req, r ? 'success' : 'error', r ? 'Đã xoá việc.' : 'Việc đã có nhật ký nên không xoá được. Hãy bỏ chọn "Đang dùng".');
+  flash(req, r ? 'success' : 'error', r ? 'Đã xoá việc.' : t.special ? 'Việc này gắn với kiểm tra hằng ngày của máy P0 nên không xoá được. Hãy bỏ chọn "Đang dùng".' : 'Việc đã có nhật ký nên không xoá được. Hãy bỏ chọn "Đang dùng".');
   res.redirect(`/care/${e.id}/tasks`);
 });
 router.post('/care/:id/tasks/copy', manage, async (req, res, next) => {
   const e = await loadEq(req.params.id), src = await loadEq(h.intOrNull(req.body.from_id) || 0);
   if (!e || !src) return next();
-  const rows = await db.many(
-    `INSERT INTO maintenance_tasks (equipment_id, name, frequency, input_kind, unit, seq, needs_torque_cal, start_date, created_by)
-     SELECT $1, s.name, s.frequency, s.input_kind, s.unit, s.seq, s.needs_torque_cal, $3, $4 FROM maintenance_tasks s
-     WHERE s.equipment_id = $2 AND s.active AND NOT EXISTS (SELECT 1 FROM maintenance_tasks x WHERE x.equipment_id = $1 AND lower(x.name) = lower(s.name)) RETURNING id`, [e.id, src.id, h.todayVN(), req.user.id]);
+  const rows = await db.many( // việc riêng của máy P0 chỉ chép sang máy P0
+    `INSERT INTO maintenance_tasks (equipment_id, name, frequency, input_kind, unit, seq, needs_torque_cal, special, start_date, created_by)
+     SELECT $1, s.name, s.frequency, s.input_kind, s.unit, s.seq, s.needs_torque_cal, s.special, $3, $4 FROM maintenance_tasks s
+     WHERE s.equipment_id = $2 AND s.active AND (s.special IS NULL OR $5::boolean) AND NOT EXISTS (SELECT 1 FROM maintenance_tasks x WHERE x.equipment_id = $1 AND (lower(x.name) = lower(s.name) OR x.special = s.special)) RETURNING id`, [e.id, src.id, h.todayVN(), req.user.id, await P0S.isP0(e.id)]);
   if (rows.length) await audit(req, 'create', 'maintenance_task', e.id, `${e.code}: chép ${rows.length} việc bảo trì từ ${src.code}`);
   flash(req, 'success', `Đã chép ${rows.length} việc từ ${src.code}. Việc trùng tên được bỏ qua.`);
   res.redirect(`/care/${e.id}/tasks`);
@@ -161,8 +166,9 @@ async function renderDay(req, res, status, e, date, form = {}, error = null) {
     C.torqueOf(e.id), db.one("SELECT id FROM equipment_check_items WHERE equipment_id = $1 AND method = 'xchart' AND active ORDER BY seq LIMIT 1", [e.id]),
   ]);
   const press = await pressureDay(e.id, date), trend = (await PS.trends([e.id]))[0] || null;
+  const p0 = await P0S.isP0(e.id) ? { ...(await P0S.dayState(e.id, date)), trend: (await P0S.trends([e.id]))[0] || null } : null;
   const logBy = new Map(logs.map((l) => [l.task_id, C.fixLog(l)]));
-  res.status(status).render('care/show', { title: `Bảo trì – ${e.code}`, e, date, ...d, tasks: d.tasks.filter((t) => !t.pressure), pTasks: d.tasks.filter((t) => t.pressure), press, trend, P, logBy, idle, idleDay: idle.find((x) => x.date === date) || null, recent: recent.map(C.fixLog), torque, qc, viaForm: await hasTorque(e.id), preset: require('../d7-seed').hasPreset(e.code), form, error, T, C });
+  res.status(status).render('care/show', { title: `Bảo trì – ${e.code}`, e, date, ...d, tasks: d.tasks.filter((t) => !t.pressure && !t.special), pTasks: d.tasks.filter((t) => t.pressure || t.special), press, trend, P, p0, P0, logBy, idle, idleDay: idle.find((x) => x.date === date) || null, recent: recent.map(C.fixLog), torque, qc, viaForm: await hasTorque(e.id), preset: require('../d7-seed').hasPreset(e.code), form, error, T, C });
 }
 // Ô áp suất của 1 ngày: [{ position, label, unit, …giới hạn, first, after, state }]; rỗng = máy không theo dõi áp suất.
 async function pressureDay(equipmentId, date) {
@@ -173,6 +179,19 @@ async function pressureDay(equipmentId, date) {
     const l = P.limitAt(limits, position, date), g = have.get(`${date}|${position}`) || { first: null, after: null, state: 'none' };
     return l || g.first ? { position, label: `Áp suất ${P.POS[position]}`, l: g.first || l, first: g.first, after: g.after, state: g.state } : null;
   }).filter(Boolean) };
+}
+// Điểm 0, hiệu chuẩn khe hở của máy P0: mỗi lần lưu thêm 1 lần ghi. → { rows, errors, seen }
+async function readP0(e, date, body) {
+  const out = { rows: [], errors: [], seen: h.intOrNull(body.p0_seen) || 0 }, z = num(body.p0_zero), gap = h.str(body.p0_gap, 5), note = h.str(body.p0_note, 500);
+  if ((z === null && !gap) || !(await P0S.isP0(e.id))) return out;
+  const s = await P0S.dayState(e.id, date);
+  if (z !== null && s.hasZero) {
+    if (!(Math.abs(z) <= 100) || Math.abs(z * 10 - Math.round(z * 10)) > 1e-6) out.errors.push('Điểm 0: nhập số có 1 chữ số lẻ, ví dụ 0,0');
+    else out.rows.push({ kind: 'zero', value: z, result: null, note });
+  }
+  if (gap && s.hasGap) { if (Object.hasOwn(P0.GAP, gap)) out.rows.push({ kind: 'gap', value: null, result: gap, note }); else out.errors.push('Hiệu chuẩn khe hở: chọn Hoàn tất hoặc mã lỗi'); }
+  if (out.rows.length && s.seen !== out.seen) out.errors.push('Điểm 0 hoặc hiệu chuẩn khe hở vừa có lần ghi mới. Xem lại rồi lưu nếu vẫn cần ghi thêm');
+  return out;
 }
 const minDate = (req, cal) => h.addDays(h.todayVN(), can(req.user, 'maintenance.write') ? -366 : -cal.lookback_days);
 router.get('/care/:id', async (req, res, next) => {
@@ -187,7 +206,7 @@ router.post('/care/:id', enter, async (req, res, next) => {
   const today = h.todayVN(), cal = await C.calendar(), date = h.dateOrNull(req.body.date);
   if (!date || date > today || date < minDate(req, cal)) { flash(req, 'error', `Chỉ ghi được cho hôm nay và ${cal.lookback_days} ngày trước.`); return res.redirect(`/care/${e.id}`); }
   if (e.status === 'retired') { flash(req, 'error', 'Thiết bị đã ngưng sử dụng.'); return res.redirect(`/care/${e.id}`); }
-  const tasks = (await db.many('SELECT * FROM maintenance_tasks WHERE equipment_id = $1 AND active ORDER BY seq, id', [e.id])).map(C.fixTask);
+  const tasks = (await db.many('SELECT * FROM maintenance_tasks WHERE equipment_id = $1 AND active ORDER BY seq, id', [e.id])).map(C.fixTask).filter((t) => !t.special);
   const idle = await db.one('SELECT 1 AS x FROM equipment_idle_days WHERE equipment_id = $1 AND idle_date = $2', [e.id, date]);
   const rows = [], errors = [];
   for (const t of tasks) {
@@ -206,11 +225,19 @@ router.post('/care/:id', enter, async (req, res, next) => {
   const pf = P.readForm({ limits: pd.limits, date, have: pd.have, field: (k) => h.str(req.body[k], 500) });
   errors.unshift(...pf.errors);
   if (pf.rows.length && idle && !errors.some((x) => x.includes('không sử dụng máy'))) errors.push(`Ngày ${h.fmtDate(date)} đang đánh dấu "không sử dụng máy". Bỏ đánh dấu trước khi ghi áp suất`);
+  const zf = await readP0(e, date, req.body);
+  errors.unshift(...zf.errors);
+  if (zf.rows.length && idle && !errors.some((x) => x.includes('không sử dụng máy'))) errors.push(`Ngày ${h.fmtDate(date)} đang đánh dấu "không sử dụng máy". Bỏ đánh dấu trước khi ghi`);
   if (errors.length) return renderDay(req, res, 400, e, date, req.body, errors.join('; ') + '.');
-  if (!rows.length && !pf.rows.length) return renderDay(req, res, 400, e, date, req.body, 'Chưa chọn việc nào.');
+  if (!rows.length && !pf.rows.length && !zf.rows.length) return renderDay(req, res, 400, e, date, req.body, 'Chưa chọn việc nào.');
   const saved = [], dup = [];
-  let ps;
+  let ps, late = false;
   await db.tx(async (tx) => {
+    if (zf.rows.length) {
+      await tx.query('SELECT id FROM equipment WHERE id = $1 FOR UPDATE', [e.id]);
+      late = (await tx.query('SELECT COUNT(*)::int AS n FROM p0_daily_checks WHERE equipment_id = $1 AND check_date = $2::date AND cancelled_at IS NULL', [e.id, date])).rows[0].n !== zf.seen; // bấm Lưu 2 lần
+      if (!late) for (const r of zf.rows) await tx.query('INSERT INTO p0_daily_checks (equipment_id, check_date, kind, value, result, note, user_id) VALUES ($1, $2, $3, $4, $5, $6, $7)', [e.id, date, r.kind, r.value, r.result, r.note, req.user.id]);
+    }
     ps = await PS.save(tx, { equipmentId: e.id, date, rows: pf.rows, userId: req.user.id });
     for (const r of rows) {
       const x = await tx.query(
@@ -223,11 +250,19 @@ router.post('/care/:id', enter, async (req, res, next) => {
   if (ps.saved.length) await audit(req, 'create', 'pressure', e.id, `${e.code} – áp suất ngày ${h.fmtDate(date)}: ${ps.saved.map((r) => `${P.POS[r.position]}${r.is_after_adjust ? ' sau khi chỉnh' : ''} ${P.fv(r.value, r.unit)} ${r.unit} (Đạt ${P.range(r)}): ${r.result === 'pass' ? 'Đạt' : r.is_after_adjust ? 'Không đạt' : 'Cảnh báo'}${r.note ? ` – ${r.note}` : ''}`).join('; ')}`.slice(0, 2000));
   const now = ps.saved.length ? (await pressureDay(e.id, date)).rows.filter((x) => ps.saved.some((r) => r.position === x.position)) : [];
   const pBad = now.filter((x) => x.state === 'fail'), pWait = now.filter((x) => x.state === 'adjust');
+  if (late) zf.rows = [];
+  if (zf.rows.length) await audit(req, 'create', 'p0_daily', e.id, `${e.code} – kiểm tra máy P0 ngày ${h.fmtDate(date)}: ${zf.rows.map((r) => (r.kind === 'zero' ? `điểm 0 = ${P0.fx(r.value)}` : `hiệu chuẩn khe hở: ${P0.GAP[r.result]}`)).join('; ')}${zf.rows[0].note ? ` – ${zf.rows[0].note}` : ''}`);
+  const zs = zf.rows.length ? await P0S.dayState(e.id, date) : null;
   const tq = [];
   for (const r of saved.filter((x) => x.t.needs_torque_cal)) if (await C.requestTorque(req, { equipmentId: e.id, source: 'task', sourceId: r.id, eventDate: date, reason: r.t.name })) tq.push(r.t.name);
   const bad = saved.filter((r) => r.status === 'abnormal');
   const parts = [];
-  if (saved.length || !ps.saved.length) parts.push(`Đã lưu ${saved.length} việc của ${e.code}.`);
+  if (zs) {
+    if (zf.rows.some((r) => r.kind === 'zero')) parts.push(`Điểm 0 = ${P0.fx(zs.zeroValue)}: ${P0.ZERO_STATE[zs.zero]}.`);
+    if (zf.rows.some((r) => r.kind === 'gap')) parts.push(`Hiệu chuẩn khe hở: ${P0.GAP_STATE[zs.gap]}.`);
+  }
+  const zBad = zs && (zs.zero === 'bad' || zs.gap === 'fail'), zWait = zs && zs.gap === 'retry';
+  if (saved.length || (!ps.saved.length && !zs)) parts.push(`Đã lưu ${saved.length} việc của ${e.code}.`);
   if (ps.saved.length) parts.push(`Đã lưu áp suất ${now.map((x) => `${P.POS[x.position]} ${P.cellText(x.first, x.after)} ${x.first.unit}: ${P.STATE[x.state]}`).join('; ')}.`);
   if (pBad.length) parts.push(P.FAIL_HINT);
   pWait.forEach((x) => parts.push(P.warnText(x.position, x.first.value, x.first)));
@@ -235,8 +270,23 @@ router.post('/care/:id', enter, async (req, res, next) => {
   if (dup.length) parts.push(`Đã có người ghi trước: ${dup.join(', ')}.`);
   if (tq.length) parts.push(`${tq.join(', ')} → phải hiệu chuẩn mômen (QF 16-22), hạn ${h.fmtDate(date)}.`);
   if (bad.length) parts.push(`Bất thường: ${bad.map((r) => r.t.name).join(', ')}. Cân nhắc lập phiếu báo hư (QF 16-07) ở mục "Nhật ký gần đây".`);
-  flash(req, pBad.length ? 'error' : bad.length || tq.length || dup.length || pWait.length ? 'warning' : 'success', parts.join(' '));
+  flash(req, pBad.length || zBad ? 'error' : zWait || bad.length || tq.length || dup.length || pWait.length ? 'warning' : 'success', parts.join(' '));
   res.redirect(`/care/${e.id}${date === today ? '' : `?date=${date}`}`);
+});
+// Huỷ lần ghi điểm 0 / hiệu chuẩn khe hở nhầm (cùng quy tắc với áp suất, việc bảo trì).
+router.post('/care/p0/:id/cancel', enter, async (req, res, next) => {
+  if (!/^\d{1,9}$/.test(req.params.id)) return next();
+  const row = await db.one('SELECT c.*, e.code FROM p0_daily_checks c JOIN equipment e ON e.id = c.equipment_id WHERE c.id = $1', [req.params.id]);
+  if (!row) return next();
+  const l = P0S.fixDaily(row), back = `/care/${l.equipment_id}?date=${l.check_date}`, reason = h.str(req.body.reason, 500);
+  const stop = (m) => { flash(req, 'error', m); return res.redirect(back); };
+  if (l.cancelled_at) return stop('Lần ghi này đã huỷ.');
+  if (!can(req.user, 'maintenance.write') && !(l.user_id === req.user.id && h.tsToLocalInput(l.created_at).slice(0, 10) === h.todayVN())) return stop('Chỉ người ghi (trong ngày) hoặc PT.TB được huỷ.');
+  if (!reason) return stop('Ghi lý do huỷ.');
+  await db.query('UPDATE p0_daily_checks SET cancelled_by = $2, cancelled_at = now(), cancel_reason = $3 WHERE id = $1 AND cancelled_at IS NULL', [l.id, req.user.id, reason]);
+  await audit(req, 'update', 'p0_daily', l.equipment_id, `${l.code}: HUỶ ${l.kind === 'zero' ? `điểm 0 = ${P0.fx(l.value)}` : `hiệu chuẩn khe hở: ${P0.GAP[l.result]}`} ngày ${h.fmtDate(l.check_date)} – ${reason}`);
+  flash(req, 'success', 'Đã huỷ. Có thể ghi lại.');
+  res.redirect(back);
 });
 // Huỷ giá trị áp suất ghi nhầm (cùng quy tắc). Huỷ lần đọc đầu thì huỷ luôn giá trị sau khi chỉnh.
 router.post('/care/pressure/:id/cancel', enter, async (req, res, next) => {

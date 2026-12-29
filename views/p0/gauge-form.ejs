@@ -1,0 +1,24 @@
+<%- include('../partials/top') %>
+<% const by = (ev && ev.byGauge) || {}, gapDone = day.gaps.some((x) => x.result === 'done'), left = gauges.filter((g) => !done.some((c) => c.gauge_id === g.id)); %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/p0">Máy P0/PRI</a> / <a class="mono" href="/care/<%= m.id %>"><%= m.code %></a></div><h1>Kiểm tra độ dày bằng căn – <span class="mono"><%= m.code %></span></h1><p class="muted">Hằng tuần, đo TRƯỚC khi hiệu chuẩn khe hở trong ngày (HD 16-12 mục 9.7).</p></div></div>
+<% if (ev && ev.errors.length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Chưa lưu. <% ev.errors.forEach((x) => { %><%= x %>.<br><% }) %></span></div><% } %>
+<% if (gapDone && !(ev && ev.errors.length)) { %><div class="alert alert-warning"><%- icon('alert') %><span>Ngày này đã ghi hiệu chuẩn khe hở "Hoàn tất". Căn phải đo trước bước đó; vẫn ghi thì phải nêu lý do.</span></div><% } %>
+<% done.forEach((c) => { %><section class="card mb-3"><h2 class="card-title"><%= c.gauge.code %>: đã ghi ngày <%= h.fmtDate(c.date) %> <span class="badge tone-<%= c.result === 'pass' ? 'success' : 'danger' %>"><%= WORD[c.result] %></span></h2><a href="/p0/gauge/<%= c.id %>">Xem kết quả</a></section><% }) %>
+<% if (!gauges.length) { %><section class="card"><p>Chưa có căn chuẩn đang dùng. <a href="/p0/gauges">Thêm căn</a></p></section><% } else { %>
+<form class="card" method="post" action="/p0/<%= m.id %>/gauge" novalidate><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid"><div class="field"><label for="date">Ngày kiểm tra</label><input id="date" type="date" name="date" value="<%= b.date %>" max="<%= today %>" required></div></div>
+  <% left.forEach((g) => { const s = P.snapGauge(g), r = by[g.id], has = [].concat(b[`ar_${g.id}`] ?? [], b[`az_${g.id}`] ?? []).some((x) => String(x).trim()), after = (r && r.needAfter) || has; %>
+  <fieldset class="form-section mt-4"><legend>Căn <%= g.code %> – <%= P.PURPOSE[g.purpose].toLowerCase() %></legend>
+    <p class="small">Giá trị thực dùng để tính: <strong class="mono"><%= P.fx(s.ref, g.is_provisional ? 3 : 4) %> mm</strong><% if (g.is_provisional) { %> <span class="badge no-dot tone-warning"><%= P.PROVISIONAL %></span><% } else { %>, GCN <%= g.cert_no %>, hạn <%= h.fmtDate(g.cert_expiry) %><% } %>. Nhập đúng số máy hiển thị: 1 mm đọc là 100,0.</p>
+    <p><strong>Trước hiệu chuẩn khe hở</strong></p>
+    <%- include('./_gauge-inputs', { b, g, zKey: 'z', rKey: 'r', z2Key: null, label: 'Trước hiệu chuẩn' }) %>
+    <% if (r) { %><%- include('./_gauge-result', { e: r.before, label: 'Trước hiệu chuẩn' }) %><% } %>
+    <% if (after) { %><div class="alert alert-warning"><%- icon('alert') %><span>Trước hiệu chuẩn Không đạt: hiệu chuẩn khe hở, đo lại căn 3 lần, nhập ở dưới. Báo PT.TB trong ngày.</span></div>
+    <p><strong>Sau hiệu chuẩn khe hở</strong></p><%- include('./_gauge-inputs', { b, g, zKey: 'az', rKey: 'ar', z2Key: null, label: 'Sau hiệu chuẩn' }) %><% if (r && r.after) { %><%- include('./_gauge-result', { e: r.after, label: 'Sau hiệu chuẩn' }) %><% } %><% } %>
+  </fieldset><% }) %>
+  <% if (left.length) { %><p class="help mt-2">Đạt khi |E| ≤ <%= P.fx(R.gauge_e, 3) %> mm, ΔR ≤ <%= P.fx(R.gauge_r, 3) %> mm và điểm 0 = 0,0.</p>
+  <div class="form-grid mt-3"><% if (gapDone || (ev && ev.needReason)) { %><div class="field span-2"><label for="order_reason">Lý do đo căn sau khi đã hiệu chuẩn khe hở</label><input id="order_reason" name="order_reason" value="<%= b.order_reason || '' %>" maxlength="500"></div><% } %>
+    <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= b.notes || '' %>" maxlength="500"></div></div>
+  <div class="form-actions"><a class="btn" href="/p0">Huỷ</a><button class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> Lưu kết quả</button></div><% } %>
+</form><% } %>
+<%- include('../partials/bottom') %>
