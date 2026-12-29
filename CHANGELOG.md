@@ -2,6 +2,13 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Tem thiết bị dùng lâu dài
+
+- Mẫu tem mặc định đổi theo tệp "Tem QR thiet bi 2026": mã, tên Việt/Anh, năm đưa vào sử dụng, mục đích, chu kỳ HC, chu kỳ BT, người kiểm soát, dòng trống ghi tay số hiệu chính. Không in ngày hay trạng thái, nên không phải in lại sau mỗi lần hiệu chuẩn; hạn và trạng thái xem khi quét QR.
+- Cỡ mặc định 93 × 54 mm, 10 tem mỗi tờ A4. Mẫu cũ có hạn hiệu chuẩn vẫn chọn được ở ô "Mẫu tem".
+- Trang In tem báo thiết bị nào còn thiếu thông tin; bản in ghi địa chỉ mã QR sẽ mở và cảnh báo khi in từ bản thử.
+- Dòng đầu trên tem sửa ở Cấu hình. Không đổi cấu trúc CSDL.
+
 ## Đợt 4b (bổ sung) – Áp suất khí đóng khuôn máy Mooney Wallace (29/12/2026)
 
 ### Thay đổi CSDL

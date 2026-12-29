@@ -459,7 +459,7 @@ router.get('/equipment/:id/qr.svg', async (req, res, next) => {
 router.get('/equipment/:id/label', async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
-  res.redirect(`/labels/print?size=90x45&from=eq&ids=${e.id}`); // G9: dùng chung mẫu tem có trạng thái
+  res.redirect(`/labels/print?size=93x54&from=eq&ids=${e.id}`); // dùng chung mẫu tem in hàng loạt
 });
 
 // ---------- Tệp đính kèm ----------

@@ -2,8 +2,14 @@
 // G9 – tem thiết bị: trạng thái hiệu chuẩn (ISO/IEC 17025 mục 6.4.8) và bố trí tem trên tờ A4. Hàm thuần.
 const h = require('./helpers');
 const { useStatus } = require('./use-status');
+const { cycleText } = require('./reports');
+
+// Mẫu tem: 'fixed' = thông tin ít thay đổi, dùng nhiều năm (hạn và trạng thái xem qua QR); 'status' = có hạn HC, in lại sau mỗi lần hiệu chuẩn.
+const KINDS = { fixed: 'Tem dùng lâu dài', status: 'Tem có hạn hiệu chuẩn (in lại hằng năm)' };
+const readKind = (v) => (v === 'status' ? 'status' : 'fixed');
 
 const PRESETS = [
+  { key: '93x54', w: 93, h: 54, name: 'Chuẩn 93 × 54 mm' },
   { key: '90x45', w: 90, h: 45, name: 'Lớn 90 × 45 mm' },
   { key: '63x38', w: 63, h: 38, name: 'Vừa 63 × 38 mm' },
   { key: '48x25', w: 48, h: 25, name: 'Nhỏ 48 × 25 mm' },
@@ -16,8 +22,8 @@ const n = (v, [lo, hi], def) => { const s = String(v ?? '').trim().replace(',', 
 function readLayout(q = {}) {
   const p = PRESETS.find((x) => x.key === q.size);
   const custom = q.size === 'custom';
-  const w = p ? p.w : custom ? n(q.w, LIMIT.w, 90) : 90;
-  const ht = p ? p.h : custom ? n(q.h, LIMIT.h, 45) : 45;
+  const w = p ? p.w : custom ? n(q.w, LIMIT.w, 93) : 93;
+  const ht = p ? p.h : custom ? n(q.h, LIMIT.h, 54) : 54;
   const gap = n(q.gap, LIMIT.gap, 2);
   const mx = n(q.mx, LIMIT.mx, null);
   const my = n(q.my, LIMIT.my, null);
@@ -38,7 +44,8 @@ function layoutCss(l) {
   const font = Math.max(5, Math.min(l.w / 9, l.h / 4.5));
   const qr = Math.min(l.h * 0.66, l.w * 0.34);
   return `.tem-sheet{padding:${l.my}mm 0 0 ${l.mx}mm;grid-template-columns:repeat(${l.cols},${l.w}mm);grid-auto-rows:${l.h}mm;gap:${l.gap}mm}`
-    + `.tem{font-size:${font.toFixed(2)}pt}.tem-qr{width:${qr.toFixed(1)}mm;height:${qr.toFixed(1)}mm}`;
+    + `.tem{font-size:${font.toFixed(2)}pt}.tem-qr{width:${qr.toFixed(1)}mm;height:${qr.toFixed(1)}mm}`
+    + (l.h < 32 ? '' : `.tem-fixed{font-size:${Math.max(5, Math.min(l.w / 10, l.h / 5.8)).toFixed(2)}pt}.tem-fixed .tem-qr{width:${(Math.min(l.w * 0.315, l.h * 0.7)).toFixed(1)}mm;height:${(Math.min(l.w * 0.315, l.h * 0.7)).toFixed(1)}mm}`);
 }
 
 // Trạng thái ghi trên tem. current = pickCurrent(...) kèm certs[].result và points.
@@ -69,4 +76,15 @@ function labelStatus(e, today, { current = { certs: [] }, points = [], checkIssu
   return { level: 'ok', title: 'ĐƯỢC SỬ DỤNG', note: 'Không yêu cầu hiệu chuẩn' };
 }
 
-module.exports = { PRESETS, readLayout, layoutCss, labelStatus };
+// Các dòng của tem dùng lâu dài; thiếu dữ liệu ghi "-". missing: mục nên bổ sung ở hồ sơ trước khi in.
+function fixedInfo(e) {
+  const ctl = String(e.controller_title || '').trim();
+  const short = /\(([^()]+)\)\s*$/.exec(ctl); // "Phụ trách thiết bị (PT.TB)" → "PT.TB"
+  const used = h.fmtFlexDate(e.in_service_date), purpose = String(e.purpose || '').trim();
+  const cal = e.requires_calibration ? cycleText(e.calibration_interval_months) : '', maint = e.requires_maintenance ? cycleText(e.maintenance_interval_months) : '';
+  const lines = [['Đưa vào sử dụng', used || '-'], ['Mục đích', purpose || '-'], ['Chu kỳ HC', cal || '-'], ['Chu kỳ BT', maint || '-'], ['Người kiểm soát', (short ? short[1] : ctl) || '-']];
+  const missing = [!e.name_en && 'tên tiếng Anh', !used && 'năm đưa vào sử dụng', !purpose && 'mục đích', e.requires_calibration && !cal && 'chu kỳ hiệu chuẩn', e.requires_maintenance && !maint && 'chu kỳ bảo trì', !ctl && 'người kiểm soát'].filter(Boolean);
+  return { lines, missing };
+}
+
+module.exports = { KINDS, readKind, fixedInfo, PRESETS, readLayout, layoutCss, labelStatus };

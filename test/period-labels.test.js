@@ -60,14 +60,25 @@ test('G9: trạng thái trên tem', () => {
   assert.equal(s({ requires_calibration: false }, []).title, 'ĐƯỢC SỬ DỤNG');
 });
 
+test('Tem dùng lâu dài: chỉ thông tin ít thay đổi, thiếu ghi "-"', () => {
+  const e = { name_en: 'Dry oven', in_service_date: '2022-07', purpose: 'Sấy mẫu', requires_calibration: true, calibration_interval_months: 12, requires_maintenance: false, maintenance_interval_months: 12, controller_title: 'Phụ trách thiết bị (PT.TB)', next_calibration_date: '2027-04-18' };
+  const a = T.fixedInfo(e);
+  assert.deepEqual(a.lines.map((x) => x[1]), ['07/2022', 'Sấy mẫu', '1 năm', '-', 'PT.TB']);
+  assert.deepEqual(a.missing, []);
+  assert.ok(!/2027/.test(JSON.stringify(a)));
+  assert.deepEqual(T.fixedInfo({ requires_calibration: false }).lines.map((x) => x[1]), ['-', '-', '-', '-', '-']);
+  assert.deepEqual([T.readKind(), T.readKind('status'), T.readKind('x')], ['fixed', 'status', 'fixed']);
+  assert.deepEqual([T.readLayout({}).size, T.readLayout({}).perPage], ['93x54', 10]);
+});
+
 test('G9: bố trí tem vừa tờ A4, giá trị sai không làm hỏng CSS', () => {
-  for (const size of ['90x45', '63x38', '48x25']) {
+  for (const size of ['93x54', '90x45', '63x38', '48x25']) {
     const l = T.readLayout({ size });
     assert.ok(l.mx * 2 + l.cols * l.w + (l.cols - 1) * l.gap <= 210.2 && l.my * 2 + l.rows * l.h + (l.rows - 1) * l.gap <= 297.2, size);
   }
   assert.deepEqual([T.readLayout({ size: '90x45' }).cols, T.readLayout({ size: '63x38' }).cols, T.readLayout({ size: '48x25' }).cols], [2, 3, 4]);
   const x = T.readLayout({ size: 'custom', w: '1}body{', h: '9999', skip: '-4', mx: '7,5' });
-  assert.deepEqual([x.w, x.h, x.skip, x.mx], [90, 130, 0, 7.5]);
+  assert.deepEqual([x.w, x.h, x.skip, x.mx], [93, 130, 0, 7.5]);
   assert.ok(!/body/.test(T.layoutCss(x)));
   assert.equal(T.readLayout({ size: '90x45', skip: 500 }).skip, T.readLayout({ size: '90x45' }).perPage - 1);
 });

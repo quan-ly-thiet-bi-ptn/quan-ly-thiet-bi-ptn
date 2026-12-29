@@ -20,24 +20,26 @@
   <section class="card">
     <h2 class="card-title"><%- icon('printer') %> Cỡ tem</h2>
     <div class="tem-options">
+      <div class="field"><label for="kind">Mẫu tem</label><select id="kind" name="kind"><% Object.entries(kinds).forEach(([k, v]) => { %><option value="<%= k %>"<%= kind === k ? ' selected' : '' %>><%= v %></option><% }) %></select></div>
       <div class="field"><label for="size">Cỡ tem</label><select id="size" name="size"><% presets.forEach((p) => { %><option value="<%= p.key %>"><%= p.name %></option><% }) %><option value="custom">Tự nhập…</option></select></div>
-      <div class="field"><label for="w">Rộng (mm)</label><input id="w" name="w" inputmode="decimal" placeholder="90"></div>
-      <div class="field"><label for="hh">Cao (mm)</label><input id="hh" name="h" inputmode="decimal" placeholder="45"></div>
+      <div class="field"><label for="w">Rộng (mm)</label><input id="w" name="w" inputmode="decimal" placeholder="93"></div>
+      <div class="field"><label for="hh">Cao (mm)</label><input id="hh" name="h" inputmode="decimal" placeholder="54"></div>
       <div class="field"><label for="gap">Khoảng cách tem (mm)</label><input id="gap" name="gap" inputmode="decimal" placeholder="2"></div>
       <div class="field"><label for="mx">Lề trái (mm)</label><input id="mx" name="mx" inputmode="decimal" placeholder="tự canh giữa"></div>
       <div class="field"><label for="my">Lề trên (mm)</label><input id="my" name="my" inputmode="decimal" placeholder="tự canh giữa"></div>
       <div class="field"><label for="skip">Bỏ qua số ô đầu</label><input id="skip" name="skip" inputmode="numeric" placeholder="0"></div>
     </div>
+    <p class="help">Tem dùng lâu dài không ghi hạn hiệu chuẩn; hạn và trạng thái hiện tại xem khi quét mã QR. Chỉ in lại khi đổi thông tin trên tem.</p>
     <p class="help">Rộng và Cao chỉ dùng khi chọn “Tự nhập”. “Bỏ qua số ô đầu” để in tiếp trên tờ decal đã dùng một phần.</p>
     <div class="actions mt-3"><button class="btn btn-primary" type="submit"><%- icon('printer') %> Xem bản in</button></div>
   </section>
   <section class="card card-flush mt-3">
     <div class="table-wrap"><table class="table">
-      <thead><tr><th><label class="check"><input type="checkbox" checked data-check-all="ids"> <span class="sr-only">Chọn tất cả</span></label></th><th>Mã</th><th>Tên thiết bị</th><th>Vị trí</th><th>Trạng thái trên tem</th></tr></thead>
+      <thead><tr><th><label class="check"><input type="checkbox" checked data-check-all="ids"> <span class="sr-only">Chọn tất cả</span></label></th><th>Mã</th><th>Tên thiết bị</th><th>Vị trí</th><th>Trạng thái hiện tại</th></tr></thead>
       <tbody>
         <% if (!items.length) { %><tr class="empty-row"><td colspan="5">Không có thiết bị phù hợp.</td></tr><% } %>
-        <% items.forEach(({ e, st }) => { %>
-        <tr><td><input type="checkbox" name="ids" value="<%= e.id %>" checked aria-label="In tem <%= e.code %>"></td><td class="mono"><a href="/equipment/<%= e.id %>"><%= e.code %></a></td><td><%= e.name %></td><td><%= e.location || '—' %></td>
+        <% items.forEach(({ e, st, fx }) => { %>
+        <tr><td><input type="checkbox" name="ids" value="<%= e.id %>" checked aria-label="In tem <%= e.code %>"></td><td class="mono"><a href="/equipment/<%= e.id %>"><%= e.code %></a></td><td><%= e.name %><% if (fx.missing.length) { %><div class="cell-sub">Tem sẽ thiếu: <%= fx.missing.join(', ') %></div><% } %></td><td><%= e.location || '—' %></td>
           <td><span class="badge tone-<%= tone[st.level] %>"><%= st.title %></span><div class="cell-sub"><%= st.note %></div></td></tr>
         <% }) %>
       </tbody>

@@ -12,6 +12,7 @@ const DEFAULTS = {
     org_line1: 'CÔNG TY TNHH MỘT THÀNH VIÊN TỔNG CÔNG TY CAO SU ĐỒNG NAI',
     org_line2: 'PHÒNG QUẢN LÝ CHẤT LƯỢNG',
     place: 'Đồng Nai',
+    label_org: 'PHÒNG QLCL – TCT CAO SU ĐỒNG NAI', // dòng đầu của tem thiết bị
   },
   // D7.1: quy tắc mẫu QC (X-chart) – sửa ở trang Cấu hình.
   qc_rules: { ...require('./xchart').RULES },

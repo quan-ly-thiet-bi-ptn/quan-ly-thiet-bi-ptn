@@ -453,6 +453,22 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .tem-ok .tem-band { background: #c9efd3; }
 .tem-warn .tem-band { background: #ffe58a; }
 .tem-stop .tem-band { background: #c81e1e; color: #fff; }
+/* Tem dùng lâu dài */
+.tem-fixed { border: .4mm solid #1f4e79; border-radius: 0; font-family: 'Times New Roman', Times, serif; line-height: 1.2; }
+.tem-top { flex: none; text-align: center; font-weight: 700; font-size: .84em; color: #1f4e79; padding-top: 1.2mm; white-space: nowrap; overflow: hidden; }
+.tem-fixed .tem-main { gap: 3mm; padding: 1mm 2mm 1mm 3mm; }
+.tem-scan { flex: none; text-align: center; }
+.tem-scan em { font-size: .72em; white-space: nowrap; }
+.tem-id b { font-size: 1.5em; color: #c00000; line-height: 1.05; }
+.tem-fixed .tem-name { font-size: 1.1em; }
+.tem-en { font-style: italic; font-size: .92em; }
+.tem-corr { display: flex; gap: 1mm; }
+.tem-corr i { flex: 1; border-bottom: .3mm dotted #000; margin-bottom: .6mm; }
+.tem-small .tem-top, .tem-small .tem-row, .tem-small .tem-scan em { display: none; }
+.tem-small.tem-fixed .tem-main { padding: 2mm; }
+.tem-small.tem-fixed .tem-info { font-size: 1.25em; }
+.tem-test { flex-basis: 100%; text-align: center; color: #b91c1c; }
+@media print { .tem-fixed { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 .tem-small .tem-org, .tem-small .tem-extra { display: none; }
 .tem-small .tem-name { font-size: 1.05em; }
 @page tem { size: A4 portrait; margin: 0; }

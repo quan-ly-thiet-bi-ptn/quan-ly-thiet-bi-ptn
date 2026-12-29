@@ -303,7 +303,7 @@ router.post('/settings', admin, async (req, res) => {
   const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter((f) => f in PUBLIC_FIELDS);
   const value = { enabled: req.body.enabled === '1', fields: list };
   await setSetting('public_page', value);
-  const pr = { org_line1: h.str(req.body.org_line1, 200) || '', org_line2: h.str(req.body.org_line2, 200) || '', place: h.str(req.body.place, 60) || '' };
+  const pr = { org_line1: h.str(req.body.org_line1, 200) || '', org_line2: h.str(req.body.org_line2, 200) || '', place: h.str(req.body.place, 60) || '', label_org: h.str(req.body.label_org, 80) || '' };
   await setSetting('print', pr);
   const ft = { usage_log: req.body.usage_log === '1' };
   await setSetting('features', ft);

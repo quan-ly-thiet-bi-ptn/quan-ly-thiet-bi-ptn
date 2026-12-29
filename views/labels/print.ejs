@@ -12,13 +12,30 @@
   <div class="print-toolbar">
     <button type="button" class="btn btn-primary" data-print><%- icon('printer') %> In tem</button>
     <a class="btn" href="<%= back %>"><%- icon('back') %> Quay lại</a>
-    <% presets.forEach((p) => { %><a class="btn<%= layout.size === p.key ? ' btn-primary' : '' %>" href="/labels/print?size=<%= p.key %>&ids=<%= ids %>"><%= p.name %></a><% }) %>
-    <span class="tem-hint"><%= n %> tem · <%= layout.cols %> × <%= layout.rows %> tem mỗi tờ A4 · khi in chọn tỉ lệ 100%, lề “Không”, bật “Đồ hoạ nền”.</span>
+    <% presets.forEach((p) => { %><a class="btn<%= layout.size === p.key ? ' btn-primary' : '' %>" href="/labels/print?kind=<%= kind %>&size=<%= p.key %>&ids=<%= ids %>"><%= p.name %></a><% }) %>
+    <% const other = kind === 'fixed' ? 'status' : 'fixed'; %><a class="btn" href="/labels/print?kind=<%= other %>&size=<%= layout.size === 'custom' ? '93x54' : layout.size %>&ids=<%= ids %>">Đổi sang: <%= kinds[other] %></a>
+    <span class="tem-hint"><%= n %> tem · <%= layout.cols %> × <%= layout.rows %> tem mỗi tờ A4 · khi in chọn tỉ lệ 100%, lề “Không”, bật “Đồ hoạ nền”. Mã QR mở: <%= qrHost %></span>
+    <% if (qrTest) { %><strong class="tem-test">Đây là bản thử: mã QR trỏ về bản thử. Không dán tem này lên máy, hãy in từ web chính.</strong><% } %>
   </div>
   <% if (!n) { %><p class="tem-empty">Chưa chọn thiết bị nào. <a href="/labels">Chọn thiết bị để in tem</a>.</p><% } %>
   <% pages.forEach((page) => { %>
   <div class="tem-sheet">
     <% page.forEach((x) => { if (!x) { %><div class="tem-blank"></div><% return; } const { e, st, current } = x; const c = current.certs[0]; %>
+    <% if (kind === 'fixed') { %>
+    <div class="tem tem-fixed<%= layout.h < 32 ? ' tem-small' : '' %>">
+      <div class="tem-top"><%= pr.label_org %></div>
+      <div class="tem-main">
+        <div class="tem-scan"><div class="tem-qr"><%- x.qr %></div><em>Quét để xem thông tin</em></div>
+        <div class="tem-info">
+          <div class="tem-id">Mã TB: <b><%= e.code %></b></div>
+          <div class="tem-name"><%= e.name %></div>
+          <% if (e.name_en) { %><div class="tem-en"><%= e.name_en %></div><% } %>
+          <% x.fx.lines.forEach(([k, v]) => { %><div class="tem-row"><%= k %>: <b><%= v %></b></div><% }) %>
+          <div class="tem-row tem-corr">Số hiệu chính: <i></i></div>
+        </div>
+      </div>
+    </div>
+    <% return; } %>
     <div class="tem tem-<%= st.level %><%= layout.h < 32 ? ' tem-small' : '' %>">
       <div class="tem-main">
         <div class="tem-qr"><%- x.qr %></div>
