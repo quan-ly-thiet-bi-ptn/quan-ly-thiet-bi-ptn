@@ -52,11 +52,12 @@
       <p class="small muted"><%= [CE.nominalText(it) && 'Điểm ' + CE.nominalText(it), lim ? 'Giới hạn ' + lim : null, CE.RULE_LABEL[it.decision_rule], CE.FREQ_LABEL[it.frequency], it.form_code].filter(Boolean).join(' · ') %><% if (!lim && !qualitative && !['en', 'control_limits'].includes(it.method)) { %> · <span class="text-danger">Chưa quy định giới hạn</span><% } %></p>
       <% // Mẫu chuẩn (En): người đo tự chọn trong các mẫu cùng đơn vị; chỉ còn 1 mẫu dùng được thì chọn sẵn.
          const over = (m) => !!m.expiry_date && String(m.expiry_date).slice(0, 10) < today, isEn = it.method === 'en';
-         const list = mats.filter((m) => isEn ? m.kind === 'crm' && (!m.unit || !it.unit || m.unit === it.unit) : it.method === 'control_limits' ? m.kind === 'qc_lot' : true);
+         const list = mats.filter((m) => isEn ? m.kind === 'crm' && (!it.unit || m.unit === it.unit || (!m.unit && !!it.reference_material_id)) : it.method === 'control_limits' ? m.kind === 'qc_lot' : true);
+         const noUnit = isEn && it.unit && !it.reference_material_id ? mats.filter((m) => m.kind === 'crm' && !m.unit) : [];
          const live = list.filter((m) => !over(m)), only = isEn && !k.entries[it.id] && !it.reference_material_id && live.length === 1 ? live[0].id : null;
          const matField = () => { %>
           <div class="field<%= isEn ? ' span-2' : '' %>"><label for="<%= p %>mat"><%= it.method === 'control_limits' ? 'Lô mẫu QC' : isEn ? 'Mẫu chuẩn' : (it.reference_material_id ? 'Chất chuẩn' : 'Hoặc chất chuẩn / dung dịch chuẩn') %></label><select id="<%= p %>mat" name="<%= p %>mat"><option value="">— Chọn —</option><% list.forEach((m) => { const sel = e.material_id ? e.material_id === m.id : (it.reference_material_id || only) === m.id; %><option value="<%= m.id %>"<%= sel ? ' selected' : '' %><%= over(m) ? ' disabled' : '' %>><%= isEn && isNum(m.assigned_value) ? `${m.code} (${h.fmtNum(m.assigned_value)} ± ${h.fmtNum(m.uncertainty)}${m.unit ? ' ' + m.unit : ''})` : `${m.code} – ${m.name}` %><%= m.lot_no && !(isEn && m.lot_no === m.code) ? ' lô ' + m.lot_no : '' %><%= over(m) ? ' (HẾT HẠN)' : '' %></option><% }) %></select>
-            <% if (!live.length) { %><span class="help">Chưa có mẫu dùng được – <a href="/reference-materials">xem danh mục chất chuẩn</a>.</span><% } %></div>
+            <% if (!live.length) { %><span class="help">Chưa có mẫu dùng được – <a href="/reference-materials">xem danh mục chất chuẩn</a>.</span><% } %><% if (noUnit.length) { %><span class="help">Không hiện vì chưa khai đơn vị: <%= noUnit.map((m) => m.code).join(', ') %>.</span><% } %></div>
         <% }; %>
       <div class="form-grid">
         <% if (isEn) matField(); %>

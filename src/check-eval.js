@@ -93,6 +93,7 @@ function evaluateItem(item, entry = {}, ctx = {}) {
   // Mẫu chuẩn do người đo chọn: chưa chọn, hoặc chọn mẫu của loại máy khác thì không lưu.
   if (method === 'en' && rd.values.length) {
     if (!ctx.material) errors.push('chưa chọn mẫu chuẩn');
+    else if (!ctx.material.unit && unit && !item.reference_material_id) errors.push(`${ctx.material.code} chưa khai đơn vị trong danh mục chất chuẩn, không dùng được cho chỉ tiêu này (${unit})`);
     else if (ctx.material.unit && unit && ctx.material.unit !== unit) errors.push(`${ctx.material.code} có đơn vị ${ctx.material.unit}, không dùng cho chỉ tiêu này (${unit})`);
   }
   const inputErrors = errors.slice();

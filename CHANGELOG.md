@@ -8,7 +8,7 @@ Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/1
 Không đổi cấu trúc. Chạy 1 lần khi khởi động: mỗi máy Mooney còn 1 chỉ tiêu "Mẫu chuẩn (En ≤ 1)", không gắn sẵn mẫu; chỉ tiêu thứ hai ngừng dùng; kết quả đã có giữ nguyên số liệu, nối sang chỉ tiêu còn lại. Hoàn tác: `db/rollback/2026-12-30-mooney-en.sql`.
 
 ### Đã làm
-- **Form đo mẫu chuẩn**: 1 ô chọn mẫu chuẩn và 2 ô kết quả. Danh sách chỉ có mẫu cùng đơn vị (MU); chỉ còn 1 mẫu dùng được thì chọn sẵn. Chưa chọn mẫu thì không lưu. Tên kết quả có mã mẫu chuẩn.
+- **Form đo mẫu chuẩn**: 1 ô chọn mẫu chuẩn và 2 ô kết quả. Danh sách chỉ có mẫu cùng đơn vị (MU); mẫu chưa khai đơn vị không chọn được và được nêu tên dưới ô chọn; chỉ còn 1 mẫu dùng được thì chọn sẵn. Chưa chọn mẫu thì không lưu. Tên kết quả có mã mẫu chuẩn.
 - **Nhắc việc**: đo 1 lần trong tháng bằng mẫu nào cũng được là đủ (thay yêu cầu đo cả 2 mẫu).
 - **En > 1**: máy khoá tới khi đo lại Đạt bằng chính mẫu đó. Mẫu đó đã ngừng hoặc hết hạn thì đo Đạt bằng mẫu khác.
 - **Bản in QF 16-10** mục 5: "chọn 1 mẫu chuẩn, đo 2 lần".

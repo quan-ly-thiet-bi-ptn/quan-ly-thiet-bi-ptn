@@ -39,6 +39,8 @@ test('Mẫu chuẩn tự chọn: bắt buộc chọn, đúng đơn vị, đủ 2
   const ev = (readings, material) => CE.evaluateItem(item, { readings }, { material });
   assert.match(ev('59,8; 59,4').inputErrors.join(), /chưa chọn mẫu chuẩn/);
   assert.match(ev('59,8; 59,4', { ...m, unit: 'P0' }).inputErrors.join(), /không dùng cho chỉ tiêu này/);
+  assert.match(ev('59,8; 59,4', { ...m, unit: null }).inputErrors.join(), /chưa khai đơn vị/);
+  assert.deepEqual(CE.evaluateItem({ ...item, reference_material_id: 2 }, { readings: '59,8; 59,4' }, { material: { ...m, unit: null } }).inputErrors, []);
   assert.match(ev('59,8', m).inputErrors.join(), /cần đủ 2 lần đo/);
   assert.deepEqual([ev('59,8; 59,4', m).inputErrors.length, ev('59,8; 59,4', m).verdict], [0, 'pass']);
   assert.equal(CE.enName(item, m), 'Mẫu chuẩn F&H/6-26 (En ≤ 1)');

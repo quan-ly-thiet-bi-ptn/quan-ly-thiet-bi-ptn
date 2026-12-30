@@ -156,7 +156,7 @@ test('D7.1: K còn mở tới khi phiếu khắc phục được duyệt VÀ có
 test('D7.2: mẫu chuẩn phải đủ số lần đo', () => {
   const CE = require('../src/check-eval');
   const item = { id: 1, name: 'E&G', unit: 'MU', method: 'en', decision_rule: 'en', u_lab: 0.9129, n_readings: 2 };
-  const ctx = { material: { id: 1, code: 'E&G/6-26', assigned_value: 42.5, uncertainty: 1.4 }, materialUsable: { ok: true } };
+  const ctx = { material: { id: 1, code: 'E&G/6-26', unit: 'MU', assigned_value: 42.5, uncertainty: 1.4 }, materialUsable: { ok: true } };
   assert.equal(CE.evaluateItem(item, { readings: '43,2' }, ctx).inputErrors.length, 1);
   const ok = CE.evaluateItem(item, { readings: '43,2; 43,6' }, ctx);
   assert.deepEqual([ok.verdict, ok.inputErrors.length], ['pass', 0]);
