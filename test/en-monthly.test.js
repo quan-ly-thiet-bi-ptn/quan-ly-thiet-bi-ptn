@@ -28,11 +28,29 @@ test('Ca 2–4: nhắc theo tháng, quá hạn sau ngày 7', () => {
   assert.equal(CE.enMonth(null, '2027-02-10').late, true);
 });
 
-test('Câu nhắc: ghi tên mẫu còn thiếu, ngày quá hạn', () => {
-  const t = (day, left) => CE.enText(CE.enMonth(null, day), h, left);
+test('Câu nhắc: ngày quá hạn', () => {
+  const t = (day) => CE.enText(CE.enMonth(null, day), h);
   assert.equal(t('2027-02-03'), 'Tháng này chưa đo mẫu chuẩn (En)');
   assert.equal(t('2027-02-08'), 'Tháng này chưa đo mẫu chuẩn (En) – quá hạn 07/02/2027');
-  assert.equal(t('2027-02-03', ['Mẫu chuẩn mức độ nhớt thấp (En ≤ 1)']), 'Tháng này chưa đo mẫu chuẩn (En): Mẫu chuẩn mức độ nhớt thấp');
+});
+
+test('Mẫu chuẩn tự chọn: bắt buộc chọn, đúng đơn vị, đủ 2 lần đo', () => {
+  const item = { id: 1, name: 'Mẫu chuẩn (En ≤ 1)', unit: 'MU', method: 'en', decision_rule: 'en', u_lab: 0.9129, n_readings: 2 }, m = { id: 2, code: 'F&H/6-26', unit: 'MU', assigned_value: 59.6, uncertainty: 1.6 };
+  const ev = (readings, material) => CE.evaluateItem(item, { readings }, { material });
+  assert.match(ev('59,8; 59,4').inputErrors.join(), /chưa chọn mẫu chuẩn/);
+  assert.match(ev('59,8; 59,4', { ...m, unit: 'P0' }).inputErrors.join(), /không dùng cho chỉ tiêu này/);
+  assert.match(ev('59,8', m).inputErrors.join(), /cần đủ 2 lần đo/);
+  assert.deepEqual([ev('59,8; 59,4', m).inputErrors.length, ev('59,8; 59,4', m).verdict], [0, 'pass']);
+  assert.equal(CE.enName(item, m), 'Mẫu chuẩn F&H/6-26 (En ≤ 1)');
+  assert.equal(CE.enName({ ...item, reference_material_id: 2 }, m), 'Mẫu chuẩn (En ≤ 1)');
+});
+
+test('En > 1: phải đo lại Đạt bằng chính mẫu đó, mẫu không còn dùng được thì mẫu khác', () => {
+  const r = (mat, verdict) => ({ item: 1, mat, verdict });
+  assert.equal(CE.openEn([r(3, 'pass'), r(2, 'fail')]).mat, 2);
+  assert.equal(CE.openEn([r(2, 'pass'), r(2, 'fail')]), null);
+  assert.equal(CE.openEn([r(3, 'pass'), r(null, 'fail')]), null);
+  assert.equal(CE.openEn([r(2, 'fail'), r(2, 'pass')]).verdict, 'fail');
 });
 
 test('Ca 9–11: điều kiện mẫu chuẩn khi duyệt giới hạn lô QC', () => {

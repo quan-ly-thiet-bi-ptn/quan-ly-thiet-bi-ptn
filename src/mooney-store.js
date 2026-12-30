@@ -81,12 +81,12 @@ const fixRec = (r) => (r ? { ...r, date: vnDay(r.performed_at) } : null);
 const record = async (id) => (/^\d+$/.test(String(id)) ? fixRec(await db.one(`${REC} WHERE r.check_id = $1`, [id])) : null);
 const recordsOf = async (equipmentId) => (await db.many(`${REC} WHERE ($1::int IS NULL OR k.equipment_id = $1) ORDER BY k.performed_at DESC, k.id DESC LIMIT 100`, [equipmentId || null])).map(fixRec);
 
-// Mẫu chuẩn đo SAU khi hiệu chuẩn, trong 7 ngày: lấy kết quả mới nhất của từng mức.
+// Mẫu chuẩn đo SAU khi hiệu chuẩn, trong 7 ngày: lấy kết quả mới nhất của từng mẫu chuẩn.
 async function enAfter(rec) {
   const rows = await db.many(
-    `SELECT DISTINCT ON (v.check_item_id) v.check_item_id, v.check_id, v.name, v.measured, v.x_ref, v.error_value, v.verdict, v.params, k.performed_at FROM check_values v JOIN checks k ON k.id = v.check_id
+    `SELECT DISTINCT ON (v.check_item_id, v.params -> 'meta' -> 'material' ->> 'id') v.check_item_id, v.check_id, v.name, v.measured, v.x_ref, v.error_value, v.verdict, v.params, k.performed_at FROM check_values v JOIN checks k ON k.id = v.check_id
      WHERE k.equipment_id = $1 AND v.decision_rule = 'en' AND k.cancelled_at IS NULL AND k.performed_at >= $2 AND k.performed_at < $2::timestamptz + interval '${EN_WINDOW} days'
-     ORDER BY v.check_item_id, k.performed_at DESC, k.id DESC`, [rec.equipment_id, rec.performed_at]);
+     ORDER BY v.check_item_id, v.params -> 'meta' -> 'material' ->> 'id', k.performed_at DESC, k.id DESC`, [rec.equipment_id, rec.performed_at]);
   const list = rows.map((v) => { const mt = (v.params && v.params.meta && v.params.meta.material) || {}, inp = (v.params && v.params.input) || {};
     return { check_id: v.check_id, name: v.name, lot: mt.lot_no || mt.code || '', x: inp.assigned ?? n(v.x_ref), U_ref: inp.U_ref ?? null, U_lab: inp.U_lab ?? null, measured: n(v.measured), En: n(v.error_value), verdict: v.verdict, date: vnDay(v.performed_at) }; });
   return { list, state: !list.length ? 'missing' : list.some((x) => x.verdict !== 'pass') ? 'fail' : 'pass' };
@@ -98,10 +98,10 @@ async function closable(rec) {
 }
 
 // ---------- Mẫu chuẩn (En) hằng tháng ----------
-// HD 16-08 mục 8.2: mỗi máy đo đủ các mẫu chuẩn, 1 lần/tháng. Máy P0 có danh sách riêng (src/p0-store.js).
-// → Map(máy → { e, done, late, due, last, left: [tên mẫu chưa đo], partial, remind })
+// HD 16-08 mục 8.2: mỗi máy đo 1 lần/tháng, bằng mẫu chuẩn nào cũng được (PTN chốt 30/12/2026). Máy P0 có danh sách riêng (src/p0-store.js).
+// → Map(máy → { e, done, late, due, last, remind })
 async function enStates(today) {
-  const items = await db.many(`SELECT i.id, i.name, e.id AS equipment_id, e.code, e.name AS eq_name, e.status FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id
+  const items = await db.many(`SELECT i.id, e.id AS equipment_id, e.code, e.name AS eq_name, e.status FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id
     WHERE i.active AND i.method = 'en' AND i.frequency = 'monthly' AND i.form_code = 'QF 16-10' AND e.status <> 'retired' AND NOT COALESCE(${require('./p0').SQL_P0('e')}, FALSE) ORDER BY ${h.eqOrder('e')}, i.seq, i.id`);
   const out = new Map();
   if (!items.length) return out;
@@ -112,13 +112,12 @@ async function enStates(today) {
     db.many('SELECT equipment_id, idle_date::text AS d FROM equipment_idle_days WHERE equipment_id = ANY($1::int[]) AND idle_date BETWEEN $2::date AND $3::date', [ids, from, today]),
     getSetting('work_calendar')]);
   for (const id of ids) {
-    const mine = items.filter((i) => i.equipment_id === id).map((i) => ({ name: i.name, last: (last.find((x) => x.id === i.id) || {}).last || null }));
-    const left = mine.filter((i) => !CE.enMonth(i.last, today).done), dates = mine.map((i) => i.last).filter(Boolean).sort(), off = new Set(idle.filter((x) => x.equipment_id === id).map((x) => x.d));
+    const mine = items.filter((i) => i.equipment_id === id).map((i) => i.id), at = last.filter((x) => mine.includes(x.id)).map((x) => x.last).sort().pop() || null, m = CE.enMonth(at, today), off = new Set(idle.filter((x) => x.equipment_id === id).map((x) => x.d));
     // Trong tháng có ít nhất 1 ngày làm việc tính tới hôm nay thì mới nhắc.
     let worked = false;
     for (let d = from; d <= today && !worked; d = h.addDays(d, 1)) worked = T.isWorkday(d, cal, off);
     const e = items.find((i) => i.equipment_id === id);
-    out.set(id, { e: { id, code: e.code, name: e.eq_name }, ...CE.enMonth(left.length ? null : dates[0], today), last: dates[dates.length - 1] || null, left: left.map((i) => i.name), partial: left.length > 0 && left.length < mine.length, remind: left.length > 0 && worked && ['in_use', 'standby'].includes(e.status) });
+    out.set(id, { e: { id, code: e.code, name: e.eq_name }, ...m, last: at, remind: !m.done && worked && ['in_use', 'standby'].includes(e.status) });
   }
   return out;
 }
@@ -128,7 +127,7 @@ async function overview(today = h.todayVN()) {
   const soon = h.addDays(today, 30);
   const eqs = await db.many(`SELECT e.id FROM equipment e WHERE e.status <> 'retired' AND EXISTS (SELECT 1 FROM equipment_check_items i WHERE i.equipment_id = e.id AND i.active AND i.method = ANY($1)) ORDER BY ${h.eqOrder('e')}`, [Object.keys(CE.MOONEY)]);
   const machines = [], todo = [], en = await enStates(today);
-  for (const s of en.values()) if (s.remind) todo.push({ code: s.e.code, name: s.e.name, what: CE.enText(s, h, s.partial ? s.left : []), who: 'PT.TB', url: `/checks/new?equipment_id=${s.e.id}&scope=periodic`, late: s.late });
+  for (const s of en.values()) if (s.remind) todo.push({ code: s.e.code, name: s.e.name, what: CE.enText(s, h), who: 'PT.TB', url: `/checks/new?equipment_id=${s.e.id}&scope=periodic`, late: s.late });
   for (const { id } of eqs) {
     const m = await machine(id);
     machines.push(m);

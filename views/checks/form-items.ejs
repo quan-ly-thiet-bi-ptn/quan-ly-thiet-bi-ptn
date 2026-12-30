@@ -38,7 +38,7 @@
   <div class="form-grid">
     <div class="field"><label for="performed_local">Thời gian</label><input id="performed_local" type="datetime-local" name="performed_local" value="<%= k.performed_local %>" required<%- inv('performed_local') %>><%- err('performed_local') %></div>
   </div>
-  <p class="help mt-2">Nhập số đo của các chỉ tiêu đã kiểm tra (chỉ tiêu để trống được bỏ qua). Có thể ghi kèm đơn vị (VD <span class="mono">20,0003 g</span>); đo lặp nhiều lần ngăn cách bằng dấu <span class="mono">;</span> – phần mềm lấy <%= p0 ? 'trung vị' : 'trung bình' %>. Kết quả tính ngay khi nhập.</p>
+  <p class="help mt-2"><% if (items.length && items.every((x) => x.method === 'en' && x.n_readings > 1)) { %>Chọn mẫu chuẩn, nhập kết quả <%= items[0].n_readings %> lần đo. Phần mềm lấy <%= p0 ? 'trung vị' : 'trung bình' %> và tính En ngay khi nhập.<% } else { %>Nhập số đo của các chỉ tiêu đã kiểm tra (chỉ tiêu để trống được bỏ qua). Có thể ghi kèm đơn vị (VD <span class="mono">20,0003 g</span>); đo lặp nhiều lần ngăn cách bằng dấu <span class="mono">;</span> – phần mềm lấy <%= p0 ? 'trung vị' : 'trung bình' %>. Kết quả tính ngay khi nhập.<% } %></p>
 
   <% if (gate) { %><div class="alert alert-<%= gate.stop ? 'error' : 'warning' %> mt-3" role="alert"><%- icon('alert') %><span><strong><%= gate.text %>.</strong> <a href="/care/<%= eq.id %>?date=<%= gateDay %>">Ghi điểm 0, hiệu chuẩn khe hở trước khi đo</a>. Vẫn muốn lưu mẫu chuẩn thì ghi lý do.</span></div>
   <div class="field"><label for="gate_reason">Lý do vẫn đo mẫu chuẩn</label><input id="gate_reason" name="gate_reason" value="<%= k.gate_reason || '' %>" maxlength="500"<%- inv('gate_reason') %>><%- err('gate_reason') %></div><% } %>
@@ -50,7 +50,16 @@
       <input type="hidden" name="item_ids" value="<%= it.id %>">
       <legend class="check-item-name"><%= it.name %></legend>
       <p class="small muted"><%= [CE.nominalText(it) && 'Điểm ' + CE.nominalText(it), lim ? 'Giới hạn ' + lim : null, CE.RULE_LABEL[it.decision_rule], CE.FREQ_LABEL[it.frequency], it.form_code].filter(Boolean).join(' · ') %><% if (!lim && !qualitative && !['en', 'control_limits'].includes(it.method)) { %> · <span class="text-danger">Chưa quy định giới hạn</span><% } %></p>
+      <% // Mẫu chuẩn (En): người đo tự chọn trong các mẫu cùng đơn vị; chỉ còn 1 mẫu dùng được thì chọn sẵn.
+         const over = (m) => !!m.expiry_date && String(m.expiry_date).slice(0, 10) < today, isEn = it.method === 'en';
+         const list = mats.filter((m) => isEn ? m.kind === 'crm' && (!m.unit || !it.unit || m.unit === it.unit) : it.method === 'control_limits' ? m.kind === 'qc_lot' : true);
+         const live = list.filter((m) => !over(m)), only = isEn && !k.entries[it.id] && !it.reference_material_id && live.length === 1 ? live[0].id : null;
+         const matField = () => { %>
+          <div class="field<%= isEn ? ' span-2' : '' %>"><label for="<%= p %>mat"><%= it.method === 'control_limits' ? 'Lô mẫu QC' : isEn ? 'Mẫu chuẩn' : (it.reference_material_id ? 'Chất chuẩn' : 'Hoặc chất chuẩn / dung dịch chuẩn') %></label><select id="<%= p %>mat" name="<%= p %>mat"><option value="">— Chọn —</option><% list.forEach((m) => { const sel = e.material_id ? e.material_id === m.id : (it.reference_material_id || only) === m.id; %><option value="<%= m.id %>"<%= sel ? ' selected' : '' %><%= over(m) ? ' disabled' : '' %>><%= isEn && isNum(m.assigned_value) ? `${m.code} (${h.fmtNum(m.assigned_value)} ± ${h.fmtNum(m.uncertainty)}${m.unit ? ' ' + m.unit : ''})` : `${m.code} – ${m.name}` %><%= m.lot_no && !(isEn && m.lot_no === m.code) ? ' lô ' + m.lot_no : '' %><%= over(m) ? ' (HẾT HẠN)' : '' %></option><% }) %></select>
+            <% if (!live.length) { %><span class="help">Chưa có mẫu dùng được – <a href="/reference-materials">xem danh mục chất chuẩn</a>.</span><% } %></div>
+        <% }; %>
       <div class="form-grid">
+        <% if (isEn) matField(); %>
         <% if (it.method === 'setpoint') { %>
           <div class="field"><label for="<%= p %>setpoint"><%= it.limit_mode === 'absolute' ? 'Giá trị cài đặt' : 'Nhiệt độ / giá trị cài đặt' %><%= unit %></label><input id="<%= p %>setpoint" name="<%= p %>setpoint" value="<%= e.setpoint || '' %>" inputmode="decimal" class="mono" placeholder="<%= isNum(it.nominal) ? h.fmtNum(Number(it.nominal)) : (it.limit_mode === 'absolute' ? 'không cần' : '') %>"></div>
           <div class="field"><label for="<%= p %>ref_readings">Số hiển thị trên chuẩn<%= unit %> <span class="muted small">(chưa hiệu chính – phần mềm tự cộng số hiệu chính theo GCN)</span></label><input id="<%= p %>ref_readings" name="<%= p %>ref_readings" value="<%= e.refReadings || '' %>" inputmode="decimal" class="mono check-measured" autocomplete="off"<%= i === 0 ? ' autofocus' : '' %>></div>
@@ -70,10 +79,7 @@
         <% if (usesRef && !it.reference_material_id) { %>
           <div class="field"><label for="<%= p %>ref">Thiết bị chuẩn</label><select id="<%= p %>ref" name="<%= p %>ref"><option value="">— Chọn —</option><% refs.forEach((r) => { const sel = e.ref_id ? e.ref_id === r.id : it.reference_equipment_id === r.id; const over = r.next_calibration_date && String(r.next_calibration_date).slice(0, 10) < today; %><option value="<%= r.id %>"<%= sel ? ' selected' : '' %>><%= r.code %> – <%= r.name %><%= over ? ' (QUÁ HẠN HC)' : '' %></option><% }) %></select></div>
         <% } %>
-        <% if (usesMat) { %>
-          <div class="field"><label for="<%= p %>mat"><%= it.method === 'control_limits' ? 'Lô mẫu QC' : it.method === 'en' ? 'Mẫu chuẩn' : (it.reference_material_id ? 'Chất chuẩn' : 'Hoặc chất chuẩn / dung dịch chuẩn') %></label><select id="<%= p %>mat" name="<%= p %>mat"><option value="">— Chọn —</option><% mats.filter((m) => it.method === 'en' ? m.kind === 'crm' : it.method === 'control_limits' ? m.kind === 'qc_lot' : true).forEach((m) => { const sel = e.material_id ? e.material_id === m.id : it.reference_material_id === m.id; const over = m.expiry_date && String(m.expiry_date).slice(0, 10) < today; %><option value="<%= m.id %>"<%= sel ? ' selected' : '' %><%= over ? ' disabled' : '' %>><%= m.code %> – <%= m.name %><%= m.lot_no ? ' lô ' + m.lot_no : '' %><%= over ? ' (HẾT HẠN)' : '' %></option><% }) %></select>
-            <% if (!mats.length) { %><span class="help">Chưa có – <a href="/reference-materials/new">thêm vào danh mục chất chuẩn</a>.</span><% } %></div>
-        <% } %>
+        <% if (usesMat && it.method !== 'en') matField(); %>
         <% if (noLim && !qualitative && !['en', 'control_limits'].includes(it.method)) { %>
           <div class="field"><label for="<%= p %>nominal">Điểm kiểm tra<%= unit %></label><input id="<%= p %>nominal" name="<%= p %>nominal" value="<%= e.nominal || '' %>" inputmode="decimal" class="mono" placeholder="<%= it.nominal_text || '' %>"></div>
           <div class="field"><label for="<%= p %>ll">Giới hạn dưới<%= unit %></label><input id="<%= p %>ll" name="<%= p %>ll" value="<%= e.LL || '' %>" inputmode="decimal" class="mono"></div>

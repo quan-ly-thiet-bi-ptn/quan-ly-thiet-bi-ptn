@@ -339,6 +339,34 @@ async function monthlyEn() {
   require('./settings').clearSettingsCache();
 }
 
+// Máy Mooney: gộp 2 chỉ tiêu mẫu chuẩn (nhớt thấp, nhớt cao) thành 1, người đo tự chọn mẫu chuẩn (PTN chốt 30/12/2026).
+// Kết quả đã có giữ nguyên số liệu và tên, chỉ nối sang chỉ tiêu còn lại.
+async function oneMooneyEn() {
+  if (await done('mooney_en_one')) return;
+  const codes = require('./d7-seed').MACHINES.map((m) => m.code.toUpperCase().replace(/ /g, ''));
+  await db.tx(async (t) => {
+    const q = async (s, p) => (await t.query(s, p)).rows;
+    const eq = await q("SELECT * FROM equipment WHERE replace(upper(code), ' ', '') = ANY($1) AND status <> 'retired'", [codes]);
+    if (!eq.length) return; // chưa có thiết bị: lần khởi động sau làm lại
+    const { recomputeNextDue } = require('./routes/checks-items'), before = [], moved = [];
+    for (const e of eq) {
+      const [keep, ...rest] = await q("SELECT id, name, reference_material_id, n_readings, u_lab FROM equipment_check_items WHERE equipment_id = $1 AND active AND method = 'en' AND form_code = 'QF 16-10' ORDER BY group_code, seq, id", [e.id]);
+      if (!keep) continue;
+      before.push({ code: e.code, keep, off: rest.map((x) => x.id) });
+      if (rest.length) {
+        const ids = rest.map((x) => x.id);
+        moved.push(...(await q('UPDATE check_values v SET check_item_id = $1 FROM (SELECT id, check_item_id AS was FROM check_values WHERE check_item_id = ANY($2::int[])) o WHERE v.id = o.id RETURNING v.id, o.was', [keep.id, ids])).map((x) => [x.id, x.was]));
+        await t.query('UPDATE equipment_check_items SET active = FALSE, updated_at = now() WHERE id = ANY($1::int[])', [ids]);
+      }
+      const u = [keep, ...rest].find((x) => x.u_lab !== null);
+      await t.query("UPDATE equipment_check_items SET name = 'Mẫu chuẩn (En ≤ 1)', reference_material_id = NULL, n_readings = COALESCE(n_readings, 2), unit = COALESCE(unit, 'MU'), u_lab = $2, updated_at = now() WHERE id = $1", [keep.id, u ? u.u_lab : null]);
+      if ((await q('SELECT 1 FROM check_values v JOIN checks k ON k.id = v.check_id WHERE v.check_item_id = $1 AND k.cancelled_at IS NULL LIMIT 1', [keep.id])).length) await recomputeNextDue(t, e, h.todayVN());
+    }
+    if (before.length) await auditSys(t, `Máy Mooney – mẫu chuẩn (En): mỗi máy còn 1 chỉ tiêu, người đo tự chọn mẫu chuẩn: ${before.map((x) => x.code).join(', ')}; ngừng ${before.reduce((s, x) => s + x.off.length, 0)} chỉ tiêu, nối ${moved.length} kết quả cũ sang chỉ tiêu còn lại (số liệu giữ nguyên).`);
+    await mark(t, 'mooney_en_one', { before, moved });
+  });
+}
+
 async function runMigrations() {
   await publicPageFields();
   await seedTemplates();
@@ -348,6 +376,7 @@ async function runMigrations() {
   await seedPressure();
   await seedP0();
   await monthlyEn();
+  await oneMooneyEn();
 }
 
 module.exports = { runMigrations, parseInterval, splitMaker };

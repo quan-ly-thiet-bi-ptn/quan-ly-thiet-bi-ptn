@@ -15,8 +15,7 @@ const EN = { category: 'periodic', frequency: 'monthly', form_code: 'QF 16-10', 
 const TARGET = [
   { group: '6a', set: { method: 'xchart', decision_rule: 'xchart', limit_text: null, notes: 'Giới hạn theo lô × máy, xem trang Mẫu QC (HD 19-01).' }, fill: { unit: 'MU' }, useResolution: true,
     create: { name: 'Mẫu QC', category: 'routine', frequency: 'daily', form_code: 'QF 16-10', limit_mode: 'relative', reference_mode: 'interpolate' }, done: (i) => i.method === 'xchart' },
-  { group: '6b', set: { name: 'Mẫu chuẩn mức độ nhớt thấp (En ≤ 1)', notes: null }, fill: { unit: 'MU', u_lab: U_LAB, n_readings: N_READINGS, material: 'E&G/6-26' }, create: EN, done: (i) => !!i.reference_material_id && i.u_lab !== null && i.n_readings !== null },
-  { group: '6c', set: { name: 'Mẫu chuẩn mức độ nhớt cao (En ≤ 1)', notes: null }, fill: { unit: 'MU', u_lab: U_LAB, n_readings: N_READINGS, material: 'F&H/6-26' }, create: EN, done: () => true },
+  { group: '6b', set: { name: 'Mẫu chuẩn (En ≤ 1)', notes: null }, fill: { unit: 'MU', u_lab: U_LAB, n_readings: N_READINGS }, create: EN, done: (i) => i.u_lab !== null && i.n_readings !== null },
 ];
 const FIELD_LABEL = { name: 'Tên', method: 'Cách tính', decision_rule: 'Quy tắc', limit_text: 'Ghi chú giới hạn', notes: 'Ghi chú', unit: 'Đơn vị', u_lab: 'U_PTN', n_readings: 'Số lần đo', material: 'Mẫu chuẩn', resolution: 'Độ phân giải' };
 

@@ -29,7 +29,7 @@ async function referenceStandards() {
      WHERE e.reference_standard AND e.status <> 'retired' ORDER BY ${h.eqOrder('e')}`);
 }
 async function activeMaterials() {
-  return db.many('SELECT id, code, name, kind, lot_no, expiry_date FROM reference_materials WHERE active ORDER BY code');
+  return db.many('SELECT id, code, name, kind, lot_no, expiry_date, unit, assigned_value, uncertainty FROM reference_materials WHERE active ORDER BY code');
 }
 
 async function hasItems(equipmentId) {
@@ -196,14 +196,14 @@ async function save(req, res) {
         `INSERT INTO check_values (check_id, seq, name, unit, target, tolerance, min_value, max_value, measured, ok,
            check_item_id, ref_reading, x_ref, error_value, u_c, expanded_u, tur, guard_w, accept_low, accept_high, decision_rule, verdict, params)
          VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
-        [checkId, seq, it.name.slice(0, 160), it.unit, meta.nominal, meta.LL, meta.UL, row.measured, row.ok,
+        [checkId, seq, CE.enName(it, meta.material).slice(0, 160), it.unit, meta.nominal, meta.LL, meta.UL, row.measured, row.ok,
           it.id, row.ref_reading, row.x_ref, row.error_value, row.u_c, row.expanded_u, row.tur, row.guard_w, row.accept_low, row.accept_high, row.decision_rule, row.verdict,
           JSON.stringify(r.params)]);
     }
     if (result === 'pass') nextDue = await recomputeNextDue(t, eq, checkDate);
     return checkId;
   });
-  const summary = filled.map((r) => `${r.item.name}: ${r.label}${r.row.error_value !== null ? ` (${r.item.method === 'en' ? 'En' : 'E'} = ${h.fmtNum(r.row.error_value)}${r.row.expanded_u !== null ? `, U = ${h.fmtNum(r.row.expanded_u)}` : ''})` : ''}`).join('; ');
+  const summary = filled.map((r) => `${CE.enName(r.item, r.params.meta.material)}: ${r.label}${r.row.error_value !== null ? ` (${r.item.method === 'en' ? 'En' : 'E'} = ${h.fmtNum(r.row.error_value)}${r.row.expanded_u !== null ? `, U = ${h.fmtNum(r.row.expanded_u)}` : ''})` : ''}`).join('; ');
   await audit(req, 'create', 'check', id, `${eq.code}: ${h.labels.checkResult[result]} – ${summary}${enFail ? ` · En > 1: ${EN_ACTION[k.en_action]}` : ''}${gate ? ` · ${gate.text} – vẫn đo vì: ${k.gate_reason}` : ''}${nextDue ? ` · hạn kế tiếp ${h.fmtDate(nextDue)}` : ''}`.slice(0, 2000));
   if (result === 'fail') {
     if (enFail && k.en_action === 'torque_cal') await require('../care').requestTorque(req, { equipmentId: eq.id, source: 'en', sourceId: id, eventDate: checkDate, reason: 'Mẫu chuẩn En > 1' });
@@ -318,9 +318,10 @@ async function openCheckIssuesMany(ids) {
   const all = await db.many(
     `SELECT k.equipment_id, k.id, k.result, k.decision, k.followup, k.performed_at, k.qc_grade, k.en_action, k.handling, k.ca_submitted_at, k.ca_approved_at,
             to_char(k.performed_at AT TIME ZONE '${h.TZ}', 'YYYY-MM-DD') AS date,
-            COALESCE(array_agg(v.check_item_id) FILTER (WHERE v.verdict IN ('fail', 'inconclusive') AND v.check_item_id IS NOT NULL), '{}') AS bad_items,
-            COALESCE(array_agg(v.check_item_id) FILTER (WHERE v.verdict = 'pass' AND v.check_item_id IS NOT NULL), '{}') AS ok_items
-     FROM checks k LEFT JOIN check_values v ON v.check_id = k.id
+            COALESCE(array_agg(v.check_item_id || COALESCE(':' || (${CE.SQL_EN_MAT}), '')) FILTER (WHERE v.verdict IN ('fail', 'inconclusive') AND v.check_item_id IS NOT NULL), '{}') AS bad_items,
+            COALESCE(array_agg(v.check_item_id::text) FILTER (WHERE v.verdict = 'pass' AND v.check_item_id IS NOT NULL), '{}')
+              || COALESCE(array_agg(v.check_item_id || ':' || (${CE.SQL_EN_MAT})) FILTER (WHERE v.verdict = 'pass' AND (${CE.SQL_EN_MAT}) IS NOT NULL), '{}') AS ok_items
+     FROM checks k LEFT JOIN check_values v ON v.check_id = k.id LEFT JOIN equipment_check_items i ON i.id = v.check_item_id
      WHERE k.equipment_id = ANY($1::int[]) AND k.cancelled_at IS NULL GROUP BY k.id ORDER BY k.performed_at DESC, k.id DESC`, [ids]);
   const by = new Map();
   all.forEach((r) => { if (!by.has(r.equipment_id)) by.set(r.equipment_id, []); by.get(r.equipment_id).push(r); });

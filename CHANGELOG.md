@@ -2,6 +2,17 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Máy Mooney: người đo tự chọn mẫu chuẩn (30/12/2026)
+
+### Thay đổi CSDL
+Không đổi cấu trúc. Chạy 1 lần khi khởi động: mỗi máy Mooney còn 1 chỉ tiêu "Mẫu chuẩn (En ≤ 1)", không gắn sẵn mẫu; chỉ tiêu thứ hai ngừng dùng; kết quả đã có giữ nguyên số liệu, nối sang chỉ tiêu còn lại. Hoàn tác: `db/rollback/2026-12-30-mooney-en.sql`.
+
+### Đã làm
+- **Form đo mẫu chuẩn**: 1 ô chọn mẫu chuẩn và 2 ô kết quả. Danh sách chỉ có mẫu cùng đơn vị (MU); chỉ còn 1 mẫu dùng được thì chọn sẵn. Chưa chọn mẫu thì không lưu. Tên kết quả có mã mẫu chuẩn.
+- **Nhắc việc**: đo 1 lần trong tháng bằng mẫu nào cũng được là đủ (thay yêu cầu đo cả 2 mẫu).
+- **En > 1**: máy khoá tới khi đo lại Đạt bằng chính mẫu đó. Mẫu đó đã ngừng hoặc hết hạn thì đo Đạt bằng mẫu khác.
+- **Bản in QF 16-10** mục 5: "chọn 1 mẫu chuẩn, đo 2 lần".
+
 ## Đợt 5b – Mẫu chuẩn (En) hằng tháng (30/12/2026)
 
 ### Thay đổi CSDL
@@ -10,7 +21,7 @@ Không đổi cấu trúc. Chạy 1 lần khi khởi động: chỉ tiêu En c�
 ### Đã làm
 - **Hạn đo**: ngày 7 của tháng sau tháng đo, cho cả máy Mooney và P0 (PTN chốt 30/12/2026).
 - **Nhắc việc máy P0**: "Tháng này chưa đo mẫu chuẩn (En)", giao PT.TB theo HD 16-12; sau ngày 7 ghi quá hạn, chữ đỏ. Căn chuẩn vẫn theo tuần. Danh sách việc cần làm của máy Mooney cũng hiện chữ đỏ khi quá hạn.
-- **Nhắc việc máy Mooney** (bổ sung 30/12/2026): giống máy P0, giao PT.TB theo HD 16-08 mục 8.2, kể cả máy chưa đo lần nào. Phải đo đủ các mẫu chuẩn của máy trong tháng; đo thiếu thì nhắc tên mẫu còn lại. Hiện ở Tổng quan, email tuần và trang Máy Mooney (thêm cột "Mẫu chuẩn tháng này").
+- **Nhắc việc máy Mooney** (bổ sung 30/12/2026): giống máy P0, giao PT.TB theo HD 16-08 mục 8.2, kể cả máy chưa đo lần nào. Hiện ở Tổng quan, email tuần và trang Máy Mooney (thêm cột "Mẫu chuẩn tháng này").
 - **Duyệt giới hạn lô QC**: cần En ≤ 1 trong 35 ngày, thiếu thì ghi lý do. Có mẫu chuẩn mà lần đo gần nhất En > 1 thì không duyệt được, kể cả có lý do; xét riêng từng mẫu chuẩn.
 - **Bản in** QF 16-10: bỏ dòng "En lớn nhất", mục 5 hằng tháng. QF 16-24: mục 5 hằng tháng. Cả hai in sẵn 2 dòng, có thêm lần đo thì in đủ.
 - **Xác nhận tính toán**: thêm ca 17. Cần bấm "Ghi nhận" lại.

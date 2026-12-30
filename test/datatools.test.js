@@ -42,9 +42,9 @@ test('D7.9 (4a): chỉ sửa 5 máy Mooney, giữ ô đã có giá trị, chạy
   const base = { active: true, unit: null, resolution: null, u_lab: null, n_readings: null, reference_material_id: null };
   const items = equipment.flatMap((e) => [{ ...base, id: e.id * 10, equipment_id: e.id, group_code: '6a', name: 'Mẫu QC', method: 'control_limits' }, { ...base, id: e.id * 10 + 1, equipment_id: e.id, group_code: '6b', name: 'Mẫu chuẩn (En ≤ 1)', method: 'en', u_lab: e.id === 1 ? 1.2 : null }]);
   const p = planD7({ equipment, items, materials: [] });
-  assert.equal(p.rows.length, 15);
+  assert.equal(p.rows.length, 10);
   assert.equal(p.rows.filter((r) => r.status === 'update').length, 10);
-  assert.equal(p.rows.filter((r) => r.status === 'new').length, 5);
+  assert.equal(p.rows.filter((r) => r.status === 'new').length, 0);
   assert.ok(!p.rows.some((r) => r.code === '90/TB'));
   assert.equal(p.rows[1].values.u_lab, undefined);
   assert.equal(p.rows.find((r) => r.code === '148/TB' && r.group === '6a').values.resolution, undefined);

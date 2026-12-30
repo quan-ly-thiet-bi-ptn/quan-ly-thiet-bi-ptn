@@ -39,7 +39,7 @@
   <tr><td class="left">Người thực hiện</td><% m.weeklyWho.forEach((w) => { %><td><%= w %></td><% }) %></tr></tbody></table>
 
 <h2>5. Kiểm tra mẫu chuẩn – hằng tháng (HD 16-08 mục 8.2; HD 16-02 mục 8.4)</h2>
-<p>Mỗi máy 1 lần/tháng (tuần đầu của tháng), đo cả 2 mẫu chuẩn, mỗi mẫu 2 lần. <% if (m.enInfo.length) { %>Lô mẫu chuẩn: <%= m.enInfo.join('; ') %>. U_PTN (k = 2) = <%= m.uLab %><%= u %>. <% } %>En = |x_TB − x_chuẩn| / √(U_PTN² + U_chuẩn²); Đạt khi En ≤ 1.</p>
+<p>Mỗi máy 1 lần/tháng (tuần đầu của tháng), chọn 1 mẫu chuẩn, đo 2 lần. <% if (m.enInfo.length) { %>Lô mẫu chuẩn: <%= m.enInfo.join('; ') %>. U_PTN (k = 2) = <%= m.uLab %><%= u %>. <% } %>En = |x_TB − x_chuẩn| / √(U_PTN² + U_chuẩn²); Đạt khi En ≤ 1.</p>
 <table class="print-table"><thead><tr><th>Ngày</th><th>Mẫu (x_chuẩn ± U_chuẩn)</th><% for (let i = 1; i <= m.nRead; i += 1) { %><th>Lần <%= i %></th><% } %><th>x_TB</th><th>x_TB − x_chuẩn</th><th>En</th><th>Đánh giá</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead><tbody>
   <% m.enRows.forEach((r) => { %><tr><td><%= r.date %></td><td class="left"><%= r.material %></td><% r.readings.forEach((x) => { %><td><%= x %></td><% }) %><td><%= r.mean %></td><td><%= r.dev %></td><td><%= r.En %></td><td class="<%= r.verdict === 'K' ? 'cell-k' : '' %>"><%= r.verdict === 'K' ? 'Không đạt' : 'Đ' %></td><td><%= r.who %></td><td class="left"><%= r.notes %></td></tr><% }) %>
   <% for (let j = 0; j < m.enBlank; j += 1) { %><tr class="blank-row"><% for (let i = 0; i < 8 + m.nRead; i += 1) { %><td>&nbsp;</td><% } %></tr><% } %></tbody></table>

@@ -90,6 +90,11 @@ function evaluateItem(item, entry = {}, ctx = {}) {
   // D7.2: số lần đo bắt buộc (VD mẫu chuẩn đo 2 lần).
   const need = Number(item.n_readings) || 0;
   if (need > 1 && rd.values.length && rd.values.length < need) errors.push(`cần đủ ${need} lần đo (đang có ${rd.values.length})`);
+  // Mẫu chuẩn do người đo chọn: chưa chọn, hoặc chọn mẫu của loại máy khác thì không lưu.
+  if (method === 'en' && rd.values.length) {
+    if (!ctx.material) errors.push('chưa chọn mẫu chuẩn');
+    else if (ctx.material.unit && unit && ctx.material.unit !== unit) errors.push(`${ctx.material.code} có đơn vị ${ctx.material.unit}, không dùng cho chỉ tiêu này (${unit})`);
+  }
   const inputErrors = errors.slice();
   const blank = { filled, verdict: null, label: '', result: null, errors, warnings, inputErrors, row: null, params: { meta } };
   if (!filled) return blank;
@@ -99,7 +104,6 @@ function evaluateItem(item, entry = {}, ctx = {}) {
   let r, input = null;
   if (method === 'en') {
     const m = ctx.material;
-    if (!m) errors.push('Chưa chọn mẫu chuẩn (danh mục chất chuẩn)');
     if (!isNum(n(item.u_lab))) errors.push('Chỉ tiêu chưa có U_PTN');
     input = { measured: center(item, rd.values), assigned: m ? n(m.assigned_value) : null, U_lab: n(item.u_lab), U_ref: m ? n(m.uncertainty) : null };
     r = D.evaluateEn(input);
@@ -219,8 +223,22 @@ function enMonth(last, today) {
   const done = !!last && last.slice(0, 7) >= today.slice(0, 7);
   return { done, late: !done && Number(today.slice(8, 10)) > EN_DAY, due: `${today.slice(0, 7)}-0${EN_DAY}` };
 }
-// Câu nhắc. left: tên các mẫu chuẩn còn thiếu khi máy có nhiều mẫu và đã đo một phần.
-const enText = (m, h, left = []) => `Tháng này chưa đo mẫu chuẩn (En)${left.length ? `: ${left.map((x) => x.replace(/\s*\(En.*\)\s*$/, '')).join(', ')}` : ''}${m.late ? ` – quá hạn ${h.fmtDate(m.due)}` : ''}`;
+const enText = (m, h) => `Tháng này chưa đo mẫu chuẩn (En)${m.late ? ` – quá hạn ${h.fmtDate(m.due)}` : ''}`;
+
+// En > 1 còn mở. rows (mới → cũ): { item, mat, verdict, … }; mat chỉ có khi người đo tự chọn mẫu và mẫu đó còn dùng được.
+// Mẫu nào Không đạt thì phải đo lại Đạt bằng chính mẫu đó; mẫu đã ngừng hoặc hết hạn thì Đạt bằng mẫu khác. → dòng còn mở mới nhất | null
+const enKey = (item, mat) => (mat ? `${item}:${mat}` : String(item));
+function openEn(rows) {
+  const cleared = new Set();
+  for (const r of rows) {
+    if (r.verdict === 'pass') { cleared.add(String(r.item)); if (r.mat) cleared.add(enKey(r.item, r.mat)); } else if (r.verdict === 'fail' && !cleared.has(enKey(r.item, r.mat))) return r;
+  }
+  return null;
+}
+// SQL: mẫu chuẩn để xét riêng (cần bảng v = check_values, i = equipment_check_items).
+const SQL_EN_MAT = "CASE WHEN i.method = 'en' AND i.reference_material_id IS NULL THEN (SELECT m.id FROM reference_materials m WHERE m.id = (v.params -> 'meta' -> 'material' ->> 'id')::int AND m.active AND (m.expiry_date IS NULL OR m.expiry_date >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)) END";
+// Tên ghi vào kết quả: có mã mẫu chuẩn khi người đo tự chọn mẫu.
+const enName = (item, material) => (item.method === 'en' && !item.reference_material_id && material ? `Mẫu chuẩn ${material.code} (En ≤ 1)` : item.name);
 
 // Hạn của 1 chỉ tiêu. Chỉ tiêu Mooney theo tháng kế hoạch QF 16-05; chưa làm lần nào thì hạn là tháng kế hoạch gần nhất tính từ hôm nay.
 function itemDue(item, last, h) {
@@ -348,7 +366,7 @@ async function section83(db, item, date) {
 }
 
 module.exports = {
-  MOONEY, P0, OWN_PAGE, itemDue, enMonth, enText, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
+  MOONEY, P0, OWN_PAGE, itemDue, enMonth, enText, openEn, SQL_EN_MAT, enName, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
   parseReadings, refPointsInUnit, evaluateItem, overallVerdict, reevaluateApproved, nextDueOf, limitText, nominalText,
   loadItems, refContext, materialContext, materialUsable, controlHistory, evaluateEntries, normUnit,
 };

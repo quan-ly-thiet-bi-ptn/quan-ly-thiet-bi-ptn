@@ -104,11 +104,11 @@ async function recentEn(equipmentId, days, today) {
 
 // Mẫu chuẩn mà lần đo gần nhất có En > 1 → { name, error_value, performed_at } | null. Xét riêng từng mẫu chuẩn của máy.
 async function openEnFail(equipmentId) {
-  return db.one(
-    `SELECT * FROM (SELECT DISTINCT ON (v.check_item_id) v.name, v.verdict, v.error_value, k.performed_at
-       FROM check_values v JOIN checks k ON k.id = v.check_id JOIN equipment_check_items i ON i.id = v.check_item_id
-       WHERE k.equipment_id = $1 AND i.active AND v.decision_rule = 'en' AND v.verdict IN ('pass', 'fail') AND k.cancelled_at IS NULL
-       ORDER BY v.check_item_id, k.performed_at DESC, k.id DESC) x WHERE verdict = 'fail' ORDER BY performed_at DESC LIMIT 1`, [equipmentId]);
+  const CE = require('./check-eval');
+  return CE.openEn(await db.many(
+    `SELECT v.check_item_id AS item, ${CE.SQL_EN_MAT} AS mat, v.name, v.verdict, v.error_value, k.performed_at
+     FROM check_values v JOIN checks k ON k.id = v.check_id JOIN equipment_check_items i ON i.id = v.check_item_id
+     WHERE k.equipment_id = $1 AND i.active AND v.decision_rule = 'en' AND v.verdict IN ('pass', 'fail') AND k.cancelled_at IS NULL ORDER BY k.performed_at DESC, k.id DESC`, [equipmentId]));
 }
 
 // Tổng quan mọi máy có chỉ tiêu X-chart + danh sách việc cần làm (trang mẫu QC, trang chủ, email tuần).
@@ -136,7 +136,7 @@ async function overview(today = h.todayVN()) {
   const lots = await db.many(
     `SELECT m.id, m.code, m.name, m.expiry_date::text AS expiry_date FROM reference_materials m
      WHERE m.active AND m.kind IN ('crm', 'qc_lot') AND m.expiry_date <= $1::date
-       AND (EXISTS (SELECT 1 FROM equipment_check_items i WHERE i.reference_material_id = m.id AND i.active) OR EXISTS (SELECT 1 FROM qc_limits l WHERE l.lot_id = m.id))
+       AND (EXISTS (SELECT 1 FROM equipment_check_items i WHERE i.active AND (i.reference_material_id = m.id OR (m.kind = 'crm' AND i.method = 'en' AND i.reference_material_id IS NULL AND i.unit = m.unit))) OR EXISTS (SELECT 1 FROM qc_limits l WHERE l.lot_id = m.id))
      ORDER BY m.expiry_date`, [h.addDays(today, R.expire_days)]);
   lots.forEach((m) => todo.push({ code: m.code, name: m.name, what: day(m.expiry_date) < today ? `Lô mẫu đã hết hạn ${h.fmtDate(m.expiry_date)}` : `Lô mẫu hết hạn ${h.fmtDate(m.expiry_date)}`, who: 'PT.TB', url: '/reference-materials' }));
   return { machines, todo, rules: R };
