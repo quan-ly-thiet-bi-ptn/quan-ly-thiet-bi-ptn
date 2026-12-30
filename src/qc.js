@@ -102,6 +102,15 @@ async function recentEn(equipmentId, days, today) {
      ORDER BY k.performed_at DESC LIMIT 1`, [equipmentId, h.addDays(today, -days)]);
 }
 
+// Mẫu chuẩn mà lần đo gần nhất có En > 1 → { name, error_value, performed_at } | null. Xét riêng từng mẫu chuẩn của máy.
+async function openEnFail(equipmentId) {
+  return db.one(
+    `SELECT * FROM (SELECT DISTINCT ON (v.check_item_id) v.name, v.verdict, v.error_value, k.performed_at
+       FROM check_values v JOIN checks k ON k.id = v.check_id JOIN equipment_check_items i ON i.id = v.check_item_id
+       WHERE k.equipment_id = $1 AND i.active AND v.decision_rule = 'en' AND v.verdict IN ('pass', 'fail') AND k.cancelled_at IS NULL
+       ORDER BY v.check_item_id, k.performed_at DESC, k.id DESC) x WHERE verdict = 'fail' ORDER BY performed_at DESC LIMIT 1`, [equipmentId]);
+}
+
 // Tổng quan mọi máy có chỉ tiêu X-chart + danh sách việc cần làm (trang mẫu QC, trang chủ, email tuần).
 async function overview(today = h.todayVN()) {
   const R = await rules();
@@ -136,4 +145,4 @@ async function overview(today = h.todayVN()) {
 // Điều kiện trong ngày trước khi lưu mẫu QC: áp suất khí (Mooney Wallace) hoặc điểm 0, khe hở (máy P0). null = được đo.
 const dayGate = async (equipmentId, date) => await require('./pressure-store').gate(equipmentId, date) || require('./p0-store').gate(equipmentId, date);
 
-module.exports = { ITEM, dayGate, SESSION, STATE, STATUS, rules, loadItem, itemsOf, limitsFor, lotUsable, currentByLot, latestOfficial, latestReview, results, pendingOf, openKs, trendHistory, sigmaProposal, recentEn, overview, vnDay };
+module.exports = { ITEM, dayGate, SESSION, STATE, STATUS, rules, loadItem, itemsOf, limitsFor, lotUsable, currentByLot, latestOfficial, latestReview, results, pendingOf, openKs, trendHistory, sigmaProposal, recentEn, openEnFail, overview, vnDay };

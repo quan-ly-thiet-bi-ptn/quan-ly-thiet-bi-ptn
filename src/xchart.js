@@ -13,7 +13,7 @@ const RULES = {
   lot_months: 3,     // hạn dùng mặc định của lô QC (tháng) từ ngày chuẩn bị
   review_months: 6,  // chu kỳ nhắc xem xét lại σ
   expire_days: 30,   // nhắc trước khi lô mẫu hết hạn
-  en_days: 7,        // khi duyệt giới hạn: cần có En ≤ 1 trong số ngày này
+  en_days: 35,       // khi duyệt giới hạn: cần có En ≤ 1 trong số ngày này (mẫu chuẩn đo 1 lần/tháng)
 };
 const D2 = 1.128; // hệ số d2 cho n = 2 (hằng số thống kê, không phải cấu hình)
 const GRADE = { D: 'Đạt', C: 'Cảnh báo', K: 'Không đạt' };
@@ -111,4 +111,13 @@ function resolveExtra({ extra, CL, sigma }, rules = RULES) {
 
 const sigmaSourceText = (l) => (l.sigma_source === 'mr_20' ? `MR̄/1,128, n = ${l.n}` : `σ tạm = độ lệch chuẩn ${l.n} mẫu ban đầu`);
 
-module.exports = { RULES, D2, GRADE, initialLimits, bands, sigmaBelowResolution, officialSigma, place, trends, evaluateX, resolveExtra, sigmaSourceText, vn };
+// Đợt 5b: điều kiện mẫu chuẩn khi duyệt giới hạn lô QC → null = được duyệt | { block, text }.
+// lastPass: ngày có En ≤ 1 gần nhất | null; open: có mẫu chuẩn mà lần đo gần nhất En > 1 (chưa có En ≤ 1 mới hơn).
+function enGate({ lastPass, open, today, reason }, rules = RULES) {
+  if (open) return { block: true, text: 'Máy có kết quả mẫu chuẩn En > 1 chưa khắc phục – không duyệt giới hạn lô QC được' };
+  const age = lastPass ? Math.round((Date.parse(today) - Date.parse(lastPass)) / 864e5) : null;
+  if ((age === null || age > rules.en_days) && !reason) return { block: false, text: `Máy chưa có kết quả mẫu chuẩn En ≤ 1 trong ${rules.en_days} ngày. Muốn duyệt thì phải ghi lý do.` };
+  return null;
+}
+
+module.exports = { enGate, RULES, D2, GRADE, initialLimits, bands, sigmaBelowResolution, officialSigma, place, trends, evaluateX, resolveExtra, sigmaSourceText, vn };

@@ -40,11 +40,12 @@
   <% m.gauge.forEach((g) => { %><tr><td><%= g.week %></td><td><%= g.date %><% if (g.range) { %><br><%= g.gauge %><% } %></td><td><%= g.zero %></td><% [g.before, g.after].forEach((x) => { %><% x.R.forEach((y) => { %><td><%= y %></td><% }) %><td><%= x.E %></td><td class="<%= x.bad ? 'cell-k' : '' %>"><%= x.mark %></td><% }) %><td class="left"><%= g.who %><%= g.provisional ? ' (Tạm)' : '' %><%= g.impact ? `. ${g.impact}` : '' %><%= g.order ? `. Đo sau khi hiệu chuẩn khe hở: ${g.order}` : '' %></td></tr><% }) %></tbody></table>
 <p class="note">E = R̄ − d_thực của căn (mm); Đạt khi |E| ≤ 0,01 mm, ΔR ≤ 0,01 mm và điểm 0 = 0,0. Trước hiệu chuẩn không đạt: hiệu chuẩn khe hở, đo lại 3 lần, báo PT.TB trong ngày.</p>
 
-<h2>5. Kiểm tra mẫu chuẩn – hằng tuần (HD 16-12 mục 8.2; HD 16-02 mục 8.4)</h2>
+<h2>5. Kiểm tra mẫu chuẩn – hằng tháng (HD 16-12 mục 8.2; HD 16-02 mục 8.4)</h2>
+<p>Mỗi máy 1 lần/tháng (tuần đầu của tháng). En = |x − x_chuẩn| / √(U_PTN² + U_chuẩn²); Đạt khi En ≤ 1. x: trung vị 3 mẫu thử.</p>
 <table class="print-table"><thead><tr><th>Ngày</th><th>Mẫu chuẩn (x_chuẩn ± U)</th><% for (let i = 1; i <= m.nRead; i += 1) { %><th>Mẫu <%= i %></th><% } %><th>x (trung vị)</th><th>x − x_chuẩn</th><th>En</th><th>Đánh giá</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead><tbody>
   <% m.enRows.forEach((r) => { %><tr><td><%= r.date %></td><td class="left"><%= r.material %></td><% r.readings.forEach((x) => { %><td><%= x %></td><% }) %><td><%= r.mean %></td><td><%= r.dev %></td><td><%= r.En %></td><td class="<%= r.verdict === 'K' ? 'cell-k' : '' %>"><%= r.verdict === 'K' ? 'Không đạt' : 'Đ' %></td><td><%= r.who %></td><td class="left"><%= r.notes %></td></tr><% }) %>
-  <% if (!m.enRows.length) { %><tr><td colspan="<%= 8 + m.nRead %>">Không có kết quả trong tháng.</td></tr><% } %></tbody></table>
-<p class="note">En = |x − x_chuẩn| / √(U_PTN² + U_chuẩn²); Đạt khi En ≤ 1. En &gt; 1: vệ sinh mâm, kiểm tra độ dày bằng căn, đo lại; vẫn En &gt; 1 thì kiểm tra nhiệt độ, thời gian (QF 16-25); không khắc phục được thì ngừng sử dụng, lập QF 16-07.</p>
+  <% for (let j = 0; j < m.enBlank; j += 1) { %><tr class="blank-row"><% for (let i = 0; i < 8 + m.nRead; i += 1) { %><td>&nbsp;</td><% } %></tr><% } %></tbody></table>
+<p class="note">En &gt; 1: vệ sinh mâm, kiểm tra độ dày bằng căn, đo lại; vẫn En &gt; 1 thì kiểm tra nhiệt độ, thời gian (QF 16-25); không khắc phục được thì ngừng sử dụng, lập QF 16-07.</p>
 
 <h2>6. Công việc định kỳ / đột xuất trong tháng</h2>
 <table class="print-table"><thead><tr><th>Ngày</th><th class="w-wide">Nội dung</th><th>Kết quả</th><th>Người thực hiện / đơn vị</th></tr></thead><tbody>

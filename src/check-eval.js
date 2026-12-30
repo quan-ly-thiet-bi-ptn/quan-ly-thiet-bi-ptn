@@ -211,8 +211,18 @@ function nextDueOf(frequency, lastDate, h) {
   return st.days ? h.addDays(lastDate, st.days) : h.addMonths(lastDate, st.months);
 }
 
+// Đợt 5b: mẫu chuẩn (En) đo 1 lần/tháng, vào tuần đầu của tháng → hạn là ngày 7 của tháng sau tháng đo (PTN chốt 30/12/2026).
+const EN_DAY = 7;
+const enDue = (last, h) => `${h.addMonths(`${last.slice(0, 7)}-01`, 1).slice(0, 7)}-0${EN_DAY}`;
+// Tháng hiện tại đã đo mẫu chuẩn chưa → { done, late, due }. last: ngày đo gần nhất (bất kể kết quả) | null.
+function enMonth(last, today) {
+  const done = !!last && last.slice(0, 7) >= today.slice(0, 7);
+  return { done, late: !done && Number(today.slice(8, 10)) > EN_DAY, due: `${today.slice(0, 7)}-0${EN_DAY}` };
+}
+
 // Hạn của 1 chỉ tiêu. Chỉ tiêu Mooney theo tháng kế hoạch QF 16-05; chưa làm lần nào thì hạn là tháng kế hoạch gần nhất tính từ hôm nay.
 function itemDue(item, last, h) {
+  if (item.method === 'en' && item.frequency === 'monthly') return last ? enDue(last, h) : null;
   if (!MOONEY[item.method]) return nextDueOf(item.frequency, last, h);
   const M = require('./mooney');
   if (last) return M.nextByPlan(item.plan_months, last) || nextDueOf(item.frequency, last, h);
@@ -336,7 +346,7 @@ async function section83(db, item, date) {
 }
 
 module.exports = {
-  MOONEY, P0, OWN_PAGE, itemDue, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
+  MOONEY, P0, OWN_PAGE, itemDue, enMonth, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
   parseReadings, refPointsInUnit, evaluateItem, overallVerdict, reevaluateApproved, nextDueOf, limitText, nominalText,
   loadItems, refContext, materialContext, materialUsable, controlHistory, evaluateEntries, normUnit,
 };

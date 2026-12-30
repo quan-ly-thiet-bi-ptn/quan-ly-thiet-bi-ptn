@@ -94,8 +94,8 @@ const qcToday = (id) => db.one(`SELECT id, qc_grade FROM checks WHERE equipment_
 
 // ---------- Tổng quan, nhắc việc ----------
 // machines: [{ …máy, day, gauge, en, qc, periodic, trend }]; todo: [{ code, name, what, who, url, late }]
-async function overview() {
-  const today = h.todayVN(), R = await rules(), ms = await machines(), week = mondayOf(today), soon = h.addDays(today, 30), todo = [];
+async function overview(today = h.todayVN()) {
+  const R = await rules(), ms = await machines(), week = mondayOf(today), month = `${today.slice(0, 7)}-01`, from = week < month ? week : month, soon = h.addDays(today, 30), todo = [];
   if (!ms.length) return { today, machines: [], todo, trends: [], week };
   const ids = ms.map((m) => m.id);
   const [checks, tr, gs, items, last, qcs, idle, recs, days] = await Promise.all([
@@ -104,7 +104,7 @@ async function overview() {
     db.many(`SELECT v.check_item_id AS id, MAX((k.performed_at AT TIME ZONE '${h.TZ}')::date)::text AS last, MAX((k.performed_at AT TIME ZONE '${h.TZ}')::date) FILTER (WHERE v.verdict = 'pass' OR k.decision = 'allow')::text AS ok
              FROM check_values v JOIN checks k ON k.id = v.check_id WHERE k.equipment_id = ANY($1::int[]) AND k.cancelled_at IS NULL AND v.check_item_id IS NOT NULL GROUP BY v.check_item_id`, [ids]),
     db.many(`SELECT DISTINCT ON (equipment_id) equipment_id, id, qc_grade FROM checks WHERE equipment_id = ANY($1::int[]) AND qc_grade IS NOT NULL AND cancelled_at IS NULL AND (performed_at AT TIME ZONE '${h.TZ}')::date = $2::date ORDER BY equipment_id, performed_at DESC`, [ids, today]),
-    db.many('SELECT equipment_id, idle_date::text AS d FROM equipment_idle_days WHERE equipment_id = ANY($1::int[]) AND idle_date >= $2::date', [ids, week]),
+    db.many('SELECT equipment_id, idle_date::text AS d FROM equipment_idle_days WHERE equipment_id = ANY($1::int[]) AND idle_date >= $2::date', [ids, from]),
     db.many(`${REC} WHERE r.approved_at IS NULL AND k.cancelled_at IS NULL ORDER BY k.performed_at`), dayStates(ids, today),
   ]);
   const cal = await getSetting('work_calendar'), T = require('./maint-tasks'), out = [];
@@ -116,13 +116,14 @@ async function overview() {
     mine.filter((c) => c.before.verdict === 'fail' && !c.impact_at).forEach((c) => add(`Căn "Trước" Không đạt ngày ${h.fmtDate(c.date)}: đánh giá ảnh hưởng đến kết quả đã thử`, 'PT.TB', `/p0/gauge/${c.id}`, c.date < today));
     // Trong tuần này máy có ít nhất 1 ngày làm việc tính tới hôm nay thì mới nhắc.
     const off = new Set(idle.filter((x) => x.equipment_id === m.id).map((x) => x.d));
-    let works = false; for (let d = week; d <= today; d = h.addDays(d, 1)) if (T.isWorkday(d, cal, off)) works = true;
-    const gDone = mine.some((c) => c.date >= week && c.gauge.purpose === 'gap_cal'), eDone = !!l(en).last && l(en).last >= week;
+    const worked = (a) => { for (let d = a; d <= today; d = h.addDays(d, 1)) if (T.isWorkday(d, cal, off)) return true; return false; }, works = worked(week);
+    const gDone = mine.some((c) => c.date >= week && c.gauge.purpose === 'gap_cal'), em = CE.enMonth(l(en).last || null, today);
     if (running && works && !gDone) add('Tuần này chưa kiểm tra độ dày bằng căn (đo trước khi hiệu chuẩn khe hở)', 'KNV', `/p0/${m.id}/gauge`);
-    if (running && works && en && !eDone) add('Tuần này chưa đo mẫu chuẩn (En)', 'KNV', `/checks/new?equipment_id=${m.id}&scope=periodic`);
+    // Mẫu chuẩn: 1 lần/tháng, sau ngày 7 mà chưa đo thì quá hạn (HD 16-12 mục 8.2).
+    if (running && en && !em.done && worked(month)) add(`Tháng này chưa đo mẫu chuẩn (En)${em.late ? ` – quá hạn ${h.fmtDate(em.due)}` : ''}`, 'PT.TB', `/checks/new?equipment_id=${m.id}&scope=periodic`, em.late);
     const lastOk = l(per).ok || null, due = per ? (lastOk ? CE.nextDueOf(per.frequency, lastOk, h) : today) : null;
     if (per && due && due <= soon) add(lastOk ? `Kiểm tra định kỳ (QF 16-25): ${due < today ? 'quá hạn' : 'hạn'} ${h.fmtDate(due)}` : 'Chưa có biên bản kiểm tra định kỳ (QF 16-25)', 'PT.TB', `/p0/${m.id}/periodic`, !!lastOk && due < today);
-    out.push({ ...m, day: days.get(m.id), qc: qcs.find((k) => k.equipment_id === m.id) || null, qcItem, gauge: g, gDone, en: l(en).last || null, enItem: en, eDone, periodic: { item: per, last: lastOk, due }, trend: tr.find((x) => x.equipment_id === m.id) || null, idle: off.has(today) });
+    out.push({ ...m, day: days.get(m.id), qc: qcs.find((k) => k.equipment_id === m.id) || null, qcItem, gauge: g, gDone, en: l(en).last || null, enItem: en, eDone: em.done, eLate: em.late, periodic: { item: per, last: lastOk, due }, trend: tr.find((x) => x.equipment_id === m.id) || null, idle: off.has(today) });
   }
   gs.forEach((g) => { const w = P.certWarn(g, today, R); if (w) todo.push({ code: g.code, name: 'Căn chuẩn độ dày', what: w.text, who: 'PT.TB', url: '/p0/gauges', late: w.late }); });
   return { today, week, machines: out, todo, trends: tr };

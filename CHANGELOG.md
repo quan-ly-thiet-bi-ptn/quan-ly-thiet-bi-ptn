@@ -2,6 +2,21 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 5b – Mẫu chuẩn (En) hằng tháng (30/12/2026)
+
+### Thay đổi CSDL
+Không đổi cấu trúc. Chạy 1 lần khi khởi động: chỉ tiêu En của 5 máy Mooney và 6 máy P0 từ 1 tuần sang 1 tháng (mã `monthly`, mã 1 tháng của bảng chỉ tiêu); sửa câu "mẫu chuẩn (1 tuần)" trong hồ sơ; tính lại hạn của máy đã có kết quả; `en_days` 7 → 35 nếu quản trị chưa sửa. Kết quả En giữ nguyên. Hoàn tác: `db/rollback/2026-12-30-dot-5b.sql`.
+
+### Đã làm
+- **Hạn đo**: ngày 7 của tháng sau tháng đo, cho cả máy Mooney và P0 (PTN chốt 30/12/2026).
+- **Nhắc việc máy P0**: "Tháng này chưa đo mẫu chuẩn (En)", giao PT.TB theo HD 16-12; sau ngày 7 ghi quá hạn, chữ đỏ. Căn chuẩn vẫn theo tuần. Danh sách việc cần làm của máy Mooney cũng hiện chữ đỏ khi quá hạn.
+- **Duyệt giới hạn lô QC**: cần En ≤ 1 trong 35 ngày, thiếu thì ghi lý do. Có mẫu chuẩn mà lần đo gần nhất En > 1 thì không duyệt được, kể cả có lý do; xét riêng từng mẫu chuẩn.
+- **Bản in** QF 16-10: bỏ dòng "En lớn nhất", mục 5 hằng tháng. QF 16-24: mục 5 hằng tháng. Cả hai in sẵn 2 dòng, có thêm lần đo thì in đủ.
+- **Xác nhận tính toán**: thêm ca 17. Cần bấm "Ghi nhận" lại.
+
+### Không đổi
+Căn chuẩn P0, việc bảo trì hằng tuần, cách tính En, U_PTN, lô mẫu chuẩn; duyệt QF 16-22 vẫn cần En ≤ 1 trong 7 ngày sau hiệu chuẩn mômen.
+
 ## Đợt 5 – Máy đo độ dẻo nhanh P0/PRI, HD 16-12 (29/12/2026)
 
 ### Thay đổi CSDL

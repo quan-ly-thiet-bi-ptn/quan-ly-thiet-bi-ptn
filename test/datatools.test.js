@@ -26,7 +26,7 @@ test('D6.2: bảng khởi tạo đủ dòng, đúng các giá trị đã chốt 
   assert.equal(one('177/TB', /ngăn 1/).upper_limit, 0.5, 'nhóm lão hoá có 177/TB (câu 3)');
   assert.equal(rows.some((r) => r.equipment_code === '19/TB'), false, '19/TB không có trong D6.2');
   assert.equal(one('29/TB', /Thời gian/).upper_limit, 0.2, 'thời gian ép ± 0,2 phút (câu 2)');
-  assert.equal(one('57/TB', /Mẫu chuẩn/).frequency, 'weekly', 'mẫu chuẩn 1 tuần (câu 4)');
+  assert.equal(one('57/TB', /Mẫu chuẩn/).frequency, 'monthly', 'mẫu chuẩn 1 tháng (Đợt 5b)');
   assert.equal(rows.some((r) => ['73/TB', '158/TB', '141/TB', '98/TB'].includes(r.equipment_code)), false, 'không thêm COD, cân kỹ thuật (câu 6)');
   assert.equal(one('150/TB', /Tốc độ/).decision_rule, 'guarded');
   assert.equal(one('169/TB', /Khe hở/).limit_mode, 'absolute');

@@ -38,10 +38,11 @@
 <form class="card mt-3 stack" method="post" action="/qc/limits/<%= l.id %>/decide">
   <h2 class="card-title"><%- icon('stamp') %> Phê duyệt của PT.TB</h2>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <% if (en) { %><p><%- icon('check', 16) %> Mẫu chuẩn gần nhất: <%= en.name %>, En = <%= f(Number(en.error_value), 2) %>, <%= h.fmtDateTime(en.performed_at) %>.</p>
+  <% if (enBad) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Máy có kết quả mẫu chuẩn En &gt; 1 chưa khắc phục – không duyệt giới hạn lô QC được. <%= enBad.name %>: En = <%= f(Number(enBad.error_value), 2) %>, <%= h.fmtDateTime(enBad.performed_at) %>. Xử lý và đo lại đạt En ≤ 1 rồi duyệt.</span></div>
+  <% } else if (en) { %><p><%- icon('check', 16) %> Mẫu chuẩn gần nhất: <%= en.name %>, En = <%= f(Number(en.error_value), 2) %>, <%= h.fmtDateTime(en.performed_at) %>.</p>
   <% } else { %><div class="alert alert-warning"><%- icon('alert') %><span>Máy chưa có kết quả mẫu chuẩn En ≤ 1 trong <%= R.en_days %> ngày qua. Nên đo mẫu chuẩn trước. Vẫn duyệt được nếu ghi lý do.</span></div><% } %>
-  <div class="field"><label for="reason">Lý do / ghi chú<% if (!en) { %> <span class="req">*</span><% } %></label><input id="reason" name="reason" maxlength="500"></div>
-  <div class="actions"><button class="btn btn-primary" type="submit" name="action" value="approve">Duyệt giới hạn</button><button class="btn btn-danger" type="submit" name="action" value="reject">Không duyệt</button></div>
+  <div class="field"><label for="reason">Lý do / ghi chú<% if (!en || enBad) { %> <span class="req">*</span><% } %></label><input id="reason" name="reason" maxlength="500"></div>
+  <div class="actions"><% if (!enBad) { %><button class="btn btn-primary" type="submit" name="action" value="approve">Duyệt giới hạn</button><% } %><button class="btn btn-danger" type="submit" name="action" value="reject">Không duyệt</button></div>
 </form>
 <% } else { %><div class="alert alert-info mt-3"><%- icon('clock') %><span>Đang chờ PT.TB duyệt. Chưa duyệt thì chưa nhập kết quả hằng ngày bằng lô này.</span></div><% } %>
 <% } %>

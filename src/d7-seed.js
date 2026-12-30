@@ -11,7 +11,7 @@ const MATERIALS = [
   { code: 'F&H/6-26', name: 'Mẫu chuẩn độ nhớt Mooney F&H/6-26', kind: 'crm', unit: 'MU', assigned_value: 59.6, uncertainty: 1.6, coverage_k: 2, lot_no: 'F&H/6-26', certificate_no: CERT, expiry_date: '2027-02-04' },
 ];
 const U_LAB = 0.9129, N_READINGS = 2;
-const EN = { category: 'periodic', frequency: 'weekly', form_code: 'QF 16-10', method: 'en', decision_rule: 'en', limit_text: 'En ≤ 1', limit_mode: 'relative', reference_mode: 'interpolate' };
+const EN = { category: 'periodic', frequency: 'monthly', form_code: 'QF 16-10', method: 'en', decision_rule: 'en', limit_text: 'En ≤ 1', limit_mode: 'relative', reference_mode: 'interpolate' };
 const TARGET = [
   { group: '6a', set: { method: 'xchart', decision_rule: 'xchart', limit_text: null, notes: 'Giới hạn theo lô × máy, xem trang Mẫu QC (HD 19-01).' }, fill: { unit: 'MU' }, useResolution: true,
     create: { name: 'Mẫu QC', category: 'routine', frequency: 'daily', form_code: 'QF 16-10', limit_mode: 'relative', reference_mode: 'interpolate' }, done: (i) => i.method === 'xchart' },

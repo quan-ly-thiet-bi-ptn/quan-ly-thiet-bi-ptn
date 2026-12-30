@@ -121,6 +121,14 @@ const CASES = [
       same('Độ dày, Z₂ = 0,0', d(0), 'pass'), same('Độ dày, Z₂ = 0,2', d(0.2), 'fail'), same('Lực 100,5 N, U = 0,3 N', P.evaluateForce({ xs: [100.5, 100.5, 100.5], U: 0.3 }).verdict, 'pass'), same('Lực 101,0 N, U = 0,3 N', P.evaluateForce({ xs: [101, 101, 101], U: 0.3 }).verdict, 'inconclusive'),
       same('Đường kính 10,02 mm (đúng biên)', P.evaluateInitial({ dia: 10.02, surface: 'pass', cutter: 'pass' }).verdict, 'pass'), same('Một phần Không đạt: kết luận chung', P.overall({ a: { verdict: 'pass' }, b: { verdict: 'inconclusive' }, c: { verdict: 'fail' } }), 'fail'), same('Có phần Không kết luận được', P.overall({ a: { verdict: 'pass' }, b: { verdict: 'inconclusive' }, c: null }), 'inconclusive')];
   } },
+  { id: 17, name: 'Mẫu chuẩn hằng tháng: hạn đo, nhắc việc, duyệt giới hạn lô QC, bản in (Đợt 5b)', run() {
+    const CE = require('./check-eval'), h = require('./helpers'), { buildMonth } = require('./month-1610'), due = (d) => CE.itemDue({ method: 'en', frequency: 'monthly' }, d, h), st = (last, today) => { const m = CE.enMonth(last, today); return m.done ? 'đã đo' : m.late ? 'quá hạn' : 'nhắc'; };
+    const gate = (days, open, reason) => { const g = X.enGate({ lastPass: h.addDays('2027-02-10', -days), open, reason, today: '2027-02-10' }); return !g ? 'được duyệt' : g.block ? 'không được duyệt' : 'phải ghi lý do'; };
+    const r = (d, En) => ({ date: d, material: 'E&G', assigned: 42.5, U_ref: 1.4, U_lab: 0.9129, readings: [43.2, 43.6], measured: 43.4, En, verdict: En <= 1 ? 'pass' : 'fail', by: 'Người Thử' }), rows = (en) => { const m = buildMonth({ month: '2027-01', en }); return m.enRows.length + m.enBlank; };
+    return [same('Đo 02/01: hạn kế tiếp', due('2027-01-02'), '2027-02-07'), same('Đo 31/01: hạn kế tiếp', due('2027-01-31'), '2027-02-07'), same('Đo 05/01, xem 20/01', st('2027-01-05', '2027-01-20'), 'đã đo'), same('Đo 05/01, xem 03/02', st('2027-01-05', '2027-02-03'), 'nhắc'), same('Đo 05/01, xem 10/02', st('2027-01-05', '2027-02-10'), 'quá hạn'),
+      same('En ≤ 1 cách 30 ngày', gate(30, false, ''), 'được duyệt'), same('En ≤ 1 cách 40 ngày, chưa ghi lý do', gate(40, false, ''), 'phải ghi lý do'), same('En ≤ 1 cách 40 ngày, có lý do', gate(40, false, 'x'), 'được duyệt'), same('Có En > 1 chưa khắc phục, có lý do', gate(30, true, 'x'), 'không được duyệt'),
+      same('QF 16-10 mục 5, 1 lần đo 2 mẫu: số dòng', rows([r('2027-01-04', 0.54), r('2027-01-04', 0.49)]), 2), same('Thêm lần đo lại: số dòng', rows([r('2027-01-04', 1.2), r('2027-01-04', 0.49), r('2027-01-05', 0.6), r('2027-01-05', 0.5)]), 4)];
+  } },
 ];
 
 module.exports = { CASES, INITIAL, DAILY };

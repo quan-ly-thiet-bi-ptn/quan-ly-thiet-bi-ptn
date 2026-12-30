@@ -49,7 +49,7 @@ const GROUPS = [
     limit_text: 'Lmin – Lmax của lô mẫu QC', notes: 'Chọn lô mẫu QC (danh mục chất chuẩn) và nhập TB, s, Lmin, Lmax.',
   }] },
   { group: '6b', equipment: MOONEY, items: [{
-    name: 'Mẫu chuẩn (En ≤ 1)', category: 'periodic', frequency: 'weekly', form_code: 'QF 16-10', method: 'en', decision_rule: 'en',
+    name: 'Mẫu chuẩn (En ≤ 1)', category: 'periodic', frequency: 'monthly', form_code: 'QF 16-10', method: 'en', decision_rule: 'en',
     limit_text: 'En ≤ 1', notes: 'Chọn mẫu chuẩn (giá trị ấn định ± U) và nhập U_PTN của chỉ tiêu.',
   }] },
   { group: '7', equipment: ['150/TB', '175/TB'], items: [{

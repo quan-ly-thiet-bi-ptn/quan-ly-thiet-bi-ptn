@@ -116,13 +116,13 @@ router.post('/backups/restore', admin, zipUpload.single('file'), csrfAfterUpload
 });
 
 // ---------- Cấu hình trang tra cứu QR ----------
-// D7.1: quy tắc mẫu QC. [khoá, nhãn, nhỏ nhất, lớn nhất, cho số lẻ]
+// D7.1: quy tắc mẫu QC. [khoá, nhãn, nhỏ nhất, lớn nhất, cho số lẻ, ghi chú]
 const QC_FIELDS = [
   ['init_n', 'Số kết quả ban đầu để lập giới hạn', 5, 30], ['sigma_n', 'Số ngày có kết quả để tính σ chính thức', 10, 100],
   ['warn_k', 'Giới hạn cảnh báo: số lần σ', 1, 5, true], ['action_k', 'Giới hạn hành động: số lần σ', 1, 6, true],
   ['run_n', 'Số điểm liên tiếp cùng phía CL', 5, 15], ['extra_n', 'Số mẫu đo thêm khi C', 1, 5],
   ['lot_months', 'Hạn dùng lô QC mặc định (tháng)', 1, 36], ['review_months', 'Nhắc xem xét lại σ (tháng)', 1, 36],
-  ['expire_days', 'Nhắc trước khi lô hết hạn (ngày)', 1, 180], ['en_days', 'Khi duyệt giới hạn: cần En ≤ 1 trong (ngày)', 1, 90],
+  ['expire_days', 'Nhắc trước khi lô hết hạn (ngày)', 1, 180], ['en_days', 'Khi duyệt giới hạn: cần En ≤ 1 trong (ngày)', 1, 90, false, 'Số ngày tối đa từ lần đo mẫu chuẩn đạt gần nhất đến ngày duyệt giới hạn lô QC (mẫu chuẩn đo 1 lần/tháng).'],
 ];
 router.post('/settings/qc', admin, async (req, res) => {
   const old = await getSetting('qc_rules');

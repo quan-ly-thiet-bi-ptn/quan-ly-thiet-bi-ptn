@@ -64,8 +64,9 @@ router.get('/qc/limits/:id', async (req, res, next) => {
   const R = await Q.rules();
   const c = d.l.state === 'approved' ? null : computeLimit(d.l, d.limits, R);
   const en = d.l.state === 'proposed' ? await Q.recentEn(d.item.equipment_id, R.en_days, h.todayVN()) : null;
+  const enBad = d.l.state === 'proposed' ? await Q.openEnFail(d.item.equipment_id) : null;
   const shown = c || { cl: d.l.cl, sigma: d.l.sigma, sd: d.l.initial_sd, status: d.l.status, source: d.l.sigma_source, n: d.l.n, init: { ok: true, errors: [], n: (d.l.initial || []).length } };
-  res.render('qc/limits', { title: `Giới hạn lô ${d.l.lot_code} – ${d.item.code}`, ...d, c: shown, en, R: d.l.rules || R, ...VIEW });
+  res.render('qc/limits', { title: `Giới hạn lô ${d.l.lot_code} – ${d.item.code}`, ...d, c: shown, en, enBad, R: d.l.rules || R, ...VIEW });
 });
 
 router.get('/qc/:itemId/limits/new', enter, async (req, res, next) => {
@@ -134,7 +135,8 @@ router.post('/qc/limits/:id/decide', manage, async (req, res, next) => {
   if (!c.init.ok || !(c.sigma > 0)) { flash(req, 'error', `Không duyệt được: ${c.init.errors.join('; ') || 'σ không hợp lệ'}.`); return res.redirect(back); }
   if (!Q.lotUsable(d.l, today)) { flash(req, 'error', 'Không duyệt được: lô mẫu đã hết hạn hoặc ngừng dùng.'); return res.redirect(back); }
   const en = await Q.recentEn(d.item.equipment_id, R.en_days, today);
-  if (!en && !reason) { flash(req, 'error', `Máy chưa có kết quả mẫu chuẩn En ≤ 1 trong ${R.en_days} ngày. Muốn duyệt thì phải ghi lý do.`); return res.redirect(back); }
+  const gate = X.enGate({ lastPass: en && Q.vnDay(en.performed_at), open: !!(await Q.openEnFail(d.item.equipment_id)), today, reason }, R);
+  if (gate) { flash(req, 'error', `${gate.text.replace(/\.$/, '')}.`); return res.redirect(back); }
   const up = await db.query("UPDATE qc_limits SET state = 'approved', cl = $2, sigma = $3, initial_sd = $4, status = $5, sigma_source = $6, n = $7, rules = $8, reason = $9, approved_by = $10, approved_at = now() WHERE id = $1 AND state = 'proposed' RETURNING id",
     [d.l.id, c.cl, c.sigma, c.sd, c.status, c.source, c.n, JSON.stringify(R), reason, req.user.id]);
   if (!up.rows.length) return res.redirect(back);

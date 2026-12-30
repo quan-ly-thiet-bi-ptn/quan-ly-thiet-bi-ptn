@@ -299,7 +299,7 @@ async function seedP0() {
       if (!qc) await insert({ group_code: '6a', name: 'Mẫu QC', category: 'routine', frequency: 'daily', form_code: 'QF 16-24', method: 'xchart', decision_rule: 'xchart', unit: P.UNIT, resolution: 0.1, notes: 'Giới hạn theo lô × máy, xem trang Mẫu QC (HD 19-01). Giá trị QC = trung vị 3 mẫu thử.' });
       else { await q("UPDATE equipment_check_items SET method = 'xchart', decision_rule = 'xchart', category = 'routine', limit_text = NULL, form_code = 'QF 16-24', unit = COALESCE(unit, $2), resolution = COALESCE(resolution, 0.1), notes = COALESCE(notes, 'Giới hạn theo lô × máy, xem trang Mẫu QC (HD 19-01). Giá trị QC = trung vị 3 mẫu thử.'), updated_at = now() WHERE id = $1", [qc.id, P.UNIT]); add.updated += 1; }
       const en = items.find((i) => i.method === 'en');
-      if (!en) await insert({ group_code: '6b', name: 'Mẫu chuẩn P0 (En ≤ 1)', category: 'periodic', frequency: 'weekly', form_code: 'QF 16-24', method: 'en', decision_rule: 'en', unit: P.UNIT, limit_text: 'En ≤ 1', u_lab: P.U_LAB, n_readings: P.N_SPEC, reference_material_id: mat.id });
+      if (!en) await insert({ group_code: '6b', name: 'Mẫu chuẩn P0 (En ≤ 1)', category: 'periodic', frequency: 'monthly', form_code: 'QF 16-24', method: 'en', decision_rule: 'en', unit: P.UNIT, limit_text: 'En ≤ 1', u_lab: P.U_LAB, n_readings: P.N_SPEC, reference_material_id: mat.id });
       else { await q("UPDATE equipment_check_items SET form_code = 'QF 16-24', unit = COALESCE(unit, $2), u_lab = COALESCE(u_lab, $3), n_readings = COALESCE(n_readings, $4), reference_material_id = COALESCE(reference_material_id, $5), updated_at = now() WHERE id = $1", [en.id, P.UNIT, P.U_LAB, P.N_SPEC, mat.id]); add.updated += 1; }
       if (!items.some((i) => i.method === 'p0_periodic')) await insert({ name: 'Kiểm tra định kỳ: nhiệt độ mâm, thời gian, lực, độ dày', category: 'periodic', frequency: '6m', form_code: 'QF 16-25', method: 'p0_periodic', decision_rule: 'guarded', unit: '°C', nominal: 100, lower_limit: -1, upper_limit: 1, limit_mode: 'relative', limit_text: 'Giới hạn ghi ở đây là nhiệt độ mâm; các phần khác ở Cấu hình', reference_equipment_id: thermo ? thermo.id : null });
       const n0 = Number((await q('SELECT COALESCE(MAX(seq), 0)::int AS s FROM maintenance_tasks WHERE equipment_id = $1', [e.id]))[0].s);
@@ -314,6 +314,31 @@ async function seedP0() {
   });
 }
 
+// Đợt 5b: mẫu chuẩn (En) của máy Mooney và máy P0 từ hằng tuần sang hằng tháng. Không đụng tới kết quả đã có.
+async function monthlyEn() {
+  if (await done('dot5b_en_monthly')) return;
+  const { MACHINES } = require('./d7-seed'), P = require('./p0');
+  const codes = [...MACHINES.map((m) => m.code), ...P.CODES].map((c) => c.toUpperCase().replace(/ /g, ''));
+  await db.tx(async (t) => {
+    const eq = (await t.query("SELECT * FROM equipment WHERE replace(upper(code), ' ', '') = ANY($1) AND status <> 'retired'", [codes])).rows;
+    if (!eq.length) return; // chưa có thiết bị: lần khởi động sau làm lại
+    const ids = eq.map((e) => e.id);
+    const items = (await t.query("UPDATE equipment_check_items SET frequency = 'monthly', updated_at = now() WHERE method = 'en' AND frequency = 'weekly' AND equipment_id = ANY($1::int[]) RETURNING id, equipment_id", [ids])).rows;
+    const text = (await t.query("UPDATE equipment SET intermediate_check_content = replace(intermediate_check_content, 'mẫu chuẩn (1 tuần)', 'mẫu chuẩn (1 tháng)'), updated_at = now() WHERE id = ANY($1::int[]) AND intermediate_check_content LIKE '%mẫu chuẩn (1 tuần)%' RETURNING id", [ids])).rows;
+    // Tính lại hạn kiểm tra giữa kỳ của máy đã có kết quả.
+    const { recomputeNextDue } = require('./routes/checks-items'), dues = {};
+    for (const e of eq.filter((x) => items.some((i) => i.equipment_id === x.id))) {
+      const had = (await t.query("SELECT 1 FROM check_values v JOIN checks k ON k.id = v.check_id JOIN equipment_check_items i ON i.id = v.check_item_id WHERE i.equipment_id = $1 AND i.method = 'en' AND k.cancelled_at IS NULL LIMIT 1", [e.id])).rows.length;
+      if (had) { const before = e.next_intermediate_check_date ? String(e.next_intermediate_check_date).slice(0, 10) : null, d = await recomputeNextDue(t, e, h.todayVN()); if (d) dues[e.code] = [before, d]; }
+    }
+    // Số ngày cần có En ≤ 1 khi duyệt giới hạn lô QC: 7 (mặc định cũ) → 35; quản trị đã sửa số khác thì giữ nguyên.
+    const days = (await t.query("UPDATE settings SET value = jsonb_set(value, '{en_days}', '35'), updated_at = now() WHERE key = 'qc_rules' AND value ->> 'en_days' = '7' RETURNING key")).rows.length;
+    await auditSys(t, `Đợt 5b – mẫu chuẩn (En) hằng tháng: ${items.length} chỉ tiêu của ${eq.map((e) => e.code).join(', ')}${Object.keys(dues).length ? `; hạn mới: ${Object.entries(dues).map(([c, [a, b]]) => `${c} ${a ? h.fmtDate(a) : '—'} → ${h.fmtDate(b)}`).join(', ')}` : ''}${days ? '; en_days 7 → 35' : ''}.`);
+    await mark(t, 'dot5b_en_monthly', { items: items.map((i) => i.id), text: text.map((x) => x.id), dues, en_days: days });
+  });
+  require('./settings').clearSettingsCache();
+}
+
 async function runMigrations() {
   await publicPageFields();
   await seedTemplates();
@@ -322,6 +347,7 @@ async function runMigrations() {
   await markReferenceStandards();
   await seedPressure();
   await seedP0();
+  await monthlyEn();
 }
 
 module.exports = { runMigrations, parseInterval, splitMaker };

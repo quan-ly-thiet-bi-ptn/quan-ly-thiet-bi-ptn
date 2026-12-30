@@ -9,6 +9,8 @@ const decimals = (xs) => Math.min(3, Math.max(0, ...xs.filter((v) => v !== null 
 const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const weekOf = (d) => Math.min(5, Math.ceil(Number(d.slice(8, 10)) / 7)); // tuần 1 = ngày 1–7 … tuần 5 = 29–31
 
+const EN_ROWS = 2; // mục 5: đủ cho 1 lần đo/tháng (Đợt 5b)
+
 // Chữ viết tắt người thực hiện; trùng chữ thì thêm số. → { of(name), legend: [[viết tắt, họ tên]] }
 function initialsMap() {
   const by = new Map(), used = new Map();
@@ -30,7 +32,7 @@ function initialsMap() {
 
 // month 'YYYY-MM'. results: kết quả QC (src/qc.js) không kể đã huỷ; en: [{ date, material, assigned, U_ref, U_lab, readings, measured, En, verdict, by, notes }]
 // tasks, logs (không kể đã huỷ), idle: [ngày]; maint: phiếu bảo trì / sửa chữa; torque: yêu cầu hiệu chuẩn mômen.
-function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle = [], maint = [], torque = [], pressure = null }) {
+function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle = [], maint = [], torque = [], pressure = null, minRead = 2 }) {
   const [y, m] = month.split('-').map(Number);
   const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const days = Array.from({ length: 31 }, (_, i) => (i < nDays ? `${month}-${String(i + 1).padStart(2, '0')}` : null));
@@ -70,16 +72,16 @@ function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle 
   const W = [1, 2, 3, 4, 5];
   const weekly = rowsOf('tuan').map((t) => ({ name: t.name, cells: W.map((w) => { const ls = mlogs.filter((l) => l.task_id === t.id && weekOf(l.log_date) === w); return { text: ls.map((l) => `${mark(l, 1)} ${dm(l.log_date)}`).join('; '), bad: ls.some((l) => l.status === 'abnormal') }; }) }));
   const ens = en.filter((r) => inMonth(r.date));
-  const enMax = W.map((w) => { const rs = ens.filter((r) => weekOf(r.date) === w && r.En !== null).sort((a, b) => b.En - a.En); return rs.length ? { text: `${fx(rs[0].En, 2)} – ${rs[0].verdict === 'pass' ? 'Đ' : 'K'}`, bad: rs[0].verdict !== 'pass' } : { text: '' }; });
-  const weeklyWho = W.map((w) => names([...mlogs.filter((l) => weeklyIds.has(l.task_id) && weekOf(l.log_date) === w), ...ens.filter((r) => weekOf(r.date) === w)].map((l) => l.by)));
+  const weeklyWho = W.map((w) => names(mlogs.filter((l) => weeklyIds.has(l.task_id) && weekOf(l.log_date) === w).map((l) => l.by)));
 
   // Mục 5
-  const nRead = Math.max(2, ...ens.map((r) => r.readings.length));
+  const nRead = Math.max(minRead, ...ens.map((r) => r.readings.length));
   const enRows = ens.map((r) => {
     const d = Math.max(1, decimals(r.readings)), dev = r.measured - r.assigned;
     return { date: dm(r.date), material: `${r.material} (${h.fmtNum(r.assigned)} ± ${h.fmtNum(r.U_ref)})`, readings: Array.from({ length: nRead }, (_, i) => fx(r.readings[i], d)), mean: fx(r.measured, Math.max(d, decimals([Math.round(r.measured * 100) / 100]))),
       dev: `${dev > 0 ? '+' : ''}${fx(dev, Math.max(1, decimals([Math.round(dev * 100) / 100])))}`, En: fx(r.En, 2), verdict: r.verdict === 'pass' ? 'Đ' : 'K', who: who.of(r.by), notes: r.notes || '' };
   });
+  const enBlank = Math.max(0, EN_ROWS - enRows.length); // dòng trống in sẵn
   const enInfo = [...new Set(ens.map((r) => `${r.material}: ${r.certificate || 'chưa có số giấy chứng nhận'}${r.expiry ? `, hạn dùng ${h.fmtDate(r.expiry)}` : ''}`))];
   const uLab = [...new Set(ens.map((r) => h.fmtNum(r.U_lab)))].join('; ');
 
@@ -99,7 +101,7 @@ function buildMonth({ month, results = [], en = [], tasks = [], logs = [], idle 
     ...results.filter((r) => r.qc_grade === 'K').map((r) => `${dm(r.date)}: mẫu QC Không đạt (K)`),
     ...ens.filter((r) => r.verdict !== 'pass').map((r) => `${dm(r.date)}: ${r.material} En = ${fx(r.En, 2)}`),
   ];
-  return { days, nDays, grid, stats, daily, dailyWho, pressureNotes: pr.notes, weekly, enMax, weeklyWho, enRows, enInfo, uLab, nRead, jobs, abnormal, hasIdle: days.some((d) => d && idleSet.has(d)), who, legend: who.legend };
+  return { days, nDays, grid, stats, daily, dailyWho, pressureNotes: pr.notes, weekly, weeklyWho, enRows, enBlank, enInfo, uLab, nRead, jobs, abnormal, hasIdle: days.some((d) => d && idleSet.has(d)), who, legend: who.legend };
 }
 
 module.exports = { buildMonth, weekOf, initialsMap, fx };

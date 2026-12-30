@@ -36,14 +36,13 @@
 <h2>4. Bảo trì hằng tuần</h2>
 <table class="print-table"><thead><tr><th class="w-task">Công việc</th><% ['1–7', '8–14', '15–21', '22–28', '29–31'].forEach((x, i) => { %><th>Tuần <%= i + 1 %> (ngày <%= x %>)</th><% }) %></tr></thead><tbody>
   <% m.weekly.forEach((r) => { %><tr><td class="left"><%= r.name %></td><% r.cells.forEach((c) => { %><td class="<%= c.bad ? 'cell-k' : '' %>"><%= c.text %></td><% }) %></tr><% }) %>
-  <tr><td class="left">Mẫu chuẩn – En lớn nhất (mục 5)</td><% m.enMax.forEach((c) => { %><td class="<%= c.bad ? 'cell-k' : '' %>"><%= c.text %></td><% }) %></tr>
   <tr><td class="left">Người thực hiện</td><% m.weeklyWho.forEach((w) => { %><td><%= w %></td><% }) %></tr></tbody></table>
 
-<h2>5. Kiểm tra mẫu chuẩn (HD 16-02 mục 8.4; HD 19-01)</h2>
-<p><% if (m.enInfo.length) { %>Lô mẫu chuẩn: <%= m.enInfo.join('; ') %>. U_PTN (k = 2) = <%= m.uLab %><%= u %>. <% } %>En = |x_TB − x_chuẩn| / √(U_PTN² + U_chuẩn²); Đạt khi En ≤ 1.</p>
+<h2>5. Kiểm tra mẫu chuẩn – hằng tháng (HD 16-08 mục 8.2; HD 16-02 mục 8.4)</h2>
+<p>Mỗi máy 1 lần/tháng (tuần đầu của tháng), đo cả 2 mẫu chuẩn, mỗi mẫu 2 lần. <% if (m.enInfo.length) { %>Lô mẫu chuẩn: <%= m.enInfo.join('; ') %>. U_PTN (k = 2) = <%= m.uLab %><%= u %>. <% } %>En = |x_TB − x_chuẩn| / √(U_PTN² + U_chuẩn²); Đạt khi En ≤ 1.</p>
 <table class="print-table"><thead><tr><th>Ngày</th><th>Mẫu (x_chuẩn ± U_chuẩn)</th><% for (let i = 1; i <= m.nRead; i += 1) { %><th>Lần <%= i %></th><% } %><th>x_TB</th><th>x_TB − x_chuẩn</th><th>En</th><th>Đánh giá</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead><tbody>
   <% m.enRows.forEach((r) => { %><tr><td><%= r.date %></td><td class="left"><%= r.material %></td><% r.readings.forEach((x) => { %><td><%= x %></td><% }) %><td><%= r.mean %></td><td><%= r.dev %></td><td><%= r.En %></td><td class="<%= r.verdict === 'K' ? 'cell-k' : '' %>"><%= r.verdict === 'K' ? 'Không đạt' : 'Đ' %></td><td><%= r.who %></td><td class="left"><%= r.notes %></td></tr><% }) %>
-  <% if (!m.enRows.length) { %><tr><td colspan="<%= 8 + m.nRead %>">Không có kết quả trong tháng.</td></tr><% } %></tbody></table>
+  <% for (let j = 0; j < m.enBlank; j += 1) { %><tr class="blank-row"><% for (let i = 0; i < 8 + m.nRead; i += 1) { %><td>&nbsp;</td><% } %></tr><% } %></tbody></table>
 <p class="note">Khi En &gt; 1: vệ sinh rôto, khuôn, đo lại; vẫn En &gt; 1 thì hiệu chuẩn mômen (QF 16-22), kiểm tra nhiệt độ mâm (QF 16-23); không khắc phục được thì ngừng sử dụng, lập QF 16-07.</p>
 
 <h2>6. Công việc định kỳ / đột xuất trong tháng</h2>

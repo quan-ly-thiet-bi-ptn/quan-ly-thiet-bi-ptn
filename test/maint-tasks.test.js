@@ -60,7 +60,7 @@ test('Ca 11: nội dung QF 16-10 đủ thống kê, lưới, bảo trì, En, cô
   assert.match(m.stats[0].handling[0], /Ngày 3: C .*đo thêm 78,6; 78,8 → tiếp tục/);
   assert.equal(m.grid[2].cells[0].extra, '78,6 78,8'); assert.equal(m.grid[1].who, 'VA');
   assert.equal(m.daily[0].cells[1].text, '5,0'); assert.equal(m.daily[0].cells[3].text, '4,8 ✗'); assert.equal(m.daily[0].cells[4].text, '–');
-  assert.equal(m.weekly[0].cells[1].text, '✓ 11/01'); assert.equal(m.enMax[0].text, '0,54 – Đ');
+  assert.equal(m.weekly[0].cells[1].text, '✓ 11/01'); assert.equal(m.enMax, undefined);
   assert.deepEqual([m.enRows[0].mean, m.enRows[0].dev, m.enRows[0].En], ['43,4', '+0,9', '0,54']);
   assert.match(m.jobs[0].torque, /^Có – 15\/01\/2027, BB-01/);
   assert.equal(m.abnormal.length, 2); assert.equal(weekOf('2027-01-29'), 5);

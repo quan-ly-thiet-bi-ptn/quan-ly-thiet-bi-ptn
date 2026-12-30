@@ -93,7 +93,7 @@ function planRowsFromItems(items, year) {
     const lim = CE.limitText(it);
     const months = (it.plan_months || '').split(',').map((x) => Number(x)).filter((m) => m >= 1 && m <= 12);
     const st = CE.FREQ_STEP[it.frequency];
-    const when = months.length ? months.map((m) => `T${m}`).join(', ')
+    const when = it.method === 'en' && it.frequency === 'monthly' ? 'Hằng tháng' : months.length ? months.map((m) => `T${m}`).join(', ')
       : st && st.months ? plannedMonths(it.next_intermediate_check_date, st.months, year).map((m) => `T${m}`).join(', ') : (it.frequency === 'weekly' ? 'Hằng tuần' : '');
     byEq.get(it.equipment_id).lines.push({
       group: it.group_code, content: [it.name, CE.nominalText(it) && !it.name.includes(CE.nominalText(it)) ? `(${CE.nominalText(it)})` : ''].filter(Boolean).join(' '),

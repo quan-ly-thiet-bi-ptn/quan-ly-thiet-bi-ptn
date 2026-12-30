@@ -123,7 +123,7 @@ async function recomputeNextDue(t, eq, checkDate) {
      JOIN checks k ON k.id = v.check_id
      WHERE i.equipment_id = $1 AND i.active AND k.cancelled_at IS NULL AND i.category = 'periodic' AND (v.verdict = 'pass' OR k.decision = 'allow')
      GROUP BY i.id`, [eq.id])).rows;
-  // Chỉ tiêu Mooney chưa làm lần nào vẫn tính hạn, để mẫu chuẩn hằng tuần không che mất hiệu chuẩn mômen.
+  // Chỉ tiêu Mooney chưa làm lần nào vẫn tính hạn, để mẫu chuẩn hằng tháng không che mất hiệu chuẩn mômen.
   const never = rows.length ? (await t.query("SELECT id, frequency, method, plan_months FROM equipment_check_items WHERE equipment_id = $1 AND active AND method = ANY($2)", [eq.id, Object.keys(CE.MOONEY)])).rows.filter((x) => !rows.some((r) => r.id === x.id)) : [];
   const dues = [...rows, ...never].map((r) => CE.itemDue(r, r.last || null, h)).filter(Boolean).sort();
   let next = dues[0] || null;

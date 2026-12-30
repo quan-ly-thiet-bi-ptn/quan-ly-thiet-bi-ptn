@@ -12,7 +12,7 @@ function buildMonth1624({ month, results = [], tasks = [], logs = [], daily = []
   const live = daily.filter((c) => !c.cancelled_at && c.check_date.startsWith(month)), checks = gauges.filter((c) => !c.cancelled_at && c.date.startsWith(month)), recs = records.filter((r) => !r.cancelled_at && r.date.startsWith(month));
   const kindOf = { p0_zero: 'zero', p0_gap: 'gap' };
   // Việc riêng đã ngừng dùng nhưng trong tháng có số liệu thì vẫn in.
-  const b = buildMonth({ month, results, tasks: tasks.map((t) => (t.special && live.some((c) => c.kind === kindOf[t.special]) ? { ...t, active: true } : t)), logs, ...rest });
+  const b = buildMonth({ month, results, tasks: tasks.map((t) => (t.special && live.some((c) => c.kind === kindOf[t.special]) ? { ...t, active: true } : t)), logs, minRead: P.N_SPEC, ...rest });
   const at = (d, kind) => live.filter((c) => c.check_date === d && c.kind === kind);
 
   // Mục 2: 3 mẫu thử của từng kết quả.
