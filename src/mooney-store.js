@@ -138,7 +138,7 @@ async function overview(today = h.todayVN()) {
     }
   }
   (await db.many(`${REC} WHERE r.approved_at IS NULL AND k.cancelled_at IS NULL ORDER BY k.performed_at`)).map(fixRec)
-    .forEach((r) => todo.unshift({ code: r.code, name: r.eq_name, what: `Duyệt biên bản ${r.form} ngày ${h.fmtDate(r.date)} (${h.labels.checkResult[r.result]})`, who: 'Trưởng phòng', url: `/mooney/records/${r.check_id}` }));
+    .forEach((r) => todo.unshift({ code: r.code, name: r.eq_name, what: `${r.result === 'inconclusive' && !r.decision ? 'Quyết định cho' : r.form === 'QF 16-22' ? 'Duyệt' : 'Xác nhận'} biên bản ${r.form} ngày ${h.fmtDate(r.date)} (${h.labels.checkResult[r.result]})`, who: (r.result === 'inconclusive' && !r.decision) || r.form === 'QF 16-22' ? 'Trưởng phòng' : 'PT.TB', url: `/mooney/records/${r.check_id}` }));
   return { machines, todo, today, en };
 }
 

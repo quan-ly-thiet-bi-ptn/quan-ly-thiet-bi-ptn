@@ -44,7 +44,7 @@ function buildMonth1624({ month, results = [], tasks = [], logs = [], daily = []
   const word = { pass: 'Đạt', fail: 'Không đạt', inconclusive: 'Không kết luận được' };
   b.jobs = [...b.jobs,
     ...logs.filter((l) => l.frequency === 'tuan' && l.log_date.startsWith(month)).map((l) => ({ d: l.log_date, text: `${l.task_name}${l.note ? ` – ${l.note}` : ''}`, result: l.status === 'abnormal' ? 'Bất thường' : 'Bình thường', who: b.who.of(l.by) })),
-    ...recs.map((r) => ({ d: r.date, text: `Kiểm tra định kỳ QF 16-25 (${P.KINDS[r.kind].toLowerCase()})`, result: `${word[r.result]}${r.approved_at ? ', đã duyệt' : ', chờ duyệt'}`, who: b.who.of(r.by_name) })),
+    ...recs.map((r) => ({ d: r.date, text: `Kiểm tra định kỳ QF 16-25 (${P.KINDS[r.kind].toLowerCase()})`, result: `${word[r.result]}${r.approved_at ? ((r.data || {}).ptb ? ', PT.TB đã xác nhận' : ', đã duyệt') : ', chờ PT.TB xác nhận'}`, who: b.who.of(r.by_name) })),
   ].sort((x, y) => x.d.localeCompare(y.d)).map((x) => ({ ...x, date: dm(x.d) }));
 
   // Mục 7

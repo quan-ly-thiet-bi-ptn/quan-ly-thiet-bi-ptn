@@ -6,7 +6,7 @@ const h = require('../helpers');
 const M = require('../mooney');
 const S = require('../mooney-store');
 const CE = require('../check-eval');
-const { requirePerm, csrfAfterUpload, flash, audit } = require('../middleware');
+const { requirePerm, csrfAfterUpload, flash, audit, can } = require('../middleware');
 const { upload, saveFiles } = require('../services');
 const { storageGuard } = require('../storage');
 const { recomputeNextDue, DECISION } = require('./checks-items');
@@ -82,9 +82,12 @@ router.get('/mooney/records/:id/print', async (req, res, next) => {
   const eq = await db.one('SELECT code, name, model FROM equipment WHERE id = $1', [r.equipment_id]);
   res.render(r.form === 'QF 16-22' ? 'mooney/print-1622' : 'mooney/print-1623', { r, d: r.data, eq, en: r.form === 'QF 16-22' ? r.en || await S.enAfter(r) : null, ROWS, today: h.todayVN(), ...VIEW });
 });
-router.post('/mooney/records/:id/approve', approve, async (req, res, next) => {
+// QF 16-22: Trưởng phòng duyệt. QF 16-23: PT.TB xác nhận, không cần Trưởng phòng duyệt.
+router.post('/mooney/records/:id/approve', enter, async (req, res, next) => {
   const r = await S.record(req.params.id);
   if (!r) return next();
+  if (r.form !== 'QF 16-22') return confirmTemp(req, res, r);
+  if (!can(req.user, 'release.approve')) return approve(req, res, next);
   const stop = (m) => { flash(req, 'error', m); return res.redirect(`/mooney/records/${r.check_id}`); };
   if (r.cancelled_at || r.approved_at) return stop('Biên bản đã huỷ hoặc đã duyệt.');
   const note = h.str(req.body.note, 500);
@@ -111,6 +114,18 @@ router.post('/mooney/records/:id/approve', approve, async (req, res, next) => {
   flash(req, left && r.form === 'QF 16-22' && r.result === 'pass' ? 'warning' : 'success', `Đã duyệt ${r.form} ${r.code}.${left && r.form === 'QF 16-22' && r.result === 'pass' ? ` Còn ${left} yêu cầu hiệu chuẩn mômen chưa đóng.` : ''}`);
   res.redirect(`/mooney/records/${r.check_id}`);
 });
+async function confirmTemp(req, res, r) {
+  const stop = (m) => { flash(req, 'error', m); return res.redirect(`/mooney/records/${r.check_id}`); };
+  if (!can(req.user, 'maintenance.write')) return manage(req, res);
+  if (r.cancelled_at || r.approved_at) return stop('Biên bản đã huỷ hoặc đã xác nhận.');
+  if (r.result === 'inconclusive' && !r.decision) return stop('Kết quả "Không kết luận được": chờ Trưởng phòng ghi quyết định trước khi xác nhận.');
+  const note = h.str(req.body.note, 500);
+  const u = await db.one(`UPDATE mooney_records SET approved_by = $2, approved_at = now(), approve_note = $3, data = data || '{"ptb":true}' WHERE check_id = $1 AND approved_at IS NULL AND EXISTS (SELECT 1 FROM checks WHERE id = $1 AND cancelled_at IS NULL) RETURNING check_id`, [r.check_id, req.user.id, note]);
+  if (!u) return stop('Biên bản đã huỷ hoặc đã xác nhận.');
+  await audit(req, 'approve', 'check', r.check_id, `${r.code}: phụ trách thiết bị xác nhận ${r.form} ngày ${h.fmtDate(r.date)}, ${h.labels.checkResult[r.result]}${note ? ` – ${note}` : ''}`);
+  flash(req, 'success', `Đã xác nhận ${r.form} ${r.code}.`);
+  return res.redirect(`/mooney/records/${r.check_id}`);
+}
 router.post('/mooney/records/:id/cancel', approve, async (req, res, next) => {
   const r = await S.record(req.params.id);
   if (!r) return next();
@@ -259,7 +274,7 @@ router.post('/mooney/:id/:kind', enter, ...files5, async (req, res, next) => {
   await audit(req, 'create', 'check', id, `${eq.code}: ${ev.form} – ${h.labels.checkResult[ev.verdict]} – ${ev.values.map((v) => `${v.it.name}: ${f(v.measured)} ${v.it.unit || ''}${v.E !== null ? ` (E ${sg(v.E)})` : ''}`).join('; ')}${ev.data.r_temp ? ' · r tạm, chưa đo' : ''}${due ? ` · hạn kế tiếp ${h.fmtDate(due)}` : ''}`.slice(0, 2000));
   if (ev.verdict === 'fail') { require('../notify').checkFail(req, id); flash(req, 'error', `${eq.code}: ${ev.form} KHÔNG ĐẠT. Ngừng sử dụng máy, lập phiếu báo hư QF 16-07.`); }
   else if (ev.verdict === 'inconclusive') flash(req, 'warning', `${eq.code}: KHÔNG KẾT LUẬN ĐƯỢC. Kiểm tra lại, hoặc chờ Trưởng phòng quyết định.`);
-  else flash(req, 'success', `Đã lưu ${ev.form} ${eq.code}: Đạt. Chờ Trưởng phòng duyệt.`);
+  else flash(req, 'success', `Đã lưu ${ev.form} ${eq.code}: Đạt. Chờ ${ev.form === 'QF 16-22' ? 'Trưởng phòng duyệt' : 'phụ trách thiết bị xác nhận'}.`);
   res.redirect(`/mooney/records/${id}`);
 });
 

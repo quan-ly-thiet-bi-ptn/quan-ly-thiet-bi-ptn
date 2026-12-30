@@ -556,7 +556,7 @@ select.select-sm { padding: .2rem .4rem; font-size: .85rem; min-height: 32px; wi
 .f1622 .print-table tr { break-inside: avoid; }
 .f1622 .cell-k { background: #f8c4c4 !important; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .f1622 .cell-c { background: #fde9b8 !important; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.f1622 .print-sign td { width: 33.33%; }
+.f1622 .print-sign td { width: 33.33%; } .f1622 .print-sign.two td { width: 50%; }
 .f1622 .sub { text-align: center; font-style: italic; margin-top: -6px; }
 @media screen and (max-width: 700px) { .print-page:has(.f1622) { overflow-x: auto; padding: 12px; } .f1622 { min-width: 620px; } }
 .f1622 .small { font-size: 11px; }

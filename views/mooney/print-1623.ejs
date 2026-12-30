@@ -3,7 +3,7 @@
 <%- include('../print/_head', { formCode: r.form, docTitle: 'BIÊN BẢN KIỂM TRA NHIỆT ĐỘ MÂM MÁY ĐO ĐỘ NHỚT MOONEY', dateText: '', noNation: true, backHref: `/mooney/records/${r.check_id}` }) %>
 <div class="f1622">
 <p class="sub">(kiểm tra nội bộ giữa hai kỳ hiệu chuẩn – HD 16-08 mục 11)</p>
-<% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được Trưởng phòng duyệt.</p><% } %>
+<% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được phụ trách thiết bị xác nhận.</p><% } %>
 <p>Mã thiết bị: <strong><%= eq.code %></strong> – <%= [eq.name, eq.model].filter(Boolean).join(' ') %></p>
 <p>Ngày thực hiện: <strong><%= h.fmtDate(r.date) %></strong>. Nhiệt độ cài đặt: <strong><%= f(d.set) %> °C</strong>. Nhiệt độ phòng: <%= o(d.room_temp) %> °C</p>
 <p>Thiết bị chuẩn: <%= d.ref.name %>. Mã: <strong><%= d.ref.code %></strong>. Số GCN: <%= d.ref.certificate_no || '—' %>. Hạn HC: <%= h.fmtDate(d.ref.due_date) %></p>

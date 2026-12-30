@@ -108,7 +108,7 @@ async function overview(today = h.todayVN()) {
     db.many(`${REC} WHERE r.approved_at IS NULL AND k.cancelled_at IS NULL ORDER BY k.performed_at`), dayStates(ids, today),
   ]);
   const cal = await getSetting('work_calendar'), T = require('./maint-tasks'), out = [];
-  recs.map(fixRec).forEach((r) => todo.push({ code: r.code, name: r.eq_name, what: `Duyệt biên bản QF 16-25 ngày ${h.fmtDate(r.date)} (${h.labels.checkResult[r.result]})`, who: 'Trưởng phòng', url: `/p0/records/${r.check_id}` }));
+  recs.map(fixRec).forEach((r) => todo.push({ code: r.code, name: r.eq_name, what: `${r.result === 'inconclusive' && !r.decision ? 'Quyết định cho' : 'Xác nhận'} biên bản QF 16-25 ngày ${h.fmtDate(r.date)} (${h.labels.checkResult[r.result]})`, who: (r.result === 'inconclusive' && !r.decision) ? 'Trưởng phòng' : 'PT.TB', url: `/p0/records/${r.check_id}` }));
   for (const m of ms) {
     const mine = checks.filter((c) => c.equipment_id === m.id && !c.cancelled_at), it = (k) => items.find((i) => i.equipment_id === m.id && i.method === k) || null, l = (i) => (i && last.find((x) => x.id === i.id)) || {};
     const en = it('en'), per = it('p0_periodic'), qcItem = it('xchart'), g = mine[mine.length - 1] || null, running = RUNNING.includes(m.status);

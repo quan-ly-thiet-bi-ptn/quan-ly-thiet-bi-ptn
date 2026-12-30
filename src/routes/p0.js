@@ -178,16 +178,17 @@ router.get('/p0/records/:id/print', async (req, res, next) => {
   if (!r) return next();
   res.render('p0/print-1625', { r, d: r.data, eq: await db.one('SELECT code, name, model, serial_no FROM equipment WHERE id = $1', [r.equipment_id]), today: h.todayVN(), ...VIEW });
 });
-router.post('/p0/records/:id/approve', approve, async (req, res, next) => {
+// PT.TB xác nhận biên bản, không cần Trưởng phòng duyệt.
+router.post('/p0/records/:id/approve', manage, async (req, res, next) => {
   const r = await S.record(req.params.id);
   if (!r) return next();
   const back = `/p0/records/${r.check_id}`, stop = (m) => { flash(req, 'error', m); return res.redirect(back); }, note = h.str(req.body.note, 500);
-  if (r.cancelled_at || r.approved_at) return stop('Biên bản đã huỷ hoặc đã duyệt.');
-  if (r.result === 'inconclusive' && !r.decision) return stop('Kết quả "Không kết luận được": ghi quyết định trước khi duyệt.');
-  const u = await db.one('UPDATE p0_records SET approved_by = $2, approved_at = now(), approve_note = $3 WHERE check_id = $1 AND approved_at IS NULL AND EXISTS (SELECT 1 FROM checks WHERE id = $1 AND cancelled_at IS NULL) RETURNING check_id', [r.check_id, req.user.id, note]);
-  if (!u) return stop('Biên bản đã huỷ hoặc đã duyệt.');
-  await audit(req, 'approve', 'check', r.check_id, `${r.code}: duyệt QF 16-25 ngày ${h.fmtDate(r.date)}, ${h.labels.checkResult[r.result]}${note ? ` – ${note}` : ''}`);
-  flash(req, 'success', `Đã duyệt QF 16-25 ${r.code}.`);
+  if (r.cancelled_at || r.approved_at) return stop('Biên bản đã huỷ hoặc đã xác nhận.');
+  if (r.result === 'inconclusive' && !r.decision) return stop('Kết quả "Không kết luận được": chờ Trưởng phòng ghi quyết định trước khi xác nhận.');
+  const u = await db.one(`UPDATE p0_records SET approved_by = $2, approved_at = now(), approve_note = $3, data = data || '{"ptb":true}' WHERE check_id = $1 AND approved_at IS NULL AND EXISTS (SELECT 1 FROM checks WHERE id = $1 AND cancelled_at IS NULL) RETURNING check_id`, [r.check_id, req.user.id, note]);
+  if (!u) return stop('Biên bản đã huỷ hoặc đã xác nhận.');
+  await audit(req, 'approve', 'check', r.check_id, `${r.code}: phụ trách thiết bị xác nhận QF 16-25 ngày ${h.fmtDate(r.date)}, ${h.labels.checkResult[r.result]}${note ? ` – ${note}` : ''}`);
+  flash(req, 'success', `Đã xác nhận QF 16-25 ${r.code}.`);
   res.redirect(back);
 });
 router.post('/p0/records/:id/cancel', approve, async (req, res, next) => {
@@ -318,7 +319,7 @@ router.post('/p0/:id/periodic', manage, upload.array('files', 5), csrfAfterUploa
   if (broken) await audit(req, 'update', 'equipment', m.id, `${m.code}: chuyển "${h.labels.status.broken}" vì QF 16-25 Không đạt`);
   if (ev.verdict === 'fail') { require('../notify').checkFail(req, id); flash(req, 'error', `${m.code}: QF 16-25 KHÔNG ĐẠT. Ngừng sử dụng máy, lập phiếu báo hư QF 16-07.`); }
   else if (ev.verdict === 'inconclusive') flash(req, 'warning', `${m.code}: KHÔNG KẾT LUẬN ĐƯỢC. Kiểm tra lại, hoặc chờ Trưởng phòng quyết định.`);
-  else flash(req, 'success', `Đã lưu QF 16-25 ${m.code}: Đạt. Chờ Trưởng phòng duyệt.`);
+  else flash(req, 'success', `Đã lưu QF 16-25 ${m.code}: Đạt. Chờ phụ trách thiết bị xác nhận.`);
   res.redirect(`/p0/records/${id}`);
 });
 

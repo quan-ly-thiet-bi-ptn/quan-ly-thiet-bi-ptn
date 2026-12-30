@@ -3,7 +3,7 @@
 <%- include('../print/_head', { formCode: 'QF 16-25', docTitle: 'BIÊN BẢN KIỂM TRA ĐỊNH KỲ', dateText: '', noNation: true, backHref: `/p0/records/${r.check_id}` }) %>
 <div class="f1622 f1625">
 <p class="sub">(định kỳ 6 tháng/lần – HD 16-12 mục 7.1)<br><strong>MÁY ĐO ĐỘ DẺO NHANH (P0/PRI)</strong></p>
-<% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được Trưởng phòng duyệt.</p><% } %>
+<% if (r.cancelled_at) { %><p class="print-status"><strong>BIÊN BẢN ĐÃ HUỶ</strong>: <%= r.cancel_reason %></p><% } else if (!r.approved_at) { %><p class="print-status">Chưa được phụ trách thiết bị xác nhận.</p><% } %>
 <p>Số: <strong><%= num %> / <%= r.date.slice(0, 4) %></strong></p>
 <table class="print-table"><tbody><tr><th>Thiết bị</th><td class="left"><%= eq.code %> – <%= [eq.name, eq.model].filter(Boolean).join(' ') %></td><th>Ngày kiểm tra</th><td><%= h.fmtDate(r.date) %></td></tr>
 <tr><th>Loại kiểm tra</th><td class="left"><% Object.entries(P.KINDS).forEach(([k, l]) => { %><%= box(r.kind === k) %> <%= l %>&ensp;<% }) %></td><th>Nhiệt độ / độ ẩm phòng</th><td><%= o(d.room_temp) %> °C / <%= o(d.room_rh) %> %RH</td></tr></tbody></table>
@@ -27,7 +27,7 @@
 <p><strong>Kết luận chung:</strong> <%= box(r.result === 'pass') %> Đạt – tiếp tục sử dụng&ensp;<%= box(r.result === 'inconclusive') %> Không kết luận được&ensp;<%= box(r.result === 'fail') %> Không đạt – ngừng sử dụng, lập QF 16-07, đánh giá ảnh hưởng đến kết quả đã thử</p>
 <% if (r.decision) { %><p>Quyết định của Trưởng phòng: <strong><%= DECISION[r.decision] %></strong>. <%= r.followup_note || '' %></p><% } %>
 <p>Ghi chú / hành động khắc phục: <%= d.action || 'Không' %></p>
-<table class="print-sign"><tr><td><strong>Người thực hiện</strong><div class="sign-space"></div><%= r.by_name || '' %></td><td><strong>Phụ trách thiết bị</strong><div class="sign-space"></div></td><td><strong>Trưởng phòng phê duyệt</strong><div class="sign-space"></div><% if (r.approved_at) { %><%= r.approved_by_name || '' %><div class="small">Duyệt trên phần mềm <%= day(r.approved_at) %></div><% } %></td></tr></table>
+<% if (!r.approved_at || d.ptb) { %><table class="print-sign two"><tr><td><strong>Người thực hiện</strong><div class="sign-space"></div><%= r.by_name || '' %></td><td><strong>Phụ trách thiết bị</strong><div class="sign-space"></div><% if (r.approved_at) { %><%= r.approved_by_name || '' %><div class="small">Xác nhận trên phần mềm <%= day(r.approved_at) %></div><% } %></td></tr></table><% } else { %><table class="print-sign"><tr><td><strong>Người thực hiện</strong><div class="sign-space"></div><%= r.by_name || '' %></td><td><strong>Phụ trách thiết bị</strong><div class="sign-space"></div></td><td><strong>Trưởng phòng phê duyệt</strong><div class="sign-space"></div><% if (r.approved_at) { %><%= r.approved_by_name || '' %><div class="small">Duyệt trên phần mềm <%= day(r.approved_at) %></div><% } %></td></tr></table><% } %>
 </div>
     <div class="print-code"><span>QF 16-25</span><span class="page-no">Trang …/… (đánh số khi in)</span></div>
   </div>

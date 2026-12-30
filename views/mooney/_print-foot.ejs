@@ -1,6 +1,6 @@
 <% const day = (d) => (d ? h.fmtDate(S.vnDay(d)) : ''); %>
-<table class="print-sign"><tr><td><strong>Người thực hiện</strong><div class="sign-space"></div><%= r.by_name || '' %></td><td><strong>Phụ trách thiết bị</strong><div class="sign-space"></div></td>
-  <td><strong>Trưởng phòng</strong><div class="sign-space"></div><%= r.approved_at ? r.approved_by_name || '' : '' %><% if (r.approved_at) { %><div class="small">Duyệt trên phần mềm <%= day(r.approved_at) %></div><% } %></td></tr></table>
+<% if (r.form !== 'QF 16-22' && (!r.approved_at || (r.data || {}).ptb)) { %><table class="print-sign two"><tr><td><strong>Người thực hiện</strong><div class="sign-space"></div><%= r.by_name || '' %></td><td><strong>Phụ trách thiết bị</strong><div class="sign-space"></div><% if (r.approved_at) { %><%= r.approved_by_name || '' %><div class="small">Xác nhận trên phần mềm <%= day(r.approved_at) %></div><% } %></td></tr></table><% } else { %><table class="print-sign"><tr><td><strong>Người thực hiện</strong><div class="sign-space"></div><%= r.by_name || '' %></td><td><strong>Phụ trách thiết bị</strong><div class="sign-space"></div></td>
+  <td><strong>Trưởng phòng</strong><div class="sign-space"></div><%= r.approved_at ? r.approved_by_name || '' : '' %><% if (r.approved_at) { %><div class="small">Duyệt trên phần mềm <%= day(r.approved_at) %></div><% } %></td></tr></table><% } %>
 </div>
     <div class="print-code"><span><%= r.form %></span><span class="page-no">Trang …/… (đánh số khi in)</span></div>
   </div>

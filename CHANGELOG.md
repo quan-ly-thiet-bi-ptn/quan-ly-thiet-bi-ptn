@@ -2,6 +2,15 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## QF 16-23, QF 16-25: bỏ bước Trưởng phòng duyệt (30/12/2026)
+
+Không đổi cấu trúc CSDL, không đổi dữ liệu cũ.
+
+- Hai biên bản này chỉ cần người thực hiện và **phụ trách thiết bị xác nhận** trên phần mềm. Nhắc việc giao cho PT.TB.
+- Bản in còn 2 ô ký: Người thực hiện, Phụ trách thiết bị (có tên và ngày xác nhận).
+- Biên bản Trưởng phòng đã duyệt trước đây giữ nguyên tên người duyệt, cả trên bản in.
+- Không đổi: QF 16-22 vẫn do Trưởng phòng duyệt; Trưởng phòng quyết định kết quả "Không kết luận được" và huỷ biên bản nhập nhầm.
+
 ## Máy Mooney: người đo tự chọn mẫu chuẩn (30/12/2026)
 
 ### Thay đổi CSDL
