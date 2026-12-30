@@ -2,6 +2,19 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Nhật ký máy: nút Bắt đầu / Kết thúc, giờ hoạt động (30/12/2026)
+
+### Thay đổi CSDL
+Thêm cột `usage_logs.ended_by` (người bấm Kết thúc). Hoàn tác: `db/rollback/2026-12-30-nhat-ky.sql`.
+
+### Đã làm
+- **2 nút** trên màn hình thao tác nhanh (sau khi quét QR) và hồ sơ thiết bị: "Bắt đầu sử dụng", "Kết thúc sử dụng". Bấm là ghi ngay giờ hiện tại. Phép thử, mã mẫu không còn bắt buộc.
+- Bấm Kết thúc là xác nhận máy bình thường; máy bất thường thì mở biểu mẫu và phiếu báo hư như trước.
+- Mỗi máy chỉ có 1 lượt đang chạy. Người khác được cấp máy đó kết thúc giúp được, phần mềm ghi tên người kết thúc.
+- Lượt chạy quá 12 giờ: hỏi lại giờ kết thúc, phòng khi quên bấm. Không nhận giờ ở tương lai.
+- Máy đang bị cảnh báo KHÔNG SỬ DỤNG: phải ghi lý do mới bắt đầu được, nay gồm cả mẫu QC, mẫu chuẩn, mômen.
+- **Giờ hoạt động** (Nhật ký sử dụng → Giờ hoạt động): giờ, số lượt, số ngày chạy của từng máy theo tháng hoặc năm; bảng 12 tháng; xuất Excel. Lượt chồng giờ tính 1 lần, lượt qua ngày hoặc qua tháng được chia đúng.
+
 ## QF 16-23, QF 16-25: bỏ bước Trưởng phòng duyệt (30/12/2026)
 
 Không đổi cấu trúc CSDL, không đổi dữ liệu cũ.

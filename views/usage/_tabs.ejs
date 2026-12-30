@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Chế độ xem">
+  <% [['active', 'Đang sử dụng', 'clock'], ['mine', 'Của tôi', 'user'], ['all', 'Tất cả', 'history'], ['hours', 'Giờ hoạt động', 'gauge']].forEach(([k, l, i]) => { %>
+    <a href="<%= k === 'hours' ? '/usage/hours' : '/usage?view=' + k %>" class="<%= view === k ? 'is-active' : '' %>"<%- view === k ? ' aria-current="page"' : '' %>><%- icon(i, 16) %> <%= l %></a>
+  <% }) %>
+</nav>

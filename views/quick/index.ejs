@@ -13,6 +13,15 @@
   <% if (can('incident.create')) { %><a class="quick-btn quick-danger" href="/thao-tac?viec=bao-hu"><%- icon('alert', 26) %><span>Báo hư</span></a><% } %>
 </div>
 
+<% if (running.length) { %>
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title"><%- icon('play') %> Máy đang chạy</h2><span class="badge no-dot tone-info"><%= running.length %></span></div>
+  <ul class="list"><% running.forEach((l) => { %>
+    <li><div class="list-main"><a class="cell-title mono" href="/thao-tac/<%= l.equipment_id %>"><%= l.code %></a> <span><%= l.name %></span><div class="cell-sub"><%= fmtSpan(l.start_at, new Date()) %> · <%= l.user_name || 'không rõ' %></div></div>
+      <form method="post" action="/usage/<%= l.id %>/finish" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="quick" value="1"><input type="hidden" name="back" value="start"><button class="btn btn-sm btn-danger" type="submit"><%- icon('stop', 14) %> Kết thúc</button></form></li><% }) %></ul>
+</section>
+<% } %>
+
 <section class="card card-flush">
   <div class="card-head"><h2 class="card-title"><%- icon('clock') %> Việc cần làm</h2><% if (todo.length) { %><span class="badge no-dot tone-warning"><%= todo.length %></span><% } %></div>
   <% if (todo.length) { %><ul class="quick-list"><% todo.forEach((t) => { %>

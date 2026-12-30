@@ -1,0 +1,50 @@
+<%- include('../partials/top') %>
+<% const F = UH.fmtHours, avg = (r) => (r.days ? F(r.minutes / r.days) : '—'), top = Math.max(...rows.map((r) => r.minutes), 1); %>
+<div class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="/usage">Nhật ký sử dụng</a></div>
+    <h1>Giờ hoạt động thiết bị</h1>
+    <p class="muted">Tính từ lúc bấm Bắt đầu đến lúc bấm Kết thúc. Lượt đang chạy tính đến lúc xem.</p>
+  </div>
+  <div class="actions"><a class="btn" href="/usage/hours.xlsx?year=<%= year %>"><%- icon('download') %> Xuất Excel năm <%= year %></a></div>
+</div>
+<%- include('_tabs', { view: 'hours' }) %>
+<form class="card filters" method="get" action="/usage/hours">
+  <div class="field"><label for="month">Tháng</label><select id="month" name="month" data-autosubmit><option value="0"<%= month === 0 ? ' selected' : '' %>>Cả năm</option><% for (let m = 1; m <= 12; m += 1) { %><option value="<%= m %>"<%= month === m ? ' selected' : '' %>>Tháng <%= m %></option><% } %></select></div>
+  <div class="field"><label for="year">Năm</label><select id="year" name="year" data-autosubmit><% years.forEach((y) => { %><option<%= y === year ? ' selected' : '' %>><%= y %></option><% }) %></select></div>
+  <button class="btn" type="submit"><%- icon('search') %> Xem</button>
+</form>
+<section class="kpis" aria-label="Tổng hợp">
+  <% [['Tổng giờ hoạt động', F(total.minutes), 'clock'], ['Số máy có chạy', rows.length, 'microscope'], ['Số lượt sử dụng', total.sessions, 'clipboard']].forEach(([l, v, i]) => { %>
+    <div class="kpi"><span class="kpi-icon tone-info"><%- icon(i, 20) %></span><span><span class="kpi-value"><%= v %></span><br><span class="kpi-label"><%= l %></span></span></div>
+  <% }) %>
+</section>
+<% if (long.length) { %>
+<div class="alert alert-warning" role="alert"><%- icon('alert') %><span><strong>Chạy quá <%= UH.LONG_HOURS %> giờ chưa bấm Kết thúc:</strong> <% long.forEach((l, i) => { %><%= i ? ', ' : '' %><a href="/usage/<%= l.id %>/finish"><%= l.code %></a> (từ <%= h.fmtDateTime(l.start_at) %>)<% }) %>. Nếu quên bấm, hãy nhập lại giờ kết thúc thật để số giờ đúng.</span></div>
+<% } %>
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title"><%= month ? 'Tháng ' + month + '/' + year : 'Năm ' + year %></h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Thiết bị</th><th>Giờ hoạt động</th><th class="num">Số lượt</th><th class="num">Số ngày chạy</th><th class="num">Giờ / ngày chạy</th></tr></thead>
+    <tbody>
+      <% if (!rows.length) { %><tr class="empty-row"><td colspan="5">Chưa có nhật ký sử dụng trong kỳ này.</td></tr><% } %>
+      <% rows.forEach((r) => { %><tr>
+        <td><a class="cell-title mono" href="/equipment/<%= r.equipment_id %>?tab=usage"><%= r.code %></a><% if (r.open) { %> <span class="badge tone-info">Đang chạy</span><% } %><div class="cell-sub"><%= r.name %></div></td>
+        <td><div class="hour-cell"><strong><%= F(r.minutes) %></strong><svg class="hour-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width="<%= (r.minutes / top * 100).toFixed(2) %>" height="10"></rect></svg></div></td>
+        <td class="num"><%= r.sessions %></td><td class="num"><%= r.days %></td><td class="num"><%= avg(r) %></td>
+      </tr><% }) %>
+    </tbody>
+  </table></div>
+</section>
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">Giờ hoạt động theo tháng, năm <%= year %></h2></div>
+  <div class="table-wrap"><table class="table hour-year">
+    <thead><tr><th>Thiết bị</th><% for (let m = 1; m <= 12; m += 1) { %><th class="num">T<%= m %></th><% } %><th class="num">Cả năm</th></tr></thead>
+    <tbody>
+      <% if (!all.length) { %><tr class="empty-row"><td colspan="14">Chưa có nhật ký sử dụng trong năm này.</td></tr><% } %>
+      <% all.forEach((r) => { %><tr><td class="mono"><%= r.code %></td><% r.months.forEach((m) => { %><td class="num"><%= m.minutes ? F(m.minutes) : '' %></td><% }) %><td class="num"><strong><%= F(UH.pick(r, 0).minutes) %></strong></td></tr><% }) %>
+    </tbody>
+    <% if (all.length) { %><tfoot><tr><td><strong>Tổng</strong></td><% for (let m = 1; m <= 12; m += 1) { const s = all.reduce((x, r) => x + r.months[m - 1].minutes, 0); %><td class="num"><strong><%= s ? F(s) : '' %></strong></td><% } %><td class="num"><strong><%= F(all.reduce((x, r) => x + UH.pick(r, 0).minutes, 0)) %></strong></td></tr></tfoot><% } %>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

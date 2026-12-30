@@ -6,6 +6,7 @@
     <p class="muted"><%= l.code %> – <%= l.name %></p>
   </div>
 </div>
+<% if (locals.long) { %><div class="alert alert-warning" role="alert"><%- icon('alert') %><span>Máy đã chạy <strong><%= fmtSpan(l.start_at, new Date()) %></strong>. Nếu quên bấm Kết thúc, hãy sửa lại đúng giờ đã tắt máy. Nếu máy chạy liên tục thật, giữ nguyên giờ hiện tại.</span></div><% } %>
 <div class="grid-2">
   <section class="card">
     <h2 class="card-title"><%- icon('clipboard') %> Lượt sử dụng</h2>

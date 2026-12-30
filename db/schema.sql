@@ -822,3 +822,6 @@ CREATE TABLE IF NOT EXISTS p0_records (
   approved_at   TIMESTAMPTZ,
   approve_note  VARCHAR(500)
 );
+
+-- Nhật ký sử dụng: người bấm Kết thúc (có thể khác người bắt đầu).
+ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS ended_by INTEGER REFERENCES users(id) ON DELETE SET NULL;

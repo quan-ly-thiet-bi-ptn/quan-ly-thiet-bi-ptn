@@ -17,7 +17,7 @@
     <p class="muted">Hôm nay <%= h.fmtDate(today) %> · Tình hình thiết bị phòng thử nghiệm</p>
   </div>
   <div class="actions">
-    <% if (features.usage_log && can('usage.create')) { %><a class="btn btn-success" href="/usage/new"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
+    <% if (features.usage_log && can('usage.create')) { %><a class="btn btn-success" href="/thao-tac?viec=su-dung"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
     <% if (can('equipment.write')) { %><a class="btn btn-primary" href="/equipment/new"><%- icon('plus') %> Thêm thiết bị</a><% } %>
   </div>
 </div>
@@ -103,7 +103,7 @@
       <% active.forEach((l) => { %>
         <li>
           <div class="list-main"><a class="cell-title mono" href="/equipment/<%= l.equipment_id %>?tab=usage"><%= l.code %></a> <span><%= l.name %></span><div class="cell-sub"><%= l.user_name %> · từ <%= h.fmtDateTime(l.start_at) %><%= l.purpose ? ' · ' + l.purpose : '' %></div></div>
-          <% if (l.user_id === user.id || can('usage.manage')) { %><a class="btn btn-sm" href="/usage/<%= l.id %>/finish"><%- icon('stop', 14) %> Kết thúc</a><% } %>
+          <% if (l.user_id === user.id || can('usage.manage') || canOn('usage.create', l.equipment_id)) { %><form method="post" action="/usage/<%= l.id %>/finish" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="quick" value="1"><input type="hidden" name="back" value="home"><button class="btn btn-sm btn-danger" type="submit"><%- icon('stop', 14) %> Kết thúc</button></form><% } %>
         </li>
       <% }) %>
     </ul>

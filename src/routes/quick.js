@@ -12,7 +12,7 @@ const router = express.Router();
 const TASKS = {
   'kiem-tra': { title: 'Chọn thiết bị cần kiểm tra', perm: 'check.create', url: (id) => `/checks/new?equipment_id=${id}`, fit: (e) => e.requires_intermediate_check || e.check_template_id || e.has_items },
   'bao-hu': { title: 'Chọn thiết bị bị hư', perm: 'incident.create', url: (id) => `/maintenance/new?equipment_id=${id}&kind=incident`, fit: () => true },
-  'su-dung': { title: 'Chọn thiết bị bắt đầu sử dụng', perm: 'usage.create', feature: 'usage_log', url: (id) => `/usage/new?equipment_id=${id}`, fit: (e) => e.status !== 'broken' },
+  'su-dung': { title: 'Chọn thiết bị bắt đầu sử dụng', perm: 'usage.create', feature: 'usage_log', url: (id) => `/thao-tac/${id}`, fit: (e) => e.status !== 'broken' },
 };
 
 // Việc đến hạn mà người này làm được. Mỗi thiết bị và việc một dòng, trễ hạn lên trước.
@@ -38,7 +38,10 @@ router.get('/thao-tac', async (req, res) => {
      FROM equipment e WHERE e.status <> 'retired' ORDER BY e.code`)).filter((e) => canUse(req.user, e.id));
   const list = (task ? all.filter(task.fit) : all).map((e) => ({ ...e, url: task ? task.url(e.id) : `/thao-tac/${e.id}`, stop: useStatus(e, today).stop[0] || null }));
   const todo = task ? [] : await todoFor(req.user, new Set(all.map((e) => e.code)), today);
-  res.render('quick/index', { title: task ? task.title : 'Thao tác nhanh', task, list, todo });
+  const names = new Map(all.map((e) => [e.id, e]));
+  const running = task || !res.locals.features.usage_log ? [] : (await db.many('SELECT l.id, l.equipment_id, l.start_at, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.end_at IS NULL ORDER BY l.start_at'))
+    .filter((l) => names.has(l.equipment_id)).map((l) => ({ ...l, code: names.get(l.equipment_id).code, name: names.get(l.equipment_id).name }));
+  res.render('quick/index', { title: task ? task.title : 'Thao tác nhanh', task, list, todo, running, fmtSpan: require('../usage-hours').fmtSpan });
 });
 
 router.get('/thao-tac/quet', (req, res) => res.render('quick/scan', { title: 'Quét mã thiết bị' }));
@@ -64,7 +67,7 @@ router.get('/thao-tac/:id', async (req, res, next) => {
   ]);
   const P0S = require('../p0-store'), p0 = await P0S.isP0(e.id) ? { day: await P0S.dayState(e.id, today), qc: await P0S.qcToday(e.id) } : null;
   const has = new Set(kinds.map((k) => k.method));
-  res.render('quick/equipment', { p0, P0: require('../p0'),
+  res.render('quick/equipment', { fmtSpan: require('../usage-hours').fmtSpan, p0, P0: require('../p0'),
     title: `${e.code} – ${e.name}`, e, active, use: useStatus(e, today, { calPoints: current.points, checkIssues }),
     hasItems: has.size > 0, hasQc: has.has('xchart'), hasMooney: Object.keys(require('../check-eval').MOONEY).some((m) => has.has(m)),
   });

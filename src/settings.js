@@ -26,7 +26,7 @@ const DEFAULTS = {
   knv_scope: { enabled: false },
   // F2: email nhắc việc.
   notify: { recipients: [], weekly: true, instant: true },
-  // Tính năng bật/tắt. Nhật ký sử dụng tạm ẩn – sẽ dùng lại khi thiết bị kết nối IoT (dữ liệu cũ vẫn giữ).
+  // Tính năng bật/tắt. Nhật ký sử dụng: bật ở trang Cấu hình (tắt thì dữ liệu cũ vẫn giữ).
   features: {
     usage_log: false,
   },

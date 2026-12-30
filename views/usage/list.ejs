@@ -9,11 +9,7 @@
     <% if (can('usage.create')) { %><a class="btn btn-success" href="/usage/new"><%- icon('play') %> Bắt đầu sử dụng</a><% } %>
   </div>
 </div>
-<nav class="tabs" aria-label="Chế độ xem">
-  <% [['active', 'Đang sử dụng', 'clock'], ['mine', 'Của tôi', 'user'], ['all', 'Tất cả', 'history']].forEach(([k, l, i]) => { %>
-    <a href="?view=<%= k %>" class="<%= view === k ? 'is-active' : '' %>"<%- view === k ? ' aria-current="page"' : '' %>><%- icon(i, 16) %> <%= l %></a>
-  <% }) %>
-</nav>
+<%- include('_tabs', { view }) %>
 <section class="card card-flush">
   <form class="filters" method="get" action="/usage">
     <input type="hidden" name="view" value="<%= view %>">
@@ -32,7 +28,7 @@
             <td><a class="cell-title mono" href="/equipment/<%= r.equipment_id %>?tab=usage"><%= r.code %></a><div class="cell-sub"><%= r.name %></div></td>
             <td><%= r.user_name || '—' %></td>
             <td class="nowrap"><%= h.fmtDateTime(r.start_at) %></td>
-            <td class="nowrap"><% if (r.end_at) { %><%= h.fmtDateTime(r.end_at) %><% } else { %><span class="badge tone-info">Đang sử dụng</span><% } %></td>
+            <td class="nowrap"><% if (r.end_at) { %><%= h.fmtDateTime(r.end_at) %><div class="cell-sub"><%= fmtSpan(r.start_at, r.end_at) %><%= r.ended_name && r.ended_name !== r.user_name ? ' · ' + r.ended_name + ' kết thúc' : '' %></div><% } else { %><span class="badge tone-info">Đang sử dụng</span><div class="cell-sub"><%= fmtSpan(r.start_at, new Date()) %></div><% } %></td>
             <td><%= r.purpose || '—' %><% if (r.sample_ref) { %><div class="cell-sub">Mẫu: <%= r.sample_ref %></div><% } %></td>
             <td>
               <div class="cell-sub">Trước: <%= L.condition[r.condition_before] %></div>
@@ -40,7 +36,7 @@
             </td>
             <td>
               <div class="row-actions">
-                <% if (!r.end_at && (r.user_id === user.id || can('usage.manage'))) { %><a class="btn btn-sm" href="/usage/<%= r.id %>/finish"><%- icon('stop', 14) %> Kết thúc</a><% } %>
+                <% if (!r.end_at && mayEnd(r)) { %><form method="post" action="/usage/<%= r.id %>/finish" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="quick" value="1"><input type="hidden" name="back" value="list"><button class="btn btn-sm btn-danger" type="submit"><%- icon('stop', 14) %> Kết thúc</button></form><% } %>
                 <% if (can('usage.manage')) { %>
                   <form method="post" action="/usage/<%= r.id %>/delete" class="inline-form" data-confirm="Xoá lượt sử dụng này?">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">

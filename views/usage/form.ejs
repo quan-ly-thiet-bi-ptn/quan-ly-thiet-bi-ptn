@@ -28,7 +28,7 @@
     <div class="field"><label for="start_local">Thời gian bắt đầu <span class="req">*</span></label><input id="start_local" type="datetime-local" name="start_local" value="<%= v('start_local') %>" required<%- inv('start_local') %>><%- err('start_local') %></div>
     <div class="field"><label for="condition_before">Tình trạng thiết bị trước khi dùng</label>
       <select id="condition_before" name="condition_before"><% Object.entries(L.condition).forEach(([k, t]) => { %><option value="<%= k %>"<%= v('condition_before') === k ? ' selected' : '' %>><%= t %></option><% }) %></select></div>
-    <div class="field"><label for="purpose">Mục đích / Phép thử <span class="req">*</span></label><input id="purpose" name="purpose" value="<%= v('purpose') %>" maxlength="300" required<%- inv('purpose') %> placeholder="VD: Xác định độ ẩm theo TCVN 6089"><%- err('purpose') %></div>
+    <div class="field"><label for="purpose">Mục đích / Phép thử</label><input id="purpose" name="purpose" value="<%= v('purpose') %>" maxlength="300" placeholder="VD: Xác định độ ẩm theo TCVN 6089"></div>
     <div class="field"><label for="sample_ref">Mã mẫu / Số phiếu</label><input id="sample_ref" name="sample_ref" value="<%= v('sample_ref') %>" maxlength="200" placeholder="VD: M-2026-0123"></div>
     <% if (warnings.length) { %>
     <div class="field span-2"><label for="override_reason">Lý do vẫn sử dụng dù có cảnh báo <span class="req">*</span></label><input id="override_reason" name="override_reason" value="<%= v('override_reason') %>" maxlength="300"<%- inv('override_reason') %> placeholder="VD: Chỉ dùng để chuẩn bị mẫu, không dùng để đo kết quả"><%- err('override_reason') %></div>

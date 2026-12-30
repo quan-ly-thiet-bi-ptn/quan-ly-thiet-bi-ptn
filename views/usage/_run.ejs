@@ -1,0 +1,22 @@
+<%# Hai nút Bắt đầu / Kết thúc sử dụng máy. Biến: e, active (các lượt chưa kết thúc), back (trang quay lại). %>
+<%
+  const run = active[0] || null;
+  const mayUse = canOn('usage.create', e.id), stopped = ['broken', 'retired'].includes(e.status);
+  const mayEnd = !!run && (mayUse || run.user_id === user.id || can('usage.manage')), mayStart = !run && mayUse && !stopped;
+%>
+<% if (mayUse || run) { %>
+<section class="card run-card<%= run ? ' is-running' : '' %>" aria-label="Nhật ký sử dụng máy">
+  <p class="run-state" role="status"><%- icon(run ? 'clock' : 'stop', 20) %><span>
+    <% if (run) { %><strong>Máy đang chạy</strong> · <%= fmtSpan(run.start_at, new Date()) %><small>Từ <%= h.fmtDateTime(run.start_at) %>, <%= run.user_name || 'không rõ' %> bấm bắt đầu</small>
+    <% } else { %><strong>Máy đang nghỉ</strong><small><%= stopped ? 'Máy ' + L.status[e.status].toLowerCase() + ', không bắt đầu sử dụng được' : 'Bấm Bắt đầu khi mở máy, Kết thúc khi dùng xong' %></small><% } %>
+  </span></p>
+  <div class="run-btns">
+    <form method="post" action="/usage/start"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="equipment_id" value="<%= e.id %>"><input type="hidden" name="back" value="<%= back %>">
+      <button class="run-btn run-start" type="submit"<%= mayStart ? '' : ' disabled' %>><%- icon('play', 26) %> Bắt đầu sử dụng</button></form>
+    <form method="post" action="<%= run ? '/usage/' + run.id + '/finish' : '/usage' %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="quick" value="1"><input type="hidden" name="back" value="<%= back %>">
+      <button class="run-btn run-stop" type="submit"<%= mayEnd ? '' : ' disabled' %>><%- icon('stop', 26) %> Kết thúc sử dụng</button></form>
+  </div>
+  <% if (mayEnd) { %><p class="small muted">Bấm Kết thúc là xác nhận máy bình thường. <a href="/usage/<%= run.id %>/finish">Máy bất thường, hoặc cần sửa giờ kết thúc</a></p>
+  <% } else if (mayStart) { %><p class="small muted"><a href="/usage/new?equipment_id=<%= e.id %>">Ghi thêm phép thử, mã mẫu, hoặc nhập giờ bắt đầu khác</a></p><% } %>
+</section>
+<% } %>
