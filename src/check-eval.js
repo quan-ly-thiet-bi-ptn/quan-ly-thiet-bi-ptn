@@ -219,6 +219,8 @@ function enMonth(last, today) {
   const done = !!last && last.slice(0, 7) >= today.slice(0, 7);
   return { done, late: !done && Number(today.slice(8, 10)) > EN_DAY, due: `${today.slice(0, 7)}-0${EN_DAY}` };
 }
+// Câu nhắc. left: tên các mẫu chuẩn còn thiếu khi máy có nhiều mẫu và đã đo một phần.
+const enText = (m, h, left = []) => `Tháng này chưa đo mẫu chuẩn (En)${left.length ? `: ${left.map((x) => x.replace(/\s*\(En.*\)\s*$/, '')).join(', ')}` : ''}${m.late ? ` – quá hạn ${h.fmtDate(m.due)}` : ''}`;
 
 // Hạn của 1 chỉ tiêu. Chỉ tiêu Mooney theo tháng kế hoạch QF 16-05; chưa làm lần nào thì hạn là tháng kế hoạch gần nhất tính từ hôm nay.
 function itemDue(item, last, h) {
@@ -346,7 +348,7 @@ async function section83(db, item, date) {
 }
 
 module.exports = {
-  MOONEY, P0, OWN_PAGE, itemDue, enMonth, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
+  MOONEY, P0, OWN_PAGE, itemDue, enMonth, enText, section83, FREQ_LABEL, METHOD_LABEL, RULE_LABEL, FREQ_STEP,
   parseReadings, refPointsInUnit, evaluateItem, overallVerdict, reevaluateApproved, nextDueOf, limitText, nominalText,
   loadItems, refContext, materialContext, materialUsable, controlHistory, evaluateEntries, normUnit,
 };

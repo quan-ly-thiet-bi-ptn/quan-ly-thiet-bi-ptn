@@ -120,7 +120,7 @@ async function overview(today = h.todayVN()) {
     const gDone = mine.some((c) => c.date >= week && c.gauge.purpose === 'gap_cal'), em = CE.enMonth(l(en).last || null, today);
     if (running && works && !gDone) add('Tuần này chưa kiểm tra độ dày bằng căn (đo trước khi hiệu chuẩn khe hở)', 'KNV', `/p0/${m.id}/gauge`);
     // Mẫu chuẩn: 1 lần/tháng, sau ngày 7 mà chưa đo thì quá hạn (HD 16-12 mục 8.2).
-    if (running && en && !em.done && worked(month)) add(`Tháng này chưa đo mẫu chuẩn (En)${em.late ? ` – quá hạn ${h.fmtDate(em.due)}` : ''}`, 'PT.TB', `/checks/new?equipment_id=${m.id}&scope=periodic`, em.late);
+    if (running && en && !em.done && worked(month)) add(CE.enText(em, h), 'PT.TB', `/checks/new?equipment_id=${m.id}&scope=periodic`, em.late);
     const lastOk = l(per).ok || null, due = per ? (lastOk ? CE.nextDueOf(per.frequency, lastOk, h) : today) : null;
     if (per && due && due <= soon) add(lastOk ? `Kiểm tra định kỳ (QF 16-25): ${due < today ? 'quá hạn' : 'hạn'} ${h.fmtDate(due)}` : 'Chưa có biên bản kiểm tra định kỳ (QF 16-25)', 'PT.TB', `/p0/${m.id}/periodic`, !!lastOk && due < today);
     out.push({ ...m, day: days.get(m.id), qc: qcs.find((k) => k.equipment_id === m.id) || null, qcItem, gauge: g, gDone, en: l(en).last || null, enItem: en, eDone: em.done, eLate: em.late, periodic: { item: per, last: lastOk, due }, trend: tr.find((x) => x.equipment_id === m.id) || null, idle: off.has(today) });

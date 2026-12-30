@@ -26,7 +26,7 @@ const ROWS = [['zero', 'Điểm 0 (khuôn kín rỗng)'], ['zero2', 'Điểm 0 (
 
 router.get('/mooney', async (req, res) => {
   const [o, kits, records] = await Promise.all([S.overview(), S.kits({ activeOnly: true }), S.recordsOf(null)]);
-  res.render('mooney/index', { title: 'Hiệu chuẩn mômen, nhiệt độ mâm', ...o, kit: await S.kitAt(kits[0], o.today), kits, records, ...VIEW });
+  res.render('mooney/index', { title: 'Mẫu chuẩn, mômen, nhiệt độ mâm', ...o, kit: await S.kitAt(kits[0], o.today), kits, records, ...VIEW });
 });
 
 // ---------- Bộ gá (đặt trước /mooney/:id) ----------

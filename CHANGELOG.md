@@ -10,6 +10,7 @@ Không đổi cấu trúc. Chạy 1 lần khi khởi động: chỉ tiêu En c�
 ### Đã làm
 - **Hạn đo**: ngày 7 của tháng sau tháng đo, cho cả máy Mooney và P0 (PTN chốt 30/12/2026).
 - **Nhắc việc máy P0**: "Tháng này chưa đo mẫu chuẩn (En)", giao PT.TB theo HD 16-12; sau ngày 7 ghi quá hạn, chữ đỏ. Căn chuẩn vẫn theo tuần. Danh sách việc cần làm của máy Mooney cũng hiện chữ đỏ khi quá hạn.
+- **Nhắc việc máy Mooney** (bổ sung 30/12/2026): giống máy P0, giao PT.TB theo HD 16-08 mục 8.2, kể cả máy chưa đo lần nào. Phải đo đủ các mẫu chuẩn của máy trong tháng; đo thiếu thì nhắc tên mẫu còn lại. Hiện ở Tổng quan, email tuần và trang Máy Mooney (thêm cột "Mẫu chuẩn tháng này").
 - **Duyệt giới hạn lô QC**: cần En ≤ 1 trong 35 ngày, thiếu thì ghi lý do. Có mẫu chuẩn mà lần đo gần nhất En > 1 thì không duyệt được, kể cả có lý do; xét riêng từng mẫu chuẩn.
 - **Bản in** QF 16-10: bỏ dòng "En lớn nhất", mục 5 hằng tháng. QF 16-24: mục 5 hằng tháng. Cả hai in sẵn 2 dòng, có thêm lần đo thì in đủ.
 - **Xác nhận tính toán**: thêm ca 17. Cần bấm "Ghi nhận" lại.

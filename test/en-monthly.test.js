@@ -28,6 +28,13 @@ test('Ca 2–4: nhắc theo tháng, quá hạn sau ngày 7', () => {
   assert.equal(CE.enMonth(null, '2027-02-10').late, true);
 });
 
+test('Câu nhắc: ghi tên mẫu còn thiếu, ngày quá hạn', () => {
+  const t = (day, left) => CE.enText(CE.enMonth(null, day), h, left);
+  assert.equal(t('2027-02-03'), 'Tháng này chưa đo mẫu chuẩn (En)');
+  assert.equal(t('2027-02-08'), 'Tháng này chưa đo mẫu chuẩn (En) – quá hạn 07/02/2027');
+  assert.equal(t('2027-02-03', ['Mẫu chuẩn mức độ nhớt thấp (En ≤ 1)']), 'Tháng này chưa đo mẫu chuẩn (En): Mẫu chuẩn mức độ nhớt thấp');
+});
+
 test('Ca 9–11: điều kiện mẫu chuẩn khi duyệt giới hạn lô QC', () => {
   const g = (o) => X.enGate({ today: '2027-02-10', open: false, reason: '', ...o });
   assert.equal(X.RULES.en_days, 35);

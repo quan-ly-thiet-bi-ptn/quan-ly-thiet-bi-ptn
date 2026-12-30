@@ -97,11 +97,38 @@ async function closable(rec) {
     .map((r) => ({ ...r, event_date: day(r.event_date), due_date: day(r.due_date), preset: day(r.event_date) < rec.date || new Date(r.created_at).getTime() < new Date(rec.performed_at).getTime() + 60000 }));
 }
 
+// ---------- Mẫu chuẩn (En) hằng tháng ----------
+// HD 16-08 mục 8.2: mỗi máy đo đủ các mẫu chuẩn, 1 lần/tháng. Máy P0 có danh sách riêng (src/p0-store.js).
+// → Map(máy → { e, done, late, due, last, left: [tên mẫu chưa đo], partial, remind })
+async function enStates(today) {
+  const items = await db.many(`SELECT i.id, i.name, e.id AS equipment_id, e.code, e.name AS eq_name, e.status FROM equipment_check_items i JOIN equipment e ON e.id = i.equipment_id
+    WHERE i.active AND i.method = 'en' AND i.frequency = 'monthly' AND i.form_code = 'QF 16-10' AND e.status <> 'retired' AND NOT COALESCE(${require('./p0').SQL_P0('e')}, FALSE) ORDER BY ${h.eqOrder('e')}, i.seq, i.id`);
+  const out = new Map();
+  if (!items.length) return out;
+  const T = require('./maint-tasks'), ids = [...new Set(items.map((i) => i.equipment_id))], from = `${today.slice(0, 7)}-01`;
+  const [last, idle, cal] = await Promise.all([
+    db.many(`SELECT v.check_item_id AS id, MAX((k.performed_at AT TIME ZONE '${h.TZ}')::date)::text AS last FROM check_values v JOIN checks k ON k.id = v.check_id
+             WHERE v.check_item_id = ANY($1::int[]) AND k.cancelled_at IS NULL GROUP BY v.check_item_id`, [items.map((i) => i.id)]),
+    db.many('SELECT equipment_id, idle_date::text AS d FROM equipment_idle_days WHERE equipment_id = ANY($1::int[]) AND idle_date BETWEEN $2::date AND $3::date', [ids, from, today]),
+    getSetting('work_calendar')]);
+  for (const id of ids) {
+    const mine = items.filter((i) => i.equipment_id === id).map((i) => ({ name: i.name, last: (last.find((x) => x.id === i.id) || {}).last || null }));
+    const left = mine.filter((i) => !CE.enMonth(i.last, today).done), dates = mine.map((i) => i.last).filter(Boolean).sort(), off = new Set(idle.filter((x) => x.equipment_id === id).map((x) => x.d));
+    // Trong tháng có ít nhất 1 ngày làm việc tính tới hôm nay thì mới nhắc.
+    let worked = false;
+    for (let d = from; d <= today && !worked; d = h.addDays(d, 1)) worked = T.isWorkday(d, cal, off);
+    const e = items.find((i) => i.equipment_id === id);
+    out.set(id, { e: { id, code: e.code, name: e.eq_name }, ...CE.enMonth(left.length ? null : dates[0], today), last: dates[dates.length - 1] || null, left: left.map((i) => i.name), partial: left.length > 0 && left.length < mine.length, remind: left.length > 0 && worked && ['in_use', 'standby'].includes(e.status) });
+  }
+  return out;
+}
+
 // ---------- Tổng quan ----------
-async function overview() {
-  const today = h.todayVN(), soon = h.addDays(today, 30);
+async function overview(today = h.todayVN()) {
+  const soon = h.addDays(today, 30);
   const eqs = await db.many(`SELECT e.id FROM equipment e WHERE e.status <> 'retired' AND EXISTS (SELECT 1 FROM equipment_check_items i WHERE i.equipment_id = e.id AND i.active AND i.method = ANY($1)) ORDER BY ${h.eqOrder('e')}`, [Object.keys(CE.MOONEY)]);
-  const machines = [], todo = [];
+  const machines = [], todo = [], en = await enStates(today);
+  for (const s of en.values()) if (s.remind) todo.push({ code: s.e.code, name: s.e.name, what: CE.enText(s, h, s.partial ? s.left : []), who: 'PT.TB', url: `/checks/new?equipment_id=${s.e.id}&scope=periodic`, late: s.late });
   for (const { id } of eqs) {
     const m = await machine(id);
     machines.push(m);
@@ -113,7 +140,7 @@ async function overview() {
   }
   (await db.many(`${REC} WHERE r.approved_at IS NULL AND k.cancelled_at IS NULL ORDER BY k.performed_at`)).map(fixRec)
     .forEach((r) => todo.unshift({ code: r.code, name: r.eq_name, what: `Duyệt biên bản ${r.form} ngày ${h.fmtDate(r.date)} (${h.labels.checkResult[r.result]})`, who: 'Trưởng phòng', url: `/mooney/records/${r.check_id}` }));
-  return { machines, todo, today };
+  return { machines, todo, today, en };
 }
 
 // Số hiệu chính của nhiệt kế chuẩn 2 kênh tại điểm set. GCN ghi riêng từng kênh thì lấy đúng dòng kênh 1 / kênh 2; ghi chung thì 1 số hiệu chính cho cả 2 kênh.

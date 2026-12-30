@@ -50,7 +50,7 @@
 <% } %>
 
 <% if (qcTodo.length) { %><%- include('qc/_todo', { todo: qcTodo, more: true }) %><% } %>
-<% if (mooneyTodo.length) { %><%- include('qc/_todo', { todo: mooneyTodo, more: false, heading: 'Máy Mooney: mômen, nhiệt độ mâm' }) %><% } %>
+<% if (mooneyTodo.length) { %><%- include('qc/_todo', { todo: mooneyTodo, more: false, heading: 'Máy Mooney: mẫu chuẩn, mômen, nhiệt độ mâm' }) %><% } %>
 <% if (p0.todo.length) { %><%- include('qc/_todo', { todo: p0.todo, more: false, heading: 'Máy P0/PRI: căn chuẩn, mẫu chuẩn, kiểm tra định kỳ' }) %><% } %>
 <% p0.trends.forEach((x) => { %><div class="alert alert-warning" role="alert"><%- icon('alert') %><span><%= x.text %>. <a href="/p0">Xem</a></span></div><% }) %>
 <% pressureTrends.forEach((x) => { %><div class="alert alert-warning" role="alert"><%- icon('alert') %><span><%= x.text %> <a href="/equipment/<%= x.equipment_id %>?tab=maintenance">Xem</a></span></div><% }) %>
