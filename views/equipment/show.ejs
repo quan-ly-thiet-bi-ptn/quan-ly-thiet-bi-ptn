@@ -306,6 +306,14 @@
     <h2 class="card-title">Nhật ký sử dụng (100 lượt gần nhất)</h2>
     <a class="btn btn-sm" href="/usage/hours"><%- icon('gauge', 16) %> Giờ hoạt động</a>
   </div>
+  <% if (usageExport) { %>
+  <form class="filters" method="get" action="/usage/export.xlsx">
+    <input type="hidden" name="equipment_id" value="<%= e.id %>">
+    <div class="field"><label for="usage_from">Từ ngày</label><input id="usage_from" type="date" name="from" value="<%= usageExport.from %>"></div>
+    <div class="field"><label for="usage_to">Đến ngày</label><input id="usage_to" type="date" name="to" value="<%= usageExport.to %>"></div>
+    <button class="btn" type="submit"><%- icon('download') %> Xuất Excel (biểu mẫu)</button>
+  </form>
+  <% } %>
   <div class="table-wrap">
     <table class="table">
       <thead><tr><th>Người sử dụng</th><th>Bắt đầu</th><th>Kết thúc</th><th>Mục đích / Mẫu</th><th>Tình trạng</th><th class="num">Thời gian chạy</th></tr></thead>

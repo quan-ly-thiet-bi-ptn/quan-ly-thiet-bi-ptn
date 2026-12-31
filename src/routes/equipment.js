@@ -369,7 +369,7 @@ router.get('/equipment/:id', async (req, res, next) => {
   const hasMooney = !!(await db.one('SELECT 1 AS x FROM equipment_check_items WHERE equipment_id = $1 AND method = ANY($2) AND active LIMIT 1', [e.id, Object.keys(require('../check-eval').MOONEY)]));
   const P0S = require('../p0-store'), p0 = await P0S.isP0(e.id) ? { day: await P0S.dayState(e.id, h.todayVN()), qc: await P0S.qcToday(e.id), trend: (await P0S.trends([e.id]))[0] || null } : null;
   const testParams = await db.many('SELECT p.id, p.name FROM test_params p JOIN test_param_equipment x ON x.param_id = p.id WHERE x.equipment_id = $1 AND p.active ORDER BY p.shared DESC, p.id', [e.id]);
-  res.render('equipment/show', { fmtSpan: require('../usage-hours').fmtSpan, p0, P0: require('../p0'), pressure, hasMooney, testParams, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
+  res.render('equipment/show', { usageExport: require('../scope').canUse(req.user, e.id) ? require('../usage-report').monthRange(h.todayVN()) : null, fmtSpan: require('../usage-hours').fmtSpan, p0, P0: require('../p0'), pressure, hasMooney, testParams, title: `${e.code} – ${e.name}`, e, hasQc, hasCare, use, tab, logbook, calibrations, maintenance, usage, files, activeUsage, latestCal, current, checks, template, docs: { docTypeOf, DOC_TYPES }, qrUrl: `${baseUrl(req)}/q/${e.public_token}` });
 });
 
 // ---------- QF 16-03: In sổ theo dõi thiết bị ----------

@@ -7,6 +7,7 @@ const { canUse } = require('../scope');
 const UH = require('../usage-hours');
 const { useStatus } = require('../use-status');
 const { sendXlsx } = require('../xlsx');
+const { usageSheets, exportRange } = require('../usage-report');
 
 const router = express.Router();
 
@@ -28,30 +29,72 @@ router.get('/usage', async (req, res) => {
   const q = h.str(req.query.q, 100) || '';
   const from = h.dateOrNull(req.query.from) || '';
   const to = h.dateOrNull(req.query.to) || '';
+  const equipmentId = h.intOrNull(req.query.equipment_id), userId = h.intOrNull(req.query.user_id);
   const params = [q, `%${q}%`];
   const where = ["($1 = '' OR e.code ILIKE $2 OR e.name ILIKE $2 OR l.purpose ILIKE $2 OR l.sample_ref ILIKE $2 OR u.full_name ILIKE $2)"];
   if (view === 'active') where.push('l.end_at IS NULL');
   if (view === 'mine') { params.push(req.user.id); where.push(`l.user_id = $${params.length}`); }
+  if (equipmentId) { params.push(equipmentId); where.push(`l.equipment_id = $${params.length}`); }
+  if (userId) { params.push(userId); where.push(`l.user_id = $${params.length}`); }
   if (from) { params.push(`${from}T00:00:00+07:00`); where.push(`l.start_at >= $${params.length}`); }
   if (to) { params.push(`${to}T23:59:59+07:00`); where.push(`l.start_at <= $${params.length}`); }
   const rows = await db.many(
     `SELECT l.*, e.code, e.name, u.full_name AS user_name, x.full_name AS ended_name FROM usage_logs l
      JOIN equipment e ON e.id = l.equipment_id LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users x ON x.id = l.ended_by
      WHERE ${where.join(' AND ')} ORDER BY l.start_at DESC LIMIT 500`, params);
-  res.render('usage/list', { title: 'Nhật ký sử dụng', fmtSpan: UH.fmtSpan, mayEnd: (l) => mayManage(req, l), view, q, from, to, rows });
+  // Chỉ liệt kê máy và người đã có trong nhật ký.
+  const [equipment, people] = await Promise.all([
+    db.many(`SELECT e.id, e.code, e.name FROM equipment e WHERE EXISTS (SELECT 1 FROM usage_logs l WHERE l.equipment_id = e.id) ORDER BY ${h.eqOrder('e')}`),
+    db.many('SELECT u.id, u.full_name FROM users u WHERE EXISTS (SELECT 1 FROM usage_logs l WHERE l.user_id = u.id) ORDER BY u.full_name'),
+  ]);
+  const who = view === 'mine' ? req.user.id : userId;
+  const exportQs = new URLSearchParams(Object.entries({ from, to, equipment_id: equipmentId, user_id: who }).filter(([, v]) => v)).toString();
+  res.render('usage/list', { title: 'Nhật ký sử dụng', equipment, people, equipmentId, userId, exportQs, fmtSpan: UH.fmtSpan, mayEnd: (l) => mayManage(req, l), view, q, from, to, rows });
 });
 
-router.get('/usage/export.csv', async (req, res) => {
-  const from = h.dateOrNull(req.query.from);
-  const to = h.dateOrNull(req.query.to);
-  const params = [];
-  const where = [];
-  if (from) { params.push(`${from}T00:00:00+07:00`); where.push(`l.start_at >= $${params.length}`); }
-  if (to) { params.push(`${to}T23:59:59+07:00`); where.push(`l.start_at <= $${params.length}`); }
+// Bộ lọc chung của 2 file xuất. Kiểm nghiệm viên đang bị giới hạn chỉ xuất được các máy được cấp.
+async function exportFilter(req) {
+  const eqId = h.intOrNull(req.query.equipment_id), userId = h.intOrNull(req.query.user_id);
+  const eq = eqId ? await db.one('SELECT e.*, r.full_name AS responsible_name FROM equipment e LEFT JOIN users r ON r.id = e.responsible_user_id WHERE e.id = $1', [eqId]) : null;
+  const user = userId ? await db.one('SELECT id, full_name FROM users WHERE id = $1', [userId]) : null;
+  if ((eqId && !eq) || (userId && !user)) return null;
+  const params = [], where = [], add = (sql, v) => { params.push(v); where.push(sql.replace(/\?/g, `$${params.length}`)); };
+  if (eq) add('l.equipment_id = ?', eq.id);
+  if (user) add('l.user_id = ?', user.id);
+  if (req.user.scope) add('l.equipment_id = ANY(?::int[])', [...req.user.scope]);
+  return { eq, user, params, where, add, from: h.dateOrNull(req.query.from), to: h.dateOrNull(req.query.to) };
+}
+const filterText = (f, from, to) => `${from || to ? `từ ${from ? h.fmtDate(from) : 'đầu'} đến ${to ? h.fmtDate(to) : 'nay'}` : 'mọi ngày'}, thiết bị: ${f.eq ? f.eq.code : 'tất cả'}, người sử dụng: ${f.user ? f.user.full_name : 'tất cả'}`;
+
+// Biểu mẫu Excel "Nhật ký sử dụng thiết bị". Không chọn ngày thì lấy tháng hiện tại.
+router.get('/usage/export.xlsx', async (req, res, next) => {
+  const f = await exportFilter(req);
+  if (!f) return next();
+  const today = h.todayVN(), { from, to } = exportRange(f.from, f.to, today);
+  // Lấy cả lượt bắt đầu trước đó nhưng còn chạy sang khoảng này: trang tổng hợp cần để ra cùng số với trang Giờ hoạt động.
+  f.add('COALESCE(l.end_at, l.start_at) >= ?', `${from}T00:00:00+07:00`);
+  f.add('l.start_at < ?', `${h.addDays(to, 1)}T00:00:00+07:00`);
+  const logs = await db.many(
+    `SELECT l.*, e.code, e.name, e.location, u.full_name AS user_name, x.full_name AS ended_name,
+       (SELECT a.details FROM audit_log a WHERE a.entity = 'usage' AND a.entity_id = l.id AND a.action = 'create' AND l.override_reason IS NOT NULL ORDER BY a.id DESC LIMIT 1) AS audit_text
+     FROM usage_logs l JOIN equipment e ON e.id = l.equipment_id LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users x ON x.id = l.ended_by
+     WHERE ${f.where.join(' AND ')} ORDER BY ${h.eqOrder('e')}, l.start_at, l.id`, f.params);
+  const sheets = usageSheets({ logs, from, to, eq: f.eq, userName: f.user && f.user.full_name, pr: res.locals.pr, today, limited: !!req.user.scope });
+  await audit(req, 'export', 'usage', null, `Excel biểu mẫu: ${filterText(f, from, to)}`);
+  const code = f.eq ? `-${f.eq.code.replace(/[^A-Za-z0-9-]+/g, '_')}` : '';
+  sendXlsx(res, `nhat-ky-su-dung${code}-${from}-${to}.xlsx`, sheets);
+});
+
+router.get('/usage/export.csv', async (req, res, next) => {
+  const f = await exportFilter(req);
+  if (!f) return next();
+  if (f.from) f.add('l.start_at >= ?', `${f.from}T00:00:00+07:00`);
+  if (f.to) f.add('l.start_at <= ?', `${f.to}T23:59:59+07:00`);
   const rows = await db.many(
     `SELECT l.*, e.code, e.name, u.full_name AS user_name, x.full_name AS ended_name FROM usage_logs l
      JOIN equipment e ON e.id = l.equipment_id LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users x ON x.id = l.ended_by
-     ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY l.start_at`, params);
+     ${f.where.length ? 'WHERE ' + f.where.join(' AND ') : ''} ORDER BY l.start_at`, f.params);
+  await audit(req, 'export', 'usage', null, `CSV dữ liệu thô: ${filterText(f, f.from, f.to)}`);
   const lines = [['Mã TB', 'Tên thiết bị', 'Người sử dụng', 'Bắt đầu', 'Kết thúc', 'Số giờ', 'Người kết thúc', 'Mục đích / phép thử', 'Mã mẫu', 'Tình trạng trước', 'Tình trạng sau', 'Ghi chú'].join(',')];
   for (const r of rows) {
     lines.push([r.code, r.name, r.user_name, h.fmtDateTime(r.start_at), h.fmtDateTime(r.end_at), r.end_at ? UH.fmtHours((new Date(r.end_at) - new Date(r.start_at)) / 60000) : '', r.ended_name, r.purpose, r.sample_ref, h.labels.condition[r.condition_before], r.condition_after ? h.labels.condition[r.condition_after] : '', r.notes].map(h.csvCell).join(','));

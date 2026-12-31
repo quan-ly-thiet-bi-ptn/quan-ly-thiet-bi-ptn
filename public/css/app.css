@@ -168,6 +168,8 @@ a.kpi:hover { text-decoration: none; border-color: var(--color-border-strong); b
 .filters { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-end; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border); background: #fcfcfe; }
 .filters .field { min-width: 160px; }
 .filters .field-grow { flex: 1; min-width: 220px; }
+.filters-note { flex-basis: 100%; margin: 0; font-size: .85rem; }
+.filters select { max-width: 260px; }
 
 /* ---------- Forms ---------- */
 .stack { display: flex; flex-direction: column; gap: var(--space-4); }

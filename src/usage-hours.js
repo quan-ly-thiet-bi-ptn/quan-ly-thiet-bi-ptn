@@ -18,6 +18,17 @@ function merge(list) {
 
 const isLong = (l, now) => (l.end_at ? ms(l.end_at) : ms(now)) - ms(l.start_at) > LONG_HOURS * 60 * MIN;
 
+// Duyệt từng ngày (giờ Việt Nam) của các khoảng đã gộp.
+function eachDay(spans, fn) {
+  merge(spans).forEach(([a, b]) => {
+    for (let t = a; t < b;) {
+      const d = vnDate(t), next = Math.min(b, Date.parse(`${d}T00:00:00Z`) - VN + DAY);
+      fn(d, (next - t) / MIN);
+      t = next;
+    }
+  });
+}
+
 // rows: usage_logs của các máy. → [{ equipment_id, months: [{ minutes, days, sessions }] × 12, open, long }]
 // Lượt đang chạy tính đến `now`. Số lượt đếm ở tháng bắt đầu.
 function yearHours(rows, year, now) {
@@ -33,16 +44,23 @@ function yearHours(rows, year, now) {
   }
   return [...by.values()].map(({ spans, ...g }) => {
     const days = new Set();
-    merge(spans).forEach(([a, b]) => {
-      for (let t = a; t < b;) {
-        const d = vnDate(t), next = Math.min(b, Date.parse(`${d}T00:00:00Z`) - VN + DAY), m = g.months[Number(d.slice(5, 7)) - 1];
-        m.minutes += (next - t) / MIN;
-        if (!days.has(d)) { days.add(d); m.days += 1; }
-        t = next;
-      }
+    eachDay(spans, (d, minutes) => {
+      const m = g.months[Number(d.slice(5, 7)) - 1];
+      m.minutes += minutes;
+      if (!days.has(d)) { days.add(d); m.days += 1; }
     });
     return g;
   });
+}
+
+// Giờ và số ngày dùng của MỘT máy từ ngày đến ngày (gồm cả 2 ngày đó), cùng cách gộp và chia ngày với yearHours.
+// Khác yearHours: lượt chưa kết thúc không tính giờ, chỉ tính ngày bắt đầu là ngày có dùng.
+function rangeHours(rows, fromDay, toDay) {
+  const from = Date.parse(`${fromDay}T00:00:00Z`) - VN, to = Date.parse(`${toDay}T00:00:00Z`) - VN + DAY, days = new Set();
+  let minutes = 0;
+  eachDay(rows.filter((l) => l.end_at).map((l) => [Math.max(ms(l.start_at), from), Math.min(ms(l.end_at), to)]), (d, n) => { minutes += n; days.add(d); });
+  rows.filter((l) => !l.end_at && ms(l.start_at) >= from && ms(l.start_at) < to).forEach((l) => days.add(vnDate(ms(l.start_at))));
+  return { minutes, days: days.size };
 }
 
 // month = 0: cả năm.
@@ -54,4 +72,4 @@ function fmtSpan(from, to) {
   return hh ? `${hh} giờ${mm ? ` ${mm} phút` : ''}` : `${mm} phút`;
 }
 
-module.exports = { yearHours, pick, hours, fmtHours, fmtSpan, isLong, LONG_HOURS };
+module.exports = { yearHours, rangeHours, pick, hours, fmtHours, fmtSpan, isLong, LONG_HOURS };

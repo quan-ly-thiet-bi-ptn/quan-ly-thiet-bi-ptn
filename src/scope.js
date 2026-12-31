@@ -20,6 +20,7 @@ const N = '(\\d{1,9})';
 // [phương thức, đường dẫn, (khớp, req) => các mã thiết bị]. Đường dẫn ghi dữ liệu không có ở đây thì KNV đang bị giới hạn không dùng được.
 const RULES = [
   ['GET', '/(?:checks|usage|maintenance)/new', (m, req) => list(req.query.equipment_id)],
+  ['GET', '/usage/export\\.(?:xlsx|csv)', (m, req) => list(req.query.equipment_id)],
   ['POST', '/checks(?:/evaluate)?', (m, req) => list(req.body && req.body.equipment_id)],
   ['POST', '/usage', (m, req) => list(req.body && req.body.equipment_id)],
   ['POST', '/usage/start', (m, req) => list(req.body && req.body.equipment_id)],

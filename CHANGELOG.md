@@ -2,6 +2,23 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 6 – Xuất Excel "Nhật ký sử dụng thiết bị" theo biểu mẫu (31/12/2026)
+
+Không đổi cấu trúc CSDL, không đổi dữ liệu cũ.
+
+### Đã làm
+- **Xuất Excel (biểu mẫu)** ở trang Nhật ký sử dụng và tab Nhật ký sử dụng của hồ sơ thiết bị: A4 ngang, tên đơn vị lấy từ Cấu hình, số giờ là ô số, dòng Tổng cộng có công thức, chỗ ký. Nền đỏ nhạt: tình trạng sau Bất thường; nền vàng: chưa kết thúc. Không chọn ngày thì lấy tháng này.
+- **Xuất cho 1 máy**: thêm khối thông tin thiết bị, bỏ cột Mã TB và Tên thiết bị.
+- **Trang 2 "Tổng hợp theo thiết bị"**: giờ và số ngày tính bằng `src/usage-hours.js` như trang Giờ hoạt động (gộp lượt chồng giờ, lượt vắt qua đầu hoặc cuối kỳ chỉ tính phần trong kỳ).
+- **Cột Cảnh báo**: ghi cảnh báo và lý do. Nội dung cảnh báo lấy từ Nhật ký hệ thống; không có thì chỉ ghi lý do.
+- **Trang Nhật ký sử dụng**: thêm ô lọc Thiết bị, Người sử dụng. Nút CSV đổi tên "Xuất CSV (dữ liệu thô)", nhận cùng bộ lọc.
+- Mỗi lần xuất đều ghi Nhật ký hệ thống: ai xuất, khoảng thời gian, bộ lọc.
+- `src/xlsx.js`: thêm các tuỳ chọn không bắt buộc cho trang biểu mẫu; biểu mẫu cũ xuất nội dung y như trước.
+
+### PTN đã chốt (31/12/2026)
+- Kiểm nghiệm viên đang bị giới hạn: file Excel và CSV chỉ có các máy được cấp. Trang danh sách vẫn xem được tất cả.
+- Lượt chưa kết thúc không tính vào giờ của file Excel, nên khi có máy đang chạy, số giờ ít hơn trang Giờ hoạt động (trang này tính tới lúc xem).
+
 ## Nhật ký máy: nút Bắt đầu / Kết thúc, giờ hoạt động (30/12/2026)
 
 ### Thay đổi CSDL
