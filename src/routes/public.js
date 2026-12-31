@@ -8,7 +8,12 @@ const { getSetting } = require('../settings');
 const router = express.Router();
 
 // Đăng nhập rồi thì quét QR về đâu: Kiểm nghiệm viên vào màn hình thao tác nhanh, vai trò khác vào hồ sơ thiết bị.
-const home = (user, id) => (user.role === 'analyst' ? `/thao-tac/${id}` : `/equipment/${id}`);
+// Nhiệt ẩm kế của khu vực môi trường: mở thẳng màn hình nhập số liệu.
+const home = async (user, id) => {
+  const ES = require('../env-store'), area = await ES.areaOfDevice(id);
+  if (area && ES.canEnter(user, area)) return `/env/${area.id}/new`;
+  return user.role === 'analyst' ? `/thao-tac/${id}` : `/equipment/${id}`;
+};
 
 const limiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
 
@@ -25,7 +30,7 @@ router.get('/q/:token', limiter, async (req, res, next) => {
      WHERE e.public_token = $1`, [req.params.token.toLowerCase()]);
   if (!e) return next();
   // Đã đăng nhập → vào thẳng hồ sơ đầy đủ (trừ khi muốn xem trang tra cứu).
-  if (req.user && req.query.view !== 'public') return res.redirect(home(req.user, e.id));
+  if (req.user && req.query.view !== 'public') return res.redirect(await home(req.user, e.id));
   const pub = await getSetting('public_page');
   if (!pub.enabled) {
     req.session.returnTo = `/q/${e.public_token}`;
@@ -62,7 +67,7 @@ router.get('/q/:token/login', limiter, async (req, res, next) => {
   if (!/^[a-f0-9]{8,32}$/i.test(req.params.token)) return next();
   const e = await db.one('SELECT id FROM equipment WHERE public_token = $1', [req.params.token.toLowerCase()]);
   if (!e) return next();
-  if (req.user) return res.redirect(home(req.user, e.id));
+  if (req.user) return res.redirect(await home(req.user, e.id));
   req.session.returnTo = `/q/${req.params.token.toLowerCase()}`;
   res.redirect('/login');
 });
