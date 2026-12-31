@@ -367,6 +367,28 @@ async function oneMooneyEn() {
   });
 }
 
+// Đợt 7: 3 khu vực môi trường gắn 174-1, 174-2, 174-3 (hệ số theo GCN 16/04/2026; độ ẩm 174-1: máy chỉ 67, chuẩn 65 nên số hiệu chính là −2).
+async function seedEnv() {
+  if (await done('dot7_env')) return;
+  const SEED = [['KV-01', 'Phòng P0&PRI', '174-1', -2, 'HLDL26001472.02'], ['KV-02', 'Phòng cân', '174-2', 0, 'HLDL26001472.01'], ['KV-03', 'Phòng Latex', '174-3', 0, 'HLDL26001472.03']];
+  const today = h.todayVN();
+  await db.tx(async (t) => {
+    const eq = (await t.query("SELECT id, code FROM equipment WHERE status <> 'retired' AND regexp_replace(upper(code), '(/TB)?\\s*$', '') = ANY($1)", [SEED.map((s) => s[2])])).rows;
+    if (!eq.length) return; // chưa có thiết bị: lần khởi động sau làm lại
+    const made = [];
+    for (const [code, name, dev, rhC, cert] of SEED) {
+      const a = (await t.query(`INSERT INTO env_areas (name, code, temp_min, temp_max, rh_controlled, rh_min, rh_max, min_readings_per_day, reading_times)
+        SELECT $1::varchar, $2::varchar, 25, 29, TRUE, 55, 75, 2, '08:00; 14:00' WHERE NOT EXISTS (SELECT 1 FROM env_areas WHERE upper(code) = upper($2::varchar)) RETURNING id`, [name, code])).rows[0];
+      const e = eq.find((x) => x.code.toUpperCase().replace(/(\/TB)?\s*$/, '') === dev);
+      if (a && e) await t.query(`INSERT INTO env_area_devices (area_id, equipment_id, from_date, temp_correction, temp_u, temp_resolution, rh_correction, rh_u, rh_resolution, cert_no, cert_date)
+        VALUES ($1, $2, $3, 0, 1, 1, $4, 2, 2, $5, '2026-04-16')`, [a.id, e.id, today, rhC, cert]);
+      if (a) made.push(`${name} – ${e ? e.code : 'chưa có thiết bị'}`);
+    }
+    await auditSys(t, `Đợt 7 – môi trường: tạo ${made.length} khu vực (${made.join('; ')}), 25 ÷ 29 °C, 55 ÷ 75 %RH, theo dõi từ ${h.fmtDate(today)}.`);
+    await mark(t, 'dot7_env', { areas: made });
+  });
+}
+
 async function runMigrations() {
   await publicPageFields();
   await seedTemplates();
@@ -377,6 +399,7 @@ async function runMigrations() {
   await seedP0();
   await monthlyEn();
   await oneMooneyEn();
+  await seedEnv();
 }
 
 module.exports = { runMigrations, parseInterval, splitMaker };

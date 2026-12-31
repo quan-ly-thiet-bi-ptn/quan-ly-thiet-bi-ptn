@@ -1,0 +1,24 @@
+<% const f = h.fmtNum, L = m.L, X = envXlsx, ok = X.reviewed({ reviews, changed }), cls = { fail: 'env-fail', warn: 'env-warn' }; %>
+<%- include('../print/_head', { formCode: 'QF 14-01', docTitle: 'BẢNG THEO DÕI ĐIỀU KIỆN MÔI TRƯỜNG', dateText: '', noNation: true, backHref: `/env/${a.id}?month=${month}` }) %>
+<div class="f1401">
+<p class="sub">Tháng <%= month.slice(5) %> năm <%= month.slice(0, 4) %></p>
+<p><strong>Khu vực:</strong> <%= a.name %></p>
+<% m.heads.forEach((d) => { %>
+<p><strong>Thiết bị sử dụng:</strong> <%= d.code %>&emsp;<strong>Ngày HC:</strong> <%= d.cert_date ? h.fmtDate(d.cert_date) : '—' %>&emsp;<strong>Tem HC:</strong> <%= d.cert_no || '—' %><% if (d.period) { %>&emsp;(<%= d.period %>)<% } %></p>
+<% d.lines.forEach((l) => { %><p class="env-coef"><%= l.coef %><br><%= l.limits %></p><% }) %><% }) %>
+<table class="print-table">
+  <thead><tr><th rowspan="2" class="w-day">Ngày</th><th rowspan="2" class="w-time">Thời gian</th><th colspan="2">Nhiệt độ<br><span class="lim">(<%= f(L.temp_min) %> ÷ <%= f(L.temp_max) %>) °C</span></th><% if (m.rh) { %><th colspan="2">Độ ẩm<br><span class="lim">(<%= f(L.rh_min) %> ÷ <%= f(L.rh_max) %>) %</span></th><% } %><th colspan="3">Đánh giá</th><th rowspan="2" class="w-by">Người kiểm tra</th><th rowspan="2" class="w-note">Ghi chú</th></tr>
+  <tr><th>Đọc</th><th>Thực</th><% if (m.rh) { %><th>Đọc</th><th>Thực</th><% } %><th class="w-g">Đạt</th><th class="w-g">Cần<br>chú ý</th><th class="w-g">Không<br>đạt</th></tr></thead>
+  <% m.days.forEach((d) => { %><tbody><% d.rows.forEach(({ r, note }, i) => { const g = (k) => (r && r.grade === k ? '✓' : ''); %><tr<%- r && cls[r.grade] ? ` class="${cls[r.grade]}"` : '' %>><% if (!i) { %><td rowspan="<%= d.rows.length %>" class="day"><%= d.day %></td><% } %><td><%= r ? r.time : '' %></td><td><%= r ? f(r.temp_read) : '' %></td><td><%= r ? f(r.temp_true) : '' %></td><% if (m.rh) { %><td><%= r ? f(r.rh_read) : '' %></td><td><%= r ? f(r.rh_true) : '' %></td><% } %><td><%= g('pass') %></td><td><%= g('warn') %></td><td><%= g('fail') %></td><td><%= r ? r.by || '' : '' %></td><td class="left"><%= note %></td></tr><% }) %></tbody><% }) %>
+</table>
+<div class="env-end">
+<p><strong>Thống kê tháng.</strong> <%= statText(m.stats).join('. ') %>.</p>
+<% if (reviews.length && reviews[0].comment) { %><p><strong>Nhận xét của PT.KT:</strong> <%= reviews[0].comment %></p><% } %>
+<p class="small"><em><%= E.RULE_TEXT %></em></p>
+<table class="print-sign"><tr><td><strong>Người theo dõi</strong><div class="sign-space"></div><%= m.watchers.join(', ') %></td><td><strong>Phụ trách Kỹ thuật – xem xét</strong><div class="sign-space"></div><% if (ok) { %><%= ok.name %><div class="small"><%= ok.date %></div><% } %></td></tr></table>
+</div>
+</div>
+    <div class="print-code"><span>QF 14-01</span><span class="page-no">Trang …/… (đánh số khi in)</span></div>
+  </div>
+</body>
+</html>

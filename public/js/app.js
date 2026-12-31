@@ -382,4 +382,45 @@
     form.addEventListener('change', function () { clearTimeout(timer); timer = setTimeout(run, 150); });
     if (btn) btn.addEventListener('click', run);
   });
+
+  // Nhập số liệu môi trường: giá trị thực và đánh giá ngay khi gõ. Các mức do máy chủ tính (src/env.js), máy chủ đánh giá lại khi lưu.
+  document.querySelectorAll('[data-env]').forEach(function (form) {
+    var D = JSON.parse(form.getAttribute('data-env')), d = form.dataset, at = form.elements.measured_local, box = form.querySelector('[data-env-flagbox]');
+    var UNIT = { temp: '°C', rh: '%RH' }, MAX = { temp: 60, rh: 100 }, WORD = ['Đạt', 'Cần chú ý', 'Không đạt'], TONE = ['success', 'warning', 'danger'], FLAG = { overdue: 'Thiết bị quá hạn HC', broken: 'Thiết bị hỏng / ngừng sử dụng' };
+    function vn(x) { return String(Math.round(x * 1e6) / 1e6).replace('.', ','); }
+    function device(day) {
+      if (d.envOld && day === d.envDate) return D.filter(function (x) { return String(x.id) === d.envOld; })[0];
+      return D.filter(function (x) { return x.from <= day && (!x.to || day <= x.to); }).sort(function (a, b) { return b.id - a.id; })[0];
+    }
+    function run() {
+      var day = at.value.slice(0, 10), dev = device(day), worst = -1;
+      ['temp', 'rh'].forEach(function (k) {
+        var el = form.querySelector('[data-env-in=' + k + ']'), out = form.querySelector('[data-env-out=' + k + ']'); if (!el) return;
+        out.textContent = '';
+        var s = el.value.trim(); if (!s) return;
+        var v = /^[+-]?\d{1,4}([.,]\d{1,3})?$/.test(s) ? Number(s.replace(',', '.')) : NaN;
+        var b = document.createElement('span'); b.className = 'badge no-dot tone-danger'; out.appendChild(b);
+        if (isNaN(v)) { b.textContent = 'Chỉ nhập số'; return; }
+        if (v < 0 || v > MAX[k]) { b.textContent = 'Nhập sai: ngoài 0 – ' + MAX[k] + ' ' + UNIT[k]; return; }
+        if (!dev || !dev.b[k]) { b.textContent = 'Chưa gắn thiết bị vào ngày này'; return; }
+        var L = dev.b[k], x = v + L.c, e = 1e-9 * 100, g = x < L.fl - e || x > L.fu + e ? 2 : x >= L.al - e && x <= L.au + e ? 0 : 1;
+        worst = Math.max(worst, g);
+        b.className = 'badge no-dot tone-' + TONE[g]; b.textContent = WORD[g];
+        out.insertBefore(document.createTextNode('Giá trị thực ' + vn(x) + ' ' + UNIT[k] + ' '), b);
+        var step = k === 'temp' ? dev.rt : dev.rr;
+        if (step && Math.abs(v / step - Math.round(v / step)) > 1e-6) { var n = document.createElement('small'); n.className = 'warn-text'; n.textContent = 'Độ chia của thiết bị là ' + vn(step) + ' ' + UNIT[k] + ', kiểm tra lại số đọc'; out.appendChild(n); }
+        var acc = form.querySelector('[data-env-acc=' + k + ']'); if (acc && L.al <= L.au) acc.textContent = vn(L.al) + ' ÷ ' + vn(L.au) + ' ' + UNIT[k];
+      });
+      form.querySelector('[data-env-warn]').hidden = worst !== 1;
+      form.querySelector('[data-env-fail]').hidden = worst !== 2;
+      form.querySelector('[data-env-req]').hidden = worst !== 2;
+      form.querySelector('[data-env-action]').hidden = worst < 1 && !form.elements.action_taken.value;
+      if (dev) {
+        form.querySelector('[data-env-code]').textContent = dev.code;
+        var flag = d.envOld && day === d.envDate ? d.envFlag : dev.broken ? 'broken' : dev.due && dev.due < day ? 'overdue' : '';
+        box.hidden = !flag; if (flag) form.querySelector('[data-env-flagtext]').textContent = FLAG[flag];
+      }
+    }
+    form.addEventListener('input', run); window.addEventListener('pageshow', run); run();
+  });
 })();

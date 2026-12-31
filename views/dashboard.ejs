@@ -6,6 +6,8 @@
     { label: `Sắp hạn hiệu chuẩn (${h.ALERT_DAYS} ngày)`, value: counts.cal_soon, icon: 'gauge', tone: counts.cal_soon ? 'warning' : 'success', href: '/equipment?due=cal_soon' },
     { label: 'Đến hạn bảo trì', value: counts.maint_due, icon: 'wrench', tone: counts.maint_due ? 'warning' : 'success', href: '/equipment?due=maint_due' },
     { label: 'Hỏng / đang bảo trì', value: counts.down, icon: 'x', tone: counts.down ? 'danger' : 'success', href: '/equipment?status=broken' },
+    env.areas.length ? { label: 'Khu vực thiếu số liệu hôm nay', value: env.lacking, icon: 'thermo', tone: env.areas.some((a) => a.remind) ? 'warning' : env.lacking ? 'neutral' : 'success', href: '/env' } : null,
+    env.areas.length ? { label: 'Không đạt / Cần chú ý (7 ngày)', value: `${env.week.fail} / ${env.week.warn}`, icon: 'thermo', tone: env.week.fail ? 'danger' : env.week.warn ? 'warning' : 'success', href: '/env' } : null,
     features.usage_log ? { label: 'Đang được sử dụng', value: active.length, icon: 'clock', tone: 'neutral', href: '/usage?view=active' } : null,
   ].filter(Boolean);
   const statusOrder = ['in_use', 'standby', 'calibrating', 'maintenance', 'broken', 'retired'];
@@ -49,6 +51,8 @@
 </section>
 <% } %>
 
+<%- include('env/_notices', { notices: env.notices, back: 'home' }) %>
+<% if (env.todo.length) { %><%- include('qc/_todo', { todo: env.todo, more: false, heading: 'Môi trường: việc cần làm' }) %><% } %>
 <% if (qcTodo.length) { %><%- include('qc/_todo', { todo: qcTodo, more: true }) %><% } %>
 <% if (mooneyTodo.length) { %><%- include('qc/_todo', { todo: mooneyTodo, more: false, heading: 'Máy Mooney: mẫu chuẩn, mômen, nhiệt độ mâm' }) %><% } %>
 <% if (p0.todo.length) { %><%- include('qc/_todo', { todo: p0.todo, more: false, heading: 'Máy P0/PRI: căn chuẩn, mẫu chuẩn, kiểm tra định kỳ' }) %><% } %>

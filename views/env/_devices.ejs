@@ -1,0 +1,5 @@
+<section class="card card-flush mt-3"><div class="card-head"><h2 class="card-title"><%- icon('history') %> Lịch sử thiết bị</h2></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Thiết bị</th><th>Từ ngày</th><th>Đến ngày</th><th>Nhiệt độ: hiệu chính / U</th><th>Độ ẩm: hiệu chính / U</th><th>Giấy chứng nhận</th><th>Người khai</th></tr></thead><tbody>
+  <% if (!devs.length) { %><tr class="empty-row"><td colspan="7">Chưa gắn thiết bị.</td></tr><% } %>
+  <% devs.slice().reverse().forEach((d) => { %><tr><td><a class="mono" href="/equipment/<%= d.equipment_id %>"><%= d.code %></a></td><td class="nowrap"><%= h.fmtDate(d.from_date) %></td><td class="nowrap"><%= d.to_date ? h.fmtDate(d.to_date) : 'đang dùng' %></td><td class="mono nowrap"><%= envLib.sg(d.temp_correction) %> / <%= h.fmtNum(d.temp_u) %> °C</td><td class="mono nowrap"><%= d.rh_u === null ? '—' : `${envLib.sg(d.rh_correction)} / ${h.fmtNum(d.rh_u)} %RH` %></td><td><%= d.cert_no || '—' %><div class="cell-sub"><%= d.cert_date ? h.fmtDate(d.cert_date) : '' %></div></td><td><%= d.by || 'Khởi tạo' %></td></tr><% }) %>
+  </tbody></table></div></section>

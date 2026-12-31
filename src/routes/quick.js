@@ -24,7 +24,9 @@ async function todoFor(user, byCode, today) {
     out.push({ code: m.code, name: m.name, what: m.overdue ? `Bảo trì: ${m.overdue} việc quá hạn` : `Bảo trì hôm nay: ${m.todo} việc`, url: `/care/${m.id}`, late: m.overdue > 0 });
   });
   [...qc.todo, ...mooney.todo, ...p0.todo].filter((t) => /KNV/.test(t.who || '')).forEach((t) => out.push({ code: t.code, name: t.name, what: t.what, url: t.url, late: !!t.late }));
-  return out.filter((t) => byCode.has(t.code)).sort((a, b) => Number(b.late) - Number(a.late));
+  const env = await require('../env-store').overview(user);
+  const mine = [...env.notices.map((r) => ({ code: r.area_code, name: r.area_name, what: `Môi trường ${require('../env').GRADE[r.grade]} lúc ${r.time} ${h.fmtDate(r.date)}`, url: `/env#thong-bao`, late: r.grade === 'fail' })), ...env.todo];
+  return [...out.filter((t) => byCode.has(t.code)), ...mine].sort((a, b) => Number(b.late) - Number(a.late));
 }
 
 router.get('/thao-tac', async (req, res) => {
@@ -49,6 +51,9 @@ router.get('/thao-tac/quet', (req, res) => res.render('quick/scan', { title: 'Qu
 router.get('/thao-tac/ma/:token', async (req, res) => {
   const t = String(req.params.token).toLowerCase();
   const e = /^[a-f0-9]{8,32}$/.test(t) ? await db.one('SELECT id FROM equipment WHERE public_token = $1', [t]) : null;
+  // Nhiệt ẩm kế của khu vực môi trường: mở thẳng màn hình nhập số liệu.
+  const ES = require('../env-store'), area = e && await ES.areaOfDevice(e.id);
+  if (area && ES.canEnter(req.user, area)) return res.redirect(`/env/${area.id}/new`);
   if (e) return res.redirect(`/thao-tac/${e.id}`);
   flash(req, 'error', 'Mã QR này không thuộc thiết bị nào trong phần mềm. Quét lại hoặc tìm theo mã thiết bị.');
   res.redirect('/thao-tac/quet');
@@ -66,8 +71,8 @@ router.get('/thao-tac/:id', async (req, res, next) => {
     db.many('SELECT l.id, l.user_id, l.start_at, u.full_name AS user_name FROM usage_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.equipment_id = $1 AND l.end_at IS NULL ORDER BY l.start_at', [e.id]),
   ]);
   const P0S = require('../p0-store'), p0 = await P0S.isP0(e.id) ? { day: await P0S.dayState(e.id, today), qc: await P0S.qcToday(e.id) } : null;
-  const has = new Set(kinds.map((k) => k.method));
-  res.render('quick/equipment', { fmtSpan: require('../usage-hours').fmtSpan, p0, P0: require('../p0'),
+  const has = new Set(kinds.map((k) => k.method)), ES = require('../env-store'), envArea = await ES.areaOfDevice(e.id);
+  res.render('quick/equipment', { envArea: envArea && ES.canEnter(req.user, envArea) ? envArea : null, fmtSpan: require('../usage-hours').fmtSpan, p0, P0: require('../p0'),
     title: `${e.code} – ${e.name}`, e, active, use: useStatus(e, today, { calPoints: current.points, checkIssues }),
     hasItems: has.size > 0, hasQc: has.has('xchart'), hasMooney: Object.keys(require('../check-eval').MOONEY).some((m) => has.has(m)),
   });

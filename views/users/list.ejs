@@ -25,7 +25,7 @@
           <tr>
             <td><div class="cell-title"><%= u.full_name %></div><div class="cell-sub"><%= u.email || '' %></div></td>
             <td class="mono"><%= u.username %></td>
-            <td><span class="badge tone-<%= { admin: 'danger', manager: 'info', approver: 'warning', analyst: 'neutral' }[u.role] %>"><%= L.role[u.role] %></span><% if (u.role === 'analyst') { %><div class="cell-sub"><%= u.params || 'Chưa cấp chỉ tiêu' %></div><% } %></td>
+            <td><span class="badge tone-<%= { admin: 'danger', manager: 'info', approver: 'warning', analyst: 'neutral' }[u.role] %>"><%= L.role[u.role] %></span><% if (u.is_tech_lead) { %> <span class="badge no-dot tone-info">PT.KT</span><% } %><% if (u.is_quality_lead) { %> <span class="badge no-dot tone-info">PT.CL</span><% } %><% if (u.role === 'analyst') { %><div class="cell-sub"><%= u.params || 'Chưa cấp chỉ tiêu' %></div><% } %></td>
             <td><span class="badge tone-<%= u.active ? 'success' : 'muted' %>"><%= u.active ? 'Hoạt động' : 'Đã khoá' %></span></td>
             <td class="nowrap"><%= u.last_login_at ? h.fmtDateTime(u.last_login_at) : 'Chưa đăng nhập' %></td>
             <td><div class="row-actions"><a class="btn btn-sm btn-ghost" href="/users/<%= u.id %>/edit" aria-label="Sửa <%= u.username %>"><%- icon('edit', 16) %></a></div></td>

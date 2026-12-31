@@ -23,6 +23,9 @@
     <div class="field"><label for="password"><%= isEdit ? 'Đặt lại mật khẩu' : 'Mật khẩu' %><% if (!isEdit) { %> <span class="req">*</span><% } %></label><input id="password" type="password" name="password" autocomplete="new-password" minlength="8"<%- errors.password ? inv('password') : ' aria-describedby="pw-help"' %>><small class="help" id="pw-help"><%= isEdit ? 'Để trống nếu không đổi. ' : '' %>Tối thiểu 8 ký tự. Người dùng nên tự đổi sau lần đăng nhập đầu.</small><%- err('password') %></div>
     <div class="field"><span class="label">Trạng thái</span>
       <label class="check"><input type="checkbox" name="active" value="1"<%= u.active ? ' checked' : '' %>> <span>Tài khoản đang hoạt động</span></label><%- err('active') %></div>
+    <div class="field span-2"><span class="label">Phụ trách (kiêm nhiệm được, giữ nguyên vai trò ở trên)</span>
+      <label class="check"><input type="checkbox" name="is_tech_lead" value="1"<%= u.is_tech_lead ? ' checked' : '' %>> <span>Phụ trách Kỹ thuật (PT.KT): nhận thông báo môi trường Cần chú ý, Không đạt; xem xét QF 14-01 hằng tháng</span></label>
+      <label class="check"><input type="checkbox" name="is_quality_lead" value="1"<%= u.is_quality_lead ? ' checked' : '' %>> <span>Phụ trách Chất lượng (PT.CL): nhận thông báo môi trường Không đạt</span></label></div>
   </div>
   <fieldset class="mt-3"><legend class="card-title">Chỉ tiêu được cấp (chỉ dùng cho vai trò Kiểm nghiệm viên)</legend>
     <p class="small muted">Kiểm nghiệm viên chỉ thao tác trên thiết bị thuộc chỉ tiêu được chọn và thiết bị dùng chung.</p>

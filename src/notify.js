@@ -95,14 +95,17 @@ async function sendTest(req) {
 }
 
 // Báo ngay – chạy nền, không chờ, không ném lỗi.
-function alertLater(req, what, load) {
+// extra: thêm người nhận ngoài danh sách chung (async () => [địa chỉ]).
+function alertLater(req, what, load, extra = null) {
   const url = appUrl(req);
   const user = req.user;
   (async () => {
     const s = await getSetting('notify');
-    if (!s.instant || !s.recipients.length || !(await gmail.status()).connected) return;
+    if (!s.instant) return;
+    const to = [...new Set([...s.recipients, ...(extra ? await extra() : [])].map((x) => String(x).trim().toLowerCase()))].filter(Boolean);
+    if (!to.length || !(await gmail.status()).connected) return;
     const d = await load(url);
-    if (d) await deliver(`${what} ${d.code}`, C.buildAlert({ ...d, org: await org() }), s.recipients, { user });
+    if (d) await deliver(`${what} ${d.code}`, C.buildAlert({ ...d, org: await org() }), to, { user });
   })().catch((e) => console.error('[notify]', e.message));
 }
 
@@ -124,4 +127,13 @@ const gaugeFail = (req, id) => alertLater(req, 'Email căn chuẩn Không đạt
   const c = await db.one('SELECT c.check_date, c.before, c.after, c.result, e.code, e.name, e.location, u.full_name AS by FROM p0_gauge_checks c JOIN equipment e ON e.id = c.equipment_id LEFT JOIN users u ON u.id = c.user_id WHERE c.id = $1', [id]);
   return c && { kind: c.result === 'fail' ? 'gauge_stop' : 'gauge_before', ...c, date: h.fmtDate(c.check_date), detail: `Căn chuẩn độ dày, trước hiệu chuẩn khe hở: ${c.before.why.join('; ')}${c.after ? `. Sau hiệu chuẩn: ${c.result === 'pass' ? 'Đạt' : `Không đạt (${c.after.why.join('; ')})`}` : ''}`, url: `${url}/p0/gauge/${id}` };
 });
-module.exports = { gaugeFail, sendWeekly, sendTest, digest, tick, incident, checkFail, lastResult };
+
+// Môi trường Không đạt → danh sách nhận chung và email của PT.KT, PT.CL.
+const envFail = (req, id) => alertLater(req, 'Email môi trường Không đạt', async (url) => {
+  const ES = require('./env-store'), E = require('./env'), r = await ES.reading(id), a = r && await ES.area(r.area_id);
+  if (!r || r.grade !== 'fail') return null;
+  const v = (k, x, y, u) => (x === null ? null : `${k}: đọc ${h.fmtNum(x)}, thực ${h.fmtNum(y)} ${u} (${E.GRADE[r[k === 'Nhiệt độ' ? 'temp_grade' : 'rh_grade']]})`);
+  return { kind: 'env_fail', heading: `Môi trường KHÔNG ĐẠT: ${a.name}`, code: a.code, name: a.name, labels: { item: 'Khu vực', date: 'Thời gian đo', by: 'Người đo', detail: 'Kết quả' }, date: `${h.fmtDate(r.date)} ${r.time}`, by: r.by,
+    detail: [v('Nhiệt độ', r.temp_read, r.temp_true, '°C'), v('Độ ẩm', r.rh_read, r.rh_true, '%RH'), `Đã làm: ${r.action_taken}`].filter(Boolean).join('; '), note: 'PT.KT xem xét ảnh hưởng đến các kết quả thử nghiệm thực hiện trong thời gian môi trường không đạt (TT 14 mục 5.4.4).', url: `${url}/env/${a.id}` };
+}, async () => { const l = await require('./env-store').leads(); return [...l.kt, ...l.cl].map((u) => u.email).filter((e) => /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(e || '')); });
+module.exports = { envFail, gaugeFail, sendWeekly, sendTest, digest, tick, incident, checkFail, lastResult };

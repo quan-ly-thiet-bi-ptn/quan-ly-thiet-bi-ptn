@@ -1,0 +1,6 @@
+<% const En = envLib; if (notices.length) { %><section class="card card-flush mb-3" id="thong-bao">
+  <div class="card-head"><h2 class="card-title"><%- icon('alert') %> Thông báo môi trường</h2><span class="badge no-dot tone-warning"><%= notices.length %></span></div>
+  <ul class="list"><% notices.forEach((r) => { %><li><div class="list-main"><a class="cell-title" href="/env/<%= r.area_id %>?month=<%= r.date.slice(0, 7) %>"><%= r.area_name %></a> <span class="badge tone-<%= En.TONE[r.grade] %>"><%= En.GRADE[r.grade] %></span>
+    <div class="cell-sub"><%= h.fmtDate(r.date) %> <%= r.time %> · thực <%= h.fmtNum(r.temp_true) %> °C<%= r.rh_true === null ? '' : `; ${h.fmtNum(r.rh_true)} %RH` %> · <%= r.by || '—' %><%= r.action_taken ? ` · Đã làm: ${r.action_taken}` : '' %></div></div>
+    <form method="post" action="/env/readings/<%= r.id %>/seen"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="<%= back %>"><button class="btn btn-sm" type="submit">Đã xem</button></form></li><% }) %></ul>
+</section><% } %>

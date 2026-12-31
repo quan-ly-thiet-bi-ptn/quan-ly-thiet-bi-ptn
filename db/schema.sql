@@ -825,3 +825,120 @@ CREATE TABLE IF NOT EXISTS p0_records (
 
 -- Nhật ký sử dụng: người bấm Kết thúc (có thể khác người bắt đầu).
 ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS ended_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+
+-- ===== Đợt 7 (31/12/2026) – Theo dõi điều kiện môi trường (TT 14, QF 14-01) =====
+-- Chỉ THÊM bảng, thêm cột. Hướng rollback: db/rollback/2026-12-31-moi-truong.sql.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_tech_lead BOOLEAN NOT NULL DEFAULT FALSE;    -- Phụ trách Kỹ thuật (PT.KT)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_quality_lead BOOLEAN NOT NULL DEFAULT FALSE; -- Phụ trách Chất lượng (PT.CL)
+
+CREATE TABLE IF NOT EXISTS env_areas (
+  id                    SERIAL PRIMARY KEY,
+  name                  VARCHAR(120) NOT NULL,
+  code                  VARCHAR(30) NOT NULL,
+  temp_min              NUMERIC NOT NULL,
+  temp_max              NUMERIC NOT NULL,
+  rh_controlled         BOOLEAN NOT NULL DEFAULT TRUE,
+  rh_min                NUMERIC,
+  rh_max                NUMERIC,
+  min_readings_per_day  INTEGER NOT NULL DEFAULT 2 CHECK (min_readings_per_day BETWEEN 1 AND 12),
+  reading_times         VARCHAR(120),
+  active                BOOLEAN NOT NULL DEFAULT TRUE,
+  notes                 VARCHAR(500),
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (temp_min < temp_max),
+  CHECK (NOT rh_controlled OR (rh_min IS NOT NULL AND rh_max IS NOT NULL AND rh_min < rh_max))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_env_areas_code ON env_areas (upper(code));
+
+-- KNV được nhập khu vực. Không có dòng nào = mọi KNV.
+CREATE TABLE IF NOT EXISTS env_area_users (
+  area_id  INTEGER NOT NULL REFERENCES env_areas(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (area_id, user_id)
+);
+
+-- Lịch sử thiết bị và hệ số theo khu vực. to_date rỗng = đang dùng. Đổi thiết bị hoặc cập nhật hệ số = dòng mới.
+CREATE TABLE IF NOT EXISTS env_area_devices (
+  id               SERIAL PRIMARY KEY,
+  area_id          INTEGER NOT NULL REFERENCES env_areas(id) ON DELETE CASCADE,
+  equipment_id     INTEGER NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
+  from_date        DATE NOT NULL,
+  to_date          DATE,
+  temp_correction  NUMERIC NOT NULL DEFAULT 0,
+  temp_u           NUMERIC NOT NULL CHECK (temp_u >= 0),
+  temp_resolution  NUMERIC,
+  rh_correction    NUMERIC,
+  rh_u             NUMERIC CHECK (rh_u >= 0),
+  rh_resolution    NUMERIC,
+  cert_no          VARCHAR(120),
+  cert_date        DATE,
+  created_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_env_area_devices_current ON env_area_devices (area_id) WHERE to_date IS NULL;
+CREATE INDEX IF NOT EXISTS idx_env_area_devices ON env_area_devices (area_id, from_date);
+
+CREATE TABLE IF NOT EXISTS env_readings (
+  id              SERIAL PRIMARY KEY,
+  area_id         INTEGER NOT NULL REFERENCES env_areas(id) ON DELETE RESTRICT,
+  area_device_id  INTEGER NOT NULL REFERENCES env_area_devices(id) ON DELETE RESTRICT,
+  measured_at     TIMESTAMPTZ NOT NULL,
+  temp_read       NUMERIC NOT NULL,
+  rh_read         NUMERIC,
+  temp_true       NUMERIC NOT NULL,
+  rh_true         NUMERIC,
+  temp_grade      VARCHAR(4) NOT NULL CHECK (temp_grade IN ('pass', 'warn', 'fail')),
+  rh_grade        VARCHAR(4) CHECK (rh_grade IN ('pass', 'warn', 'fail')),
+  grade           VARCHAR(4) NOT NULL CHECK (grade IN ('pass', 'warn', 'fail')),
+  limits          JSONB NOT NULL,        -- giới hạn kiểm soát của khu vực lúc đo
+  device_flag     VARCHAR(10) CHECK (device_flag IN ('overdue', 'broken')),
+  flag_reason     VARCHAR(500),
+  note            VARCHAR(500),
+  action_taken    VARCHAR(1000),
+  user_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  edited_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  edited_at       TIMESTAMPTZ,
+  edit_reason     VARCHAR(500)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_env_readings_at ON env_readings (area_id, measured_at);
+
+-- Mỗi lần sửa giữ nguyên bản trước và sau.
+CREATE TABLE IF NOT EXISTS env_reading_edits (
+  id          SERIAL PRIMARY KEY,
+  reading_id  INTEGER NOT NULL REFERENCES env_readings(id) ON DELETE CASCADE,
+  before      JSONB NOT NULL,
+  after       JSONB NOT NULL,
+  reason      VARCHAR(500) NOT NULL,
+  edited_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  edited_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Thông báo trong phần mềm: 'kt' = PT.KT, 'cl' = PT.CL.
+CREATE TABLE IF NOT EXISTS env_notices (
+  id          SERIAL PRIMARY KEY,
+  reading_id  INTEGER NOT NULL REFERENCES env_readings(id) ON DELETE CASCADE,
+  target      VARCHAR(2) NOT NULL CHECK (target IN ('kt', 'cl')),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  seen_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  seen_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_env_notices_open ON env_notices (target) WHERE seen_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS env_off_days (
+  off_date    DATE PRIMARY KEY,
+  reason      VARCHAR(200),
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS env_month_reviews (
+  id           SERIAL PRIMARY KEY,
+  area_id      INTEGER NOT NULL REFERENCES env_areas(id) ON DELETE CASCADE,
+  month        VARCHAR(7) NOT NULL,
+  comment      VARCHAR(2000),
+  reviewed_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_env_month_reviews ON env_month_reviews (area_id, month, reviewed_at DESC);

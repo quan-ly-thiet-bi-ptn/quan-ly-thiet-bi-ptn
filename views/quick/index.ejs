@@ -9,6 +9,7 @@
   <a class="quick-btn quick-main" href="/thao-tac/quet"><%- icon('qr', 30) %><span>Quét mã thiết bị</span></a>
   <% if (can('check.create')) { %><a class="quick-btn" href="/thao-tac?viec=kiem-tra"><%- icon('checklist', 26) %><span>Kiểm tra thiết bị</span></a>
   <a class="quick-btn" href="/care"><%- icon('wrench', 26) %><span>Bảo trì hằng ngày</span></a><% } %>
+  <a class="quick-btn" href="/env"><%- icon('thermo', 26) %><span>Nhập nhiệt độ, độ ẩm</span></a>
   <% if (features.usage_log && can('usage.create')) { %><a class="quick-btn" href="/thao-tac?viec=su-dung"><%- icon('play', 26) %><span>Bắt đầu sử dụng</span></a><% } %>
   <% if (can('incident.create')) { %><a class="quick-btn quick-danger" href="/thao-tac?viec=bao-hu"><%- icon('alert', 26) %><span>Báo hư</span></a><% } %>
 </div>

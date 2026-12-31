@@ -72,12 +72,14 @@ function buildDigest({ today, equipment, issues, pending, care = [], url, org })
 }
 
 // kind: 'incident' | 'check_fail'
-function buildAlert({ kind, code, name, location, date, by, detail, url, org }) {
+// d.heading, d.labels, d.note: thay lời mặc định (cảnh báo môi trường)
+function buildAlert(d) {
+  const { kind, code, name, location, date, by, detail, url, org } = d, lb = d.labels || {};
   const inc = kind === 'incident';
-  const heading = inc ? `Phiếu báo hư mới: ${code} – ${name}` : `Kết quả kiểm tra KHÔNG ĐẠT: ${code} – ${name}`;
+  const heading = d.heading || (inc ? `Phiếu báo hư mới: ${code} – ${name}` : `Kết quả kiểm tra KHÔNG ĐẠT: ${code} – ${name}`);
   const e = h.esc;
-  const rows = [['Thiết bị', `${code} – ${name}`], ['Vị trí', location || '—'], [inc ? 'Ngày báo' : 'Thời gian kiểm tra', date], [inc ? 'Người báo' : 'Người kiểm tra', by || '—'], [inc ? 'Nội dung' : 'Chỉ tiêu không đạt', detail || '—']];
-  const note = inc ? 'Vui lòng xem phiếu và xử lý.' : kind === 'gauge_before' ? 'Phụ trách thiết bị đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra căn Đạt gần nhất.' : 'Ngừng sử dụng thiết bị, lập phiếu báo hư và đánh giá ảnh hưởng đến kết quả thử.';
+  const rows = [[lb.item || 'Thiết bị', `${code} – ${name}`], ['Vị trí', location || '—'], [lb.date || (inc ? 'Ngày báo' : 'Thời gian kiểm tra'), date], [lb.by || (inc ? 'Người báo' : 'Người kiểm tra'), by || '—'], [lb.detail || (inc ? 'Nội dung' : 'Chỉ tiêu không đạt'), detail || '—']];
+  const note = d.note || (inc ? 'Vui lòng xem phiếu và xử lý.' : kind === 'gauge_before' ? 'Phụ trách thiết bị đánh giá ảnh hưởng đến kết quả thử từ lần kiểm tra căn Đạt gần nhất.' : 'Ngừng sử dụng thiết bị, lập phiếu báo hư và đánh giá ảnh hưởng đến kết quả thử.');
   const foot = `Email tự động từ phần mềm quản lý thiết bị${org ? ' – ' + org : ''}.`;
   return {
     subject: `[QLTB] ${heading}`.replace(/\s+/g, ' ').slice(0, 200),

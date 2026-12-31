@@ -59,12 +59,14 @@ const infoRows = (form) => Math.ceil((form.info || []).length / 2);
 // Số dòng nằm trên hàng tiêu đề bảng + 1. Dùng cho cả nội dung trang và vùng lặp khi in.
 function headRow(form) {
   const org = Math.max(form.left.length, form.right.length), sub = (form.subtitle || []).length, info = infoRows(form);
-  return (org ? org + 1 : 0) + 1 + sub + (info ? info + 1 : 0) + (sub || info ? 1 : 0) + 1;
+  return (org ? org + 1 : 0) + 1 + sub + (form.lines || []).length + (info ? info + 1 : 0) + (sub || info ? 1 : 0) + (form.groups ? 1 : 0) + 1;
 }
 
 // Trang theo biểu mẫu giấy: tiêu đề đơn vị / quốc hiệu, tên biểu mẫu, bảng, chỗ ký, mã biểu mẫu; in ngang vừa bề rộng A4.
 // sheet.form = { left: [...], right: [...], title, code, footnote?, signs?: [{ title, name }] }
 // Không bắt buộc: form.look = 'log' (chữ Times New Roman, viền đen), form.titleSize = 16, form.subtitle = [dòng], form.info = [[nhãn, giá trị]],
+//   form.portrait (A4 dọc), form.lines = [dòng chữ căn trái dưới subtitle], form.groups = [tiêu đề gộp theo cột | null] (hàng tiêu đề 2 tầng), form.after = [dòng dưới bảng];
+//   sheet.merges = [[cột, dòng đầu, dòng cuối]] gộp dọc trong bảng;
 //   form.footerLeft, form.autoFilter, form.emptyText; columns[i].numFmt ('0.0');
 //   sheet.rowFills[i] = màu cả dòng, hoặc mảng màu theo cột; sheet.totalRow = { label, col, text } (col: cột cộng bằng công thức SUM).
 function formSheetXml(sheet) {
@@ -96,6 +98,7 @@ function formSheetXml(sheet) {
   if (lines) put([]);
   put([cell(`A${r + 1}`, form.title, form.titleSize === 16 ? X.title16 : 3)], ' ht="26" customHeight="1"'); span(0, nCol - 1);
   (form.subtitle || []).forEach((t) => { put([cell(`A${r + 1}`, t, X.italic)], tall(t, total)); span(0, nCol - 1); });
+  (form.lines || []).forEach((t) => { put([cell(`A${r + 1}`, t, X.infoValue)], tall(t, total * 1.05)); span(0, nCol - 1); });
   if (infoRows(form)) {
     put([]);
     const block = (item, from, to) => {
@@ -114,6 +117,15 @@ function formSheetXml(sheet) {
     }
   }
   if ((form.subtitle || []).length || infoRows(form)) put([]);
+  const groups = form.groups;
+  if (groups) {
+    const n = r + 1;
+    put(columns.map((c, i) => (groups[i] && groups[i] === groups[i - 1] ? blank(`${colName(i)}${n}`, X.head) : cell(`${colName(i)}${n}`, groups[i] || c.header, X.head))), ' ht="32" customHeight="1"');
+    for (let i = 0; i < nCol; i += 1) {
+      if (!groups[i]) merges.push(`${colName(i)}${n}:${colName(i)}${n + 1}`);
+      else if (groups[i] !== groups[i - 1]) { let j = i; while (groups[j + 1] === groups[i]) j += 1; if (j > i) merges.push(`${colName(i)}${n}:${colName(j)}${n}`); }
+    }
+  }
   const head = put(columns.map((c, i) => cell(`${colName(i)}${r + 1}`, c.sub ? `${c.header}\n${c.sub}` : c.header, log ? X.head : 1)), log ? rowHeight(columns.map((c) => (c.sub ? `${c.header}\n${c.sub}` : c.header)), columns, 34) : '');
   sheet.rows.forEach((row, ri) => {
     const n = r + 1, fills = rowFills[ri];
@@ -123,6 +135,7 @@ function formSheetXml(sheet) {
       return empty ? blank(ref, bodyStyle(c, fill)) : cell(ref, v, bodyStyle(c, fill));
     }), log ? rowHeight(row, columns, 20) : '');
   });
+  (sheet.merges || []).forEach(([c, a, b]) => { if (b > a) merges.push(`${colName(c)}${head + 1 + a}:${colName(c)}${head + 1 + b}`); });
   if (!sheet.rows.length && form.emptyText) {
     const n = r + 1, st = bodyStyle({}, null);
     put(columns.map((c, i) => (i ? blank(`${colName(i)}${n}`, st) : cell(`A${n}`, form.emptyText, st))), ' ht="24" customHeight="1"'); span(0, nCol - 1);
@@ -142,6 +155,7 @@ function formSheetXml(sheet) {
     }), tall(text || '', widthOf(Math.min(col + 1, nCol - 1), nCol - 1)));
     span(0, col - 1); span(col + 1, nCol - 1);
   }
+  (form.after || []).forEach((t, i) => { if (!i) put([], ' ht="6" customHeight="1"'); put([cell(`A${r + 1}`, t, X.infoValue)], tall(t, total * 1.05)); span(0, nCol - 1); });
   if (form.footnote) { put([cell(`A${r + 1}`, form.footnote, log ? X.note : 6)], log ? tall(form.footnote, total) : ''); span(0, nCol - 1); }
   if (form.signs) {
     put([]);
@@ -158,7 +172,7 @@ function formSheetXml(sheet) {
     + (form.autoFilter ? `<autoFilter ref="${filterRange(sheet)}"/>` : '')
     + (merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
     + '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.2" footer="0.3"/>'
-    + '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+    + `<pageSetup paperSize="9" orientation="${form.portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="0"/>`
     + `<headerFooter><oddFooter>&amp;L${esc(footer)}&amp;RTrang &amp;P/&amp;N</oddFooter></headerFooter>`
     + '</worksheet>';
 }
@@ -226,7 +240,7 @@ function definedNames(sheets, safeName) {
     if (s.form) {
       const head = headRow(s.form);
       return (s.form.autoFilter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${q}${filterRange(s, '$')}</definedName>` : '')
-        + `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${q}$${head}:$${head}</definedName>`;
+        + `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${q}$${s.form.groups ? head - 1 : head}:$${head}</definedName>`;
     }
     return `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${q}$A$1:$${colName(Math.max(0, s.columns.length - 1))}$${s.rows.length + 1}</definedName>`;
   });

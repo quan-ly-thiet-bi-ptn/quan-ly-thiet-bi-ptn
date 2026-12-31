@@ -1,0 +1,32 @@
+<%- include('../partials/top') %>
+<% const f = h.fmtNum, manage = can('env.manage'), when = (r) => `${r.date === o.today ? 'hôm nay' : h.fmtDate(r.date)} ${r.time}`; %>
+<div class="page-head"><div><h1>Môi trường</h1><p class="muted">Theo dõi nhiệt độ, độ ẩm (TT 14, QF 14-01). Đo buổi sáng và buổi chiều mỗi ngày làm việc.</p></div>
+  <% if (manage) { %><div class="actions"><a class="btn btn-primary" href="/env/areas/new"><%- icon('plus') %> Thêm khu vực</a></div><% } %></div>
+<% if (!o.areas.length) { %><section class="card"><p>Chưa có khu vực nào.<%= manage ? ' Bấm “Thêm khu vực” để bắt đầu.' : '' %></p></section><% } %>
+<% if (manage && o.leads && (!o.leads.kt.length || !o.leads.cl.length)) { %><div class="alert alert-warning" role="status"><%- icon('alert') %><span>Chưa chọn <%= [!o.leads.kt.length && 'Phụ trách Kỹ thuật', !o.leads.cl.length && 'Phụ trách Chất lượng'].filter(Boolean).join(' và ') %>. Thông báo tạm gửi cho phụ trách thiết bị. <% if (can('users.manage')) { %><a href="/users">Mở Người dùng để đánh dấu</a><% } else { %>Nhờ quản trị viên đánh dấu ở trang Người dùng.<% } %></span></div><% } %>
+<%- include('_notices', { notices: o.notices, back: 'env' }) %>
+<div class="env-grid">
+<% o.areas.forEach((a) => { const r = a.last, ok = a.count >= a.min_readings_per_day; %>
+  <section class="card env-card<%= a.fail ? ' env-bad' : '' %>" id="kv<%= a.id %>">
+    <% if (a.fail) { %><p class="env-strip" role="status"><%- icon('alert', 16) %> KHÔNG ĐẠT lúc <%= when({ date: a.fail.date, time: a.fail.time }) %>, chưa có lần đo Đạt sau đó</p><% } %>
+    <div class="card-row"><h2 class="card-title"><a href="/env/<%= a.id %>"><%= a.name %></a></h2><span class="badge no-dot tone-<%= !o.workday ? 'neutral' : ok ? 'success' : a.remind ? 'danger' : 'neutral' %>"><%= o.workday ? `Hôm nay ${a.count}/${a.min_readings_per_day} lần` : `Ngày nghỉ, đã đo ${a.count} lần` %></span></div>
+    <% if (r) { %><div class="env-now"><span class="env-val"><%= f(r.temp_true) %><small>°C</small></span><% if (r.rh_true !== null) { %><span class="env-val"><%= f(r.rh_true) %><small>%RH</small></span><% } %><span class="badge tone-<%= E.TONE[r.grade] %>"><%= E.GRADE[r.grade] %></span></div>
+    <p class="small muted">Giá trị thực, đo <%= when(r) %><%= r.by ? ' · ' + r.by : '' %></p><% } else { %><p class="muted env-now">Chưa có số liệu</p><% } %>
+    <% if (a.dev) { %><p class="small">Thiết bị <a class="mono" href="/equipment/<%= a.dev.equipment_id %>"><%= a.dev.code %></a> · hạn HC <%= a.dev.due_date ? h.fmtDate(a.dev.due_date) : '—' %><% if (a.flag) { %> <span class="badge no-dot tone-danger"><%= E.FLAG[a.flag] %></span><% } %></p><% } else { %><p class="small warn-text">Chưa gắn thiết bị đo, chưa nhập được số liệu.</p><% } %>
+    <% if (a.remind) { %><p class="small <%= a.remind.level === 2 ? 'text-late' : 'warn-text' %>"><%= a.remind.text.replace('Môi trường: ', '').replace(/^./, (c) => c.toUpperCase()) %></p><% } %>
+    <% if (a.cert) { %><p class="small warn-text"><%= a.cert.text %>. <a href="/env/areas/<%= a.id %>/device">Mở hệ số</a></p><% } %>
+    <div class="env-actions"><% if (a.dev && a.mine) { %><a class="btn btn-primary btn-lg" href="/env/<%= a.id %>/new"><%- icon('plus') %> Nhập số liệu</a><% } else if (!a.dev && manage) { %><a class="btn btn-primary btn-lg" href="/env/areas/<%= a.id %>/device">Gắn thiết bị</a><% } %><a class="btn btn-lg" href="/env/<%= a.id %>">Xem tháng</a></div>
+  </section>
+<% }) %>
+</div>
+<% if (stopped.length) { %><section class="card mt-3"><h2 class="card-title">Khu vực đã ngừng theo dõi</h2><p><% stopped.forEach((a, i) => { %><%= i ? ' · ' : '' %><a href="/env/<%= a.id %>"><%= a.name %></a><% }) %></p></section><% } %>
+<% if (manage) { %>
+<section class="card mt-3" id="ngay-nghi"><h2 class="card-title"><%- icon('calendar') %> Ngày không làm việc</h2>
+  <p class="small muted">Ngày nghỉ hằng tuần và ngày lễ lấy theo lịch ở trang Cấu hình. Chỉ đánh dấu thêm ở đây khi cả phòng nghỉ đột xuất: hôm đó không nhắc đo, bản in ghi “Không làm việc”.</p>
+  <form method="post" action="/env/days" class="filters mt-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="off_date">Ngày</label><input id="off_date" type="date" name="off_date" required></div>
+    <div class="field field-grow"><label for="off_reason">Lý do (không bắt buộc)</label><input id="off_reason" name="reason" maxlength="200"></div>
+    <button class="btn" type="submit">Đánh dấu nghỉ</button></form>
+  <% if (off.length) { %><ul class="list mt-3"><% off.forEach((d) => { %><li><div class="list-main"><%= h.fmtDate(d.off_date) %><%= d.reason ? ' · ' + d.reason : '' %><div class="cell-sub"><%= d.by || '' %></div></div><form method="post" action="/env/days"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="off_date" value="<%= d.off_date.slice(0, 10) %>"><input type="hidden" name="remove" value="1"><button class="btn btn-sm" type="submit">Bỏ đánh dấu</button></form></li><% }) %></ul><% } %>
+</section><% } %>
+<%- include('../partials/bottom') %>

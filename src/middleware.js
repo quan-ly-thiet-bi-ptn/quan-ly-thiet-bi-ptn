@@ -25,6 +25,8 @@ const PERMS = {
   'calibration.approve': ['admin', 'approver'],
   'release.approve': ['admin', 'approver'],
   'plan.approve': ['admin', 'approver'],
+  // Đợt 7: môi trường. Xem xét tháng là việc của PT.KT, đánh dấu ở tài khoản (src/env-store.js).
+  'env.manage': ['admin', 'manager'],
 };
 
 function can(user, perm) {
@@ -47,7 +49,7 @@ function requirePerm(perm) {
 async function loadUser(req, res, next) {
   req.user = null;
   if (req.session && req.session.userId) {
-    req.user = await db.one('SELECT id, username, full_name, email, role FROM users WHERE id = $1 AND active = TRUE', [req.session.userId]);
+    req.user = await db.one('SELECT id, username, full_name, email, role, is_tech_lead, is_quality_lead FROM users WHERE id = $1 AND active = TRUE', [req.session.userId]);
     if (!req.user) delete req.session.userId;
     else req.user.scope = await loadScope(req.user);
   }
@@ -94,6 +96,7 @@ function locals(req, res, next) {
   res.locals.h = h;
   res.locals.L = h.labels;
   res.locals.icon = h.icon;
+  res.locals.envLib = require('./env');
   res.locals.today = h.todayVN();
   res.locals.appName = process.env.APP_NAME || 'Quản lý thiết bị PTN';
   res.locals.orgName = process.env.ORG_NAME || '';

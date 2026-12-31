@@ -9,8 +9,9 @@
 | **Kiểm tra thiết bị** | Kiểm tra giữa kỳ / hằng ngày theo mẫu phiếu QF 16-09…16-20, nhập nhanh trên điện thoại sau khi quét QR, tự so giới hạn, in bảng tháng; kế hoạch năm QF 16-05 |
 | **Bảo trì & sự cố** | Bảo trì nội bộ / bên ngoài, kế hoạch năm QF 16-02 (N/B), tổng hợp QF 16-02-1; phiếu báo hư QF 16-07 (đánh giá ảnh hưởng, số NC); phiếu sửa chữa QF 16-08; chỉ Trưởng phòng được đưa thiết bị trở lại sử dụng khi đã có kết quả kiểm tra / hiệu chuẩn Đạt |
 | **Danh mục** | Chuẩn hoá Loại thiết bị / Vị trí / Bộ phận; đổi tên, gộp giá trị trùng (cập nhật mọi thiết bị) |
-| **Sổ theo dõi thiết bị (QF 16-03)** | Tự tổng hợp hiệu chuẩn / kiểm định, kiểm tra, bảo trì, sửa chữa theo ngày; in đúng biểu mẫu (trang bìa + trang ghi chép khổ ngang). Nhật ký sử dụng (Bắt đầu / Kết thúc sử dụng) đang tạm ẩn – bật lại ở trang Cấu hình khi áp dụng IoT |
+| **Sổ theo dõi thiết bị (QF 16-03)** | Tự tổng hợp hiệu chuẩn / kiểm định, kiểm tra, bảo trì, sửa chữa theo ngày; in đúng biểu mẫu (trang bìa + trang ghi chép khổ ngang). Nhật ký sử dụng (Bắt đầu / Kết thúc sử dụng) bật hoặc tắt ở trang Cấu hình |
 | **Tổng quan** | Bảng chỉ số và danh sách cảnh báo |
+| **Môi trường (TT 14, QF 14-01)** | Nhập nhiệt độ, độ ẩm trên điện thoại, tự cộng số hiệu chính và đánh giá có tính U; cảnh báo, biểu đồ, thống kê, in và xuất Excel QF 14-01 |
 | **Người dùng & nhật ký hệ thống** | 4 vai trò, lưu vết mọi thao tác |
 
 **Vai trò**
@@ -18,7 +19,8 @@
 - **Quản trị viên**: toàn quyền, quản lý tài khoản, xoá thiết bị.
 - **Quản lý thiết bị**: thêm/sửa thiết bị, hiệu chuẩn, bảo trì, xử lý sự cố, tài liệu.
 - **Trưởng phòng / Người phê duyệt**: xem toàn bộ, phê duyệt đánh giá hiệu chuẩn, đưa thiết bị trở lại sử dụng, phê duyệt kế hoạch năm.
-- **Kiểm nghiệm viên**: xem hồ sơ, ghi kết quả kiểm tra, nhật ký sử dụng, báo hư.
+- **Kiểm nghiệm viên**: xem hồ sơ, ghi kết quả kiểm tra, số liệu môi trường, nhật ký sử dụng, báo hư.
+- **PT.KT, PT.CL**: ô tích thêm trên từng tài khoản, nhận thông báo môi trường; PT.KT xem xét QF 14-01 hằng tháng.
 
 **Nâng cấp dữ liệu:** khi khởi động, ứng dụng tự chạy các bước chuyển đổi một lần (`src/migrations.js`, đánh dấu trong bảng `settings`) – ví dụ tách các dòng “Nhãn: giá trị” trong Ghi chú sang trường mới, chuyển cột Hãng/Xuất xứ sang Nước sản xuất. Dữ liệu cũ được giữ nguyên.
 

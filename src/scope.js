@@ -39,6 +39,9 @@ const RULES = [
   ['POST', `/qc/results/${N}/(?:extra|handling|ca)`, (m) => one('SELECT equipment_id AS id FROM checks WHERE id = $1', m[1])],
   ['GET', `/mooney/${N}/(?:torque|temp)`, (m) => [m[1]]],
   ['POST', `/mooney/${N}/(?:torque|temp)`, (m) => [m[1]]],
+  // Môi trường: phân quyền theo khu vực, kiểm tra ở route.
+  ['POST', `/env/${N}/(?:new|review)`, () => []],
+  ['POST', `/env/readings/${N}/(?:edit|seen)`, () => []],
 ].map(([method, p, ids]) => ({ method, re: new RegExp(`^${p}/?$`, 'i'), ids }));
 
 const deny = (res, message) => res.status(403).render('error', { title: 'Không có quyền', message });

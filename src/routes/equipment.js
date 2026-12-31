@@ -446,6 +446,8 @@ router.post('/equipment/:id', requirePerm('equipment.write'), async (req, res, n
 router.post('/equipment/:id/delete', requirePerm('equipment.delete'), async (req, res, next) => {
   const e = await loadEquipment(req.params.id);
   if (!e) return next();
+  const env = await db.one('SELECT a.name FROM env_area_devices d JOIN env_areas a ON a.id = d.area_id WHERE d.equipment_id = $1 LIMIT 1', [e.id]);
+  if (env) { flash(req, 'error', `Không xoá được ${e.code}: thiết bị có trong hồ sơ môi trường ${env.name}. Chuyển trạng thái “Ngưng sử dụng” thay cho xoá.`); return res.redirect(`/equipment/${e.id}`); }
   await db.query('DELETE FROM equipment WHERE id = $1', [e.id]);
   await audit(req, 'delete', 'equipment', e.id, `${e.code} – ${e.name}`);
   flash(req, 'success', `Đã xoá thiết bị ${e.code} và toàn bộ hồ sơ liên quan.`);

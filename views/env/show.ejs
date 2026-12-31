@@ -1,0 +1,30 @@
+<%- include('../partials/top') %>
+<% const f = h.fmtNum, manage = can('env.manage'), rows = readings.slice().reverse(), rh = m.rh; %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/env">Môi trường</a></div><h1><%= a.name %><% if (!a.active) { %> <span class="badge tone-neutral">Đã ngừng theo dõi</span><% } %></h1>
+  <p class="muted"><% if (cur) { %>Thiết bị <a class="mono" href="/equipment/<%= cur.equipment_id %>"><%= cur.code %></a>, hạn hiệu chuẩn <%= cur.due_date ? h.fmtDate(cur.due_date) : '—' %><% } else { %>Chưa gắn thiết bị đo<% } %></p></div>
+  <div class="actions"><% if (canEnter && cur) { %><a class="btn btn-primary" href="/env/<%= a.id %>/new"><%- icon('plus') %> Nhập số liệu</a><% } %><% if (manage) { %><a class="btn" href="/env/areas/<%= a.id %>/device"><%- icon('gauge') %> Thiết bị, hệ số</a><a class="btn" href="/env/areas/<%= a.id %>/edit"><%- icon('edit') %> Sửa khu vực</a><% } %></div></div>
+<% if (fail) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span><strong>KHÔNG ĐẠT</strong> lúc <%= h.fmtDate(fail.at.slice(0, 10)) %> <%= fail.at.slice(11, 16) %>, chưa có lần đo Đạt sau đó. Xử lý rồi đo lại.</span></div><% } %>
+<% if (flag) { %><div class="alert alert-warning" role="status"><%- icon('alert') %><span><%= envLib.FLAG[flag] %>: khai báo thiết bị thay thế. Dùng tạm thì phải ghi lý do.</span></div><% } %>
+<% if (coarse) { %><div class="alert alert-warning" role="status"><%- icon('alert') %><span><%= coarse %></span></div><% } %>
+<% if (cert) { %><div class="alert alert-warning" role="status"><%- icon('alert') %><span><%= cert.text %>. <a href="/env/areas/<%= a.id %>/device<%= cert.kind === 'new' ? '?from=cert' : '' %>">Mở hệ số</a></span></div><% } %>
+<% if (lines) { %><section class="card"><p><%= lines.limits %></p><p class="small muted mt-1"><%= lines.coef %></p></section><% } %>
+<section class="card mt-3">
+  <div class="card-row"><h2 class="card-title">Tháng <%= vm(month) %></h2>
+    <div class="actions"><a class="btn btn-sm" href="?month=<%= prev %>">‹ Tháng trước</a><form method="get" class="inline-form"><label for="month" class="sr-only">Tháng</label><input id="month" type="month" name="month" value="<%= month %>" max="<%= today.slice(0, 7) %>" data-autosubmit></form><% if (next) { %><a class="btn btn-sm" href="?month=<%= next %>">Tháng sau ›</a><% } %>
+    <a class="btn btn-sm" href="/env/<%= a.id %>/print?month=<%= month %>" target="_blank" rel="noopener"><%- icon('printer', 16) %> In QF 14-01</a><a class="btn btn-sm" href="/env/<%= a.id %>/export.xlsx?month=<%= month %>"><%- icon('download', 16) %> Excel</a></div></div>
+  <ul class="env-stats"><% statText(m.stats).forEach((t) => { %><li><%= t %></li><% }) %></ul>
+  <% charts.forEach((c) => { %><h3 class="env-h3"><%= c.title %></h3><div class="xchart-wrap" tabindex="0" role="group" aria-label="Biểu đồ <%= c.title %>, cuộn ngang để xem hết"><%- c.svg %></div><% }) %>
+  <% if (charts.length) { %><p class="small muted">Trục ngang: ngày trong tháng. Nét liền: giới hạn kiểm soát; nét đứt: giới hạn chấp nhận (đã trừ U). Chấm tròn: Đạt; hình thoi cam: Cần chú ý; ô vuông đỏ: Không đạt.</p><% } %>
+</section>
+<section class="card card-flush mt-3"><div class="card-head"><h2 class="card-title">Số liệu tháng <%= vm(month) %></h2></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Thời gian</th><th>Nhiệt độ đọc / thực (°C)</th><% if (rh) { %><th>Độ ẩm đọc / thực (%RH)</th><% } %><th>Đánh giá</th><th>Người kiểm tra</th><th>Ghi chú</th><th></th></tr></thead><tbody>
+  <% if (!rows.length) { %><tr class="empty-row"><td colspan="<%= rh ? 7 : 6 %>">Chưa có số liệu trong tháng này.</td></tr><% } %>
+  <% rows.forEach((r) => { %><tr class="<%= r.grade === 'fail' ? 'row-bad' : r.grade === 'warn' ? 'row-warn' : '' %>"><td class="nowrap"><%= h.fmtDate(r.date) %> <%= r.time %><% if (r.entered !== r.date) { %><div class="cell-sub">nhập ngày <%= h.fmtDate(r.entered) %></div><% } %></td><td class="mono"><%= f(r.temp_read) %> / <strong><%= f(r.temp_true) %></strong></td><% if (rh) { %><td class="mono"><% if (r.rh_true !== null) { %><%= f(r.rh_read) %> / <strong><%= f(r.rh_true) %></strong><% } else { %>—<% } %></td><% } %>
+    <td><span class="badge tone-<%= envLib.TONE[r.grade] %>"><%= envLib.GRADE[r.grade] %></span></td><td><%= r.by || '—' %></td><td><%= envLib.noteOf(r) %><% if (r.edited_at) { %><div class="cell-sub">đã sửa <%= h.fmtDateTime(r.edited_at) %> (<%= r.edited_by_name || '—' %>): <%= r.edit_reason %></div><% } %></td><td><% if (canEdit(r)) { %><a class="btn btn-sm btn-ghost" href="/env/readings/<%= r.id %>/edit" aria-label="Sửa số liệu <%= h.fmtDate(r.date) %> <%= r.time %>"><%- icon('edit', 16) %></a><% } %></td></tr><% }) %>
+  </tbody></table></div></section>
+<section class="card mt-3" id="review"><h2 class="card-title"><%- icon('check') %> Xem xét tháng <%= vm(month) %></h2>
+  <% if (reviews.length) { const r = reviews[0]; %><p>Đã xem xét: <strong><%= r.by || '—' %></strong>, <%= h.fmtDateTime(r.reviewed_at) %>.<%= r.comment ? ' ' + r.comment : '' %></p><% if (changed) { %><p class="warn-text small">Có số liệu thêm hoặc sửa sau lần xem xét này. PT.KT cần xem xét lại.</p><% } %><% } else { %><p class="muted">Chưa xem xét.<%= closed ? '' : ' Xem xét khi hết ngày làm việc cuối của tháng.' %></p><% } %>
+  <% if (isKT && closed && readings.length && (!reviews.length || changed)) { %><form method="post" action="/env/<%= a.id %>/review" class="stack mt-3"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="month" value="<%= month %>"><div class="field"><label for="comment">Nhận xét của PT.KT (không bắt buộc)</label><textarea id="comment" name="comment" rows="2" maxlength="2000"></textarea></div><div><button class="btn btn-primary" type="submit">Đã xem xét</button></div></form><% } %>
+</section>
+<%- include('_devices', { devs, rh: a.rh_controlled }) %>
+<%- include('../partials/bottom') %>

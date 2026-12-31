@@ -654,3 +654,28 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .hour-bar { width: 100%; height: 10px; } .hour-bar rect { fill: var(--color-primary); }
 .hour-year th, .hour-year td { padding: 8px 9px; white-space: nowrap; }
 .hour-year tfoot td { border-top: 2px solid var(--color-border-strong); }
+
+/* Đợt 7 – môi trường */
+.env-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--space-4); }
+.env-card { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; }
+.env-card p { margin: 0; }
+.env-bad { border-color: var(--tone-danger-fg); }
+.env-strip { display: flex; align-items: center; gap: var(--space-2); background: var(--tone-danger-fg); color: #fff; font-weight: 600; font-size: .88rem; padding: 6px 10px; border-radius: 8px; }
+.env-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-height: 44px; }
+.env-val { font-size: 1.9rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .env-val small { font-size: .9rem; font-weight: 500; color: var(--color-muted-fg); margin-left: 3px; }
+.env-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-2); } .env-actions .btn-primary { flex: 1; }
+.env-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-3); }
+@media (max-width: 480px) { .env-inputs { gap: var(--space-3); } .env-entry .form-actions .btn-primary { flex: 1; } }
+.env-entry .env-big { font-size: 1.5rem; min-height: 56px; width: 100%; min-width: 0; }
+.env-live { min-height: 26px; margin: 0; font-size: .92rem; } .env-live small { display: block; margin-top: 2px; }
+.env-entry .alert { margin: var(--space-3) 0 0; }
+.env-stats { margin: var(--space-3) 0 0; padding-left: 18px; font-size: .92rem; } .env-h3 { font-size: .95rem; margin: var(--space-4) 0 0; }
+.table tr.row-warn td { background: var(--tone-warning-bg); }
+.f1401 { font-size: 12.5px; } .f1401 p { margin: 3px 0; } .f1401 .sub { text-align: center; margin: -6px 0 6px; font-size: 14px; } .f1401 .env-coef { font-size: 11.5px; }
+.f1401 .print-table { font-size: 11px; margin: 5px 0; } .f1401 .print-table td, .f1401 .print-table th { padding: 1px 4px; height: 20px; } .f1401 .print-table tbody { break-inside: avoid; }
+.f1401 .lim { font-weight: 400; white-space: nowrap; } .f1401 .w-day { width: 6%; } .f1401 .w-time { width: 8%; } .f1401 .w-g { width: 7%; } .f1401 .w-by { width: 18%; } .f1401 .w-note { width: 21%; }
+.f1401 tbody tr:not(:first-child) td:not(.day) { border-top-style: dotted; } .f1401 tbody tr:not(:last-child) td:not(.day) { border-bottom-style: dotted; }
+.f1401 .env-fail td:not(.day) { background: #fde2e1; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .f1401 .env-warn td:not(.day) { background: #fff2cc; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.env-end { break-inside: avoid; } .f1401 .small { font-size: 10.5px; } .f1401 .sign-space { height: 52px; }
+@media screen and (max-width: 700px) { .print-page:has(.f1401) { overflow-x: auto; padding: 12px; } .f1401 { min-width: 660px; } }
+.env-pick { width: 100%; max-width: none; }

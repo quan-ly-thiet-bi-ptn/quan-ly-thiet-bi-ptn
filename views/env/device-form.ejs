@@ -1,0 +1,24 @@
+<%- include('../partials/top') %>
+<% const v = (k) => (form[k] === null || form[k] === undefined ? '' : form[k]), err = (k) => (errors[k] ? `<span class="field-error" id="err-${k}">${h.esc(errors[k])}</span>` : ''), inv = (k) => (errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : ''), f = h.fmtNum; %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/env">Môi trường</a> / <a href="/env/<%= a.id %>"><%= a.name %></a></div><h1>Thiết bị đo và hệ số</h1>
+  <p class="muted"><%= cur ? `Đang dùng ${cur.code}, từ ${h.fmtDate(cur.from_date)}.` : 'Khu vực chưa gắn thiết bị đo.' %> Đổi thiết bị hoặc cập nhật hệ số thì số liệu cũ giữ nguyên thiết bị và hệ số cũ.</p></div></div>
+<% if (coarse) { %><div class="alert alert-warning" role="status"><%- icon('alert') %><span><%= coarse %></span></div><% } %>
+<% if (diff) { %><div class="alert alert-warning" role="status"><%- icon('alert') %><span><%= diff.text %>. <a href="/equipment/<%= cur.equipment_id %>?tab=calibration">Xem hồ sơ hiệu chuẩn</a></span></div><% } %>
+<section class="card"><h2 class="card-title">1. Chọn thiết bị</h2>
+  <form method="get" class="filters"><div class="field field-grow"><label for="pick">Thiết bị</label><select id="pick" class="env-pick" name="equipment_id"><option value="">Chọn thiết bị</option><% list.forEach((e) => { %><option value="<%= e.id %>"<%= Number(form.equipment_id) === e.id ? ' selected' : '' %><%= e.used_in ? ' disabled' : '' %>><%= e.code %> – <%= e.name %><%= e.used_in ? ` (đang dùng ở ${e.used_in})` : e.status === 'broken' ? ' (hỏng)' : '' %></option><% }) %></select></div><button class="btn" type="submit">Lấy hệ số từ giấy chứng nhận</button></form>
+  <% if (info.asked) { %><p class="small mt-2 <%= info.s && info.s.t ? 'muted' : 'warn-text' %>"><% if (!info.s) { %>Thiết bị chưa có hồ sơ hiệu chuẩn. Nhập tay các số bên dưới.<% } else { %>Lấy từ <%= info.s.cert_no || 'giấy chứng nhận' %><%= info.s.note ? ` (${info.s.note})` : '' %><%= info.s.t ? `: điểm ${f(info.s.t.at)} °C` : ': không có điểm nhiệt độ' %><%= a.rh_controlled ? (info.s.rh ? `, ${f(info.s.rh.at)} %RH` : ', không có điểm độ ẩm') : '' %>. Đối chiếu với giấy chứng nhận trước khi lưu.<% } %></p><% } %>
+</section>
+<form class="card mt-3" method="post" novalidate><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="equipment_id" value="<%= v('equipment_id') %>">
+  <h2 class="card-title">2. Xác nhận hệ số<% const e0 = list.find((e) => e.id === Number(form.equipment_id)); if (e0) { %> của <span class="mono"><%= e0.code %></span><% } %></h2><%- err('equipment_id') %>
+  <p class="small"><strong>Số hiệu chính = giá trị chuẩn − giá trị máy chỉ.</strong> Giấy chứng nhận ghi “Sai số” thì đổi dấu: sai số +2 thì số hiệu chính là −2.</p>
+  <p class="small muted">U lấy theo GCN, coi như đã bao gồm độ phân giải của thiết bị.</p>
+  <div class="form-grid mt-3">
+    <% COEF.forEach(([k, label, unit]) => { %><div class="field"><label for="<%= k %>"><%= label %> (<%= unit %>)</label><input id="<%= k %>" name="<%= k %>" value="<%= v(k) %>" inputmode="text" class="mono" autocomplete="off"<%- inv(k) %>><%- err(k) %></div><% }) %>
+    <div class="field"><label for="cert_no">Số giấy chứng nhận</label><input id="cert_no" name="cert_no" value="<%= v('cert_no') %>" maxlength="120" class="mono"<%- inv('cert_no') %>><%- err('cert_no') %></div>
+    <div class="field"><label for="cert_date">Ngày hiệu chuẩn</label><input id="cert_date" type="date" name="cert_date" value="<%= v('cert_date') %>"<%- inv('cert_date') %>><%- err('cert_date') %></div>
+    <div class="field"><label for="from_date">Dùng từ ngày</label><input id="from_date" type="date" name="from_date" value="<%= v('from_date') %>" max="<%= today %>"<%- inv('from_date') %>><%- err('from_date') %></div>
+  </div>
+  <div class="form-actions"><a class="btn" href="/env/<%= a.id %>">Huỷ</a><button class="btn btn-primary" type="submit">Lưu thiết bị và hệ số</button></div>
+</form>
+<%- include('_devices', { devs, rh: a.rh_controlled }) %>
+<%- include('../partials/bottom') %>

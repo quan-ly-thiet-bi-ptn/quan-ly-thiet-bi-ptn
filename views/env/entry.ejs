@@ -1,0 +1,31 @@
+<%- include('../partials/top') %>
+<% const v = (k) => (form[k] === null || form[k] === undefined ? '' : form[k]), err = (k) => (errors[k] ? `<span class="field-error" id="err-${k}">${h.esc(errors[k])}</span>` : ''), inv = (k) => (errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : ''), hasRh = lim.rh_min !== null; %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/env">Môi trường</a> / <a href="/env/<%= a.id %>"><%= a.name %></a></div><h1><%= old ? 'Sửa số liệu' : 'Nhập số liệu' %></h1>
+  <p class="muted"><strong><%= a.name %></strong><% if (!old) { %> · hôm nay đã đo <%= count %>/<%= a.min_readings_per_day %> lần<%= a.reading_times ? ` · giờ gợi ý ${a.reading_times}` : '' %><% } %></p></div></div>
+<% if (!dev) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Khu vực chưa gắn thiết bị đo nên chưa nhập được số liệu. <% if (can('env.manage')) { %><a href="/env/areas/<%= a.id %>/device">Gắn thiết bị</a><% } else { %>Báo phụ trách thiết bị.<% } %></span></div>
+<% } else { %>
+<form class="card env-entry" method="post" novalidate data-env='<%= JSON.stringify(D) %>' data-env-old="<%= old ? old.area_device_id : '' %>" data-env-date="<%= old ? old.date : '' %>" data-env-flag="<%= old && old.device_flag ? old.device_flag : '' %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <p>Thiết bị <strong class="mono" data-env-code><%= dev.code %></strong>. Nhập đúng số đọc trên thiết bị, phần mềm tự cộng số hiệu chính.</p>
+  <div class="env-inputs">
+    <div class="field"><label for="temp_read">Nhiệt độ đọc (°C) <span class="req">*</span></label><input id="temp_read" name="temp_read" value="<%= v('temp_read') %>" inputmode="decimal" class="mono env-big" autocomplete="off" required<%= old ? '' : ' autofocus' %> data-env-in="temp"<%- inv('temp_read') %>><%- err('temp_read') %>
+      <p class="env-live" data-env-out="temp" aria-live="polite"></p><p class="help">Chấp nhận (giá trị thực): <strong data-env-acc="temp"><%= E.acceptText(bounds.temp, '°C') %></strong><br>Kiểm soát: <%= E.range(lim.temp_min, lim.temp_max, '°C') %></p></div>
+    <% if (hasRh) { %><div class="field"><label for="rh_read">Độ ẩm đọc (%RH) <span class="req">*</span></label><input id="rh_read" name="rh_read" value="<%= v('rh_read') %>" inputmode="decimal" class="mono env-big" autocomplete="off" required data-env-in="rh"<%- inv('rh_read') %>><%- err('rh_read') %>
+      <p class="env-live" data-env-out="rh" aria-live="polite"></p><p class="help">Chấp nhận (giá trị thực): <strong data-env-acc="rh"><%= E.acceptText(bounds.rh, '%RH') %></strong><br>Kiểm soát: <%= E.range(lim.rh_min, lim.rh_max, '%RH') %></p></div><% } %>
+  </div>
+  <div class="alert alert-warning" data-env-warn hidden><%- icon('alert') %><span><%= E.WARN_TEXT %></span></div>
+  <div data-env-fail<%= errors.action_taken ? '' : ' hidden' %>><div class="alert alert-error" role="alert"><%- icon('alert') %><span><%= E.FAIL_TEXT %></span></div></div>
+  <div class="field mt-3" data-env-action<%= errors.action_taken || v('action_taken') ? '' : ' hidden' %>><label for="action_taken">Hành động đã làm <span class="req" data-env-req>*</span></label><textarea id="action_taken" name="action_taken" rows="2" maxlength="1000" placeholder="VD: đã chỉnh điều hoà, tạm ngừng cân mẫu, báo PT.KT"<%- inv('action_taken') %>><%= v('action_taken') %></textarea><%- err('action_taken') %></div>
+  <div class="mt-3" data-env-flagbox<%= flag ? '' : ' hidden' %>><div class="alert alert-warning"><%- icon('alert') %><span><strong data-env-flagtext><%= flag ? E.FLAG[flag] : '' %></strong>. Không dùng thiết bị này; nếu buộc phải dùng tạm thì ghi lý do và báo PT.KT.</span></div>
+    <div class="field"><label for="flag_reason">Lý do vẫn dùng <span class="req">*</span></label><input id="flag_reason" name="flag_reason" value="<%= v('flag_reason') %>" maxlength="500"<%- inv('flag_reason') %>><%- err('flag_reason') %></div></div>
+  <div class="form-grid mt-3">
+    <div class="field"><label for="measured_local">Thời gian đo</label><input id="measured_local" type="datetime-local" name="measured_local" value="<%= v('measured_local') %>" max="<%= now %>" required<%- inv('measured_local') %>><%- err('measured_local') %></div>
+    <div class="field"><label for="note">Ghi chú</label><input id="note" name="note" value="<%= v('note') %>" maxlength="500"></div>
+    <% if (old) { %><div class="field span-2"><label for="edit_reason">Lý do sửa <span class="req">*</span></label><input id="edit_reason" name="edit_reason" value="<%= v('edit_reason') %>" maxlength="500" required<%- inv('edit_reason') %>><%- err('edit_reason') %></div><% } %>
+  </div>
+  <div class="form-actions"><a class="btn btn-lg" href="<%= old ? `/env/${a.id}?month=${old.date.slice(0, 7)}` : '/env' %>">Huỷ</a><button class="btn btn-primary btn-lg" type="submit"><%- icon('check') %> <%= old ? 'Lưu sửa đổi' : 'Lưu số liệu' %></button></div>
+</form>
+<% } %>
+<% if (hist.length) { const say = (x) => `${h.fmtDate(x.at.slice(0, 10))} ${x.at.slice(11, 16)}: đọc ${h.fmtNum(x.temp_read)} °C${x.rh_read === null || x.rh_read === undefined ? '' : `; ${h.fmtNum(x.rh_read)} %RH`}, ${E.GRADE[x.grade]}`; %>
+<section class="card card-flush mt-3"><div class="card-head"><h2 class="card-title"><%- icon('history') %> Các lần sửa</h2></div><ul class="list"><% hist.forEach((x) => { %><li><div class="list-main"><%= say(x.before) %> → <%= say(x.after) %><div class="cell-sub"><%= h.fmtDateTime(x.edited_at) %> · <%= x.by || '—' %> · Lý do: <%= x.reason %></div></div></li><% }) %></ul></section><% } %>
+<%- include('../partials/bottom') %>

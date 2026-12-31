@@ -1,0 +1,22 @@
+<%- include('../partials/top') %>
+<% const v = (k) => (a[k] === null || a[k] === undefined ? '' : a[k]), err = (k) => (errors[k] ? `<span class="field-error" id="err-${k}">${h.esc(errors[k])}</span>` : ''), inv = (k) => (errors[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : ''); %>
+<div class="page-head"><div><div class="breadcrumb"><a href="/env">Môi trường</a><% if (a.id) { %> / <a href="/env/<%= a.id %>"><%= v('name') || 'Khu vực' %></a><% } %></div><h1><%= title %></h1></div></div>
+<% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert"><%- icon('alert') %><span>Vui lòng kiểm tra lại các ô được đánh dấu.</span></div><% } %>
+<form class="card" method="post" action="<%= a.id ? '/env/areas/' + a.id : '/env/areas' %>" novalidate><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field"><label for="name">Tên khu vực <span class="req">*</span></label><input id="name" name="name" value="<%= v('name') %>" maxlength="120" placeholder="VD: Phòng quang phổ"<%- inv('name') %>><%- err('name') %></div>
+    <div class="field"><label for="code">Mã khu vực <span class="req">*</span></label><input id="code" name="code" class="mono" value="<%= v('code') %>" maxlength="30" placeholder="VD: KV-04"<%- inv('code') %>><%- err('code') %></div>
+    <fieldset class="pressure-set"><legend>Nhiệt độ (°C)</legend><div class="read-row"><label for="temp_min"><span class="small">Từ</span><input id="temp_min" name="temp_min" value="<%= v('temp_min') %>" inputmode="decimal" class="mono"<%- inv('temp_min') %>></label><label for="temp_max"><span class="small">Đến</span><input id="temp_max" name="temp_max" value="<%= v('temp_max') %>" inputmode="decimal" class="mono"></label></div><%- err('temp_min') %></fieldset>
+    <fieldset class="pressure-set"><legend>Độ ẩm (%RH)</legend><label class="check"><input type="checkbox" name="rh_controlled" value="1"<%= a.rh_controlled ? ' checked' : '' %>> <span>Có kiểm soát độ ẩm</span></label><%- err('rh_controlled') %><div class="read-row"><label for="rh_min"><span class="small">Từ</span><input id="rh_min" name="rh_min" value="<%= v('rh_min') %>" inputmode="decimal" class="mono"<%- inv('rh_min') %>></label><label for="rh_max"><span class="small">Đến</span><input id="rh_max" name="rh_max" value="<%= v('rh_max') %>" inputmode="decimal" class="mono"></label></div><%- err('rh_min') %></fieldset>
+    <div class="field"><label for="min_readings_per_day">Số lần đo tối thiểu mỗi ngày</label><input id="min_readings_per_day" name="min_readings_per_day" type="number" min="1" max="12" value="<%= v('min_readings_per_day') %>"<%- inv('min_readings_per_day') %>><%- err('min_readings_per_day') %></div>
+    <div class="field"><label for="reading_times">Giờ đo gợi ý</label><input id="reading_times" name="reading_times" value="<%= v('reading_times') %>" maxlength="120" placeholder="08:00; 14:00"<%- inv('reading_times') %>><%- err('reading_times') %></div>
+    <div class="field span-2"><label for="notes">Ghi chú</label><input id="notes" name="notes" value="<%= v('notes') %>" maxlength="500"></div>
+    <div class="field span-2"><span class="label">Trạng thái</span><label class="check"><input type="checkbox" name="active" value="1"<%= a.active ? ' checked' : '' %>> <span>Đang theo dõi</span></label></div>
+  </div>
+  <fieldset class="mt-3"><legend class="card-title">Kiểm nghiệm viên được nhập</legend><p class="small muted">Không chọn ai thì mọi kiểm nghiệm viên đều nhập được.</p>
+    <div class="check-grid"><% knv.forEach((u) => { %><label class="check"><input type="checkbox" name="user_ids" value="<%= u.id %>"<%= (a.user_ids || []).includes(u.id) ? ' checked' : '' %>> <span><%= u.full_name %></span></label><% }) %></div></fieldset>
+  <p class="help mt-2">Đổi giới hạn chỉ áp dụng cho lần đo sau. Số liệu đã có giữ nguyên đánh giá.</p>
+  <div class="form-actions"><a class="btn" href="<%= a.id ? '/env/' + a.id : '/env' %>">Huỷ</a><button class="btn btn-primary" type="submit">Lưu khu vực</button></div>
+</form>
+<% if (a.id && !a.has_data) { %><form class="mt-3" method="post" action="/env/areas/<%= a.id %>/delete" data-confirm="Xoá khu vực này?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-danger" type="submit"><%- icon('trash', 16) %> Xoá khu vực (chưa có số liệu)</button></form><% } %>
+<%- include('../partials/bottom') %>

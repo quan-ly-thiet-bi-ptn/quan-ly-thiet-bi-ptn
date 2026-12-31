@@ -2,6 +2,28 @@
 
 Theo tài liệu *Yêu cầu chỉnh sửa phần mềm QLTB* (cập nhật 21/12/2026). Mã mục (0.2 #1, C3, H3…) lấy theo tài liệu đó.
 
+## Đợt 7 – Theo dõi điều kiện môi trường (TT 14, QF 14-01) (31/12/2026)
+
+### Thay đổi CSDL
+Thêm 8 bảng `env_*` và 2 cột `users.is_tech_lead`, `users.is_quality_lead`. Không đổi dữ liệu cũ, chạy lại nhiều lần được. Hoàn tác: `db/rollback/2026-12-31-moi-truong.sql`.
+
+### Đã làm
+- **Trang Môi trường**: thẻ từng khu vực, nhập nhanh trên điện thoại, giá trị thực và đánh giá hiện ngay khi gõ. Quét QR 174-1, 174-2, 174-3 mở thẳng màn hình nhập của khu vực.
+- **Quy tắc đánh giá** (dải bảo vệ w = U, HD 16-02 mục 8.2): Đạt, Cần chú ý, Không đạt theo giá trị thực (= số đọc + số hiệu chính). Hàm tính ở `src/env.js`; giới hạn, U, số hiệu chính lúc đo lưu kèm từng số liệu.
+- **Khởi tạo**: Phòng P0&PRI (174-1), Phòng cân (174-2), Phòng Latex (174-3); 25 ÷ 29 °C, 55 ÷ 75 %RH. PT.TB thêm khu vực, đặt giới hạn riêng, đổi thiết bị; số liệu cũ giữ thiết bị và hệ số cũ.
+- **Không đạt**: phải ghi hành động, báo PT.KT và PT.CL (kèm email nếu đã kết nối Gmail), dải đỏ đến khi có lần đo Đạt. Cần chú ý: báo PT.KT.
+- **Thiết bị quá hạn HC hoặc hỏng**: phải ghi lý do, số liệu gắn nhãn. Chưa gắn thiết bị thì không nhập được.
+- **Sửa số liệu**: người nhập sửa trong ngày, PT.TB sửa bất cứ lúc nào; bắt buộc lý do, giữ bản trước và sau.
+- **QF 14-01**: bản in A4 dọc và Excel, có thống kê tháng; PT.KT xem xét, số liệu đổi sau đó thì phải xem xét lại.
+- **Nhắc việc** ở Tổng quan, Thao tác nhanh: thiếu số liệu, xem xét tháng, giấy chứng nhận mới. Trang Xác nhận tính toán thêm các ca môi trường.
+- `src/xlsx.js`: thêm khổ dọc, tiêu đề 2 tầng, gộp ô dọc; biểu mẫu cũ xuất nội dung y như trước.
+
+### PTN đã chốt (31/12/2026)
+- Số hiệu chính độ ẩm của 174-1 là −2 %RH theo giấy chứng nhận (chỉ 67, chuẩn 65).
+- PT.KT, PT.CL đánh dấu bằng ô tích ở Người dùng; chưa chọn ai thì PT.TB nhận thông báo thay.
+- Ngày làm việc theo lịch ở Cấu hình; ngày nghỉ vẫn nhập được.
+- Nhắc 10:00 và 16:00 chỉ hiện trong phần mềm.
+
 ## Đợt 6 – Xuất Excel "Nhật ký sử dụng thiết bị" theo biểu mẫu (31/12/2026)
 
 Không đổi cấu trúc CSDL, không đổi dữ liệu cũ.

@@ -10,7 +10,7 @@ const router = express.Router();
 const ROLES = Object.keys(h.labels.role);
 
 router.get('/users', requirePerm('users.manage'), async (req, res) => {
-  const users = await db.many(`SELECT u.id, u.username, u.full_name, u.email, u.role, u.active, u.last_login_at, u.created_at,
+  const users = await db.many(`SELECT u.id, u.username, u.full_name, u.email, u.role, u.active, u.is_tech_lead, u.is_quality_lead, u.last_login_at, u.created_at,
       (SELECT string_agg(p.name, ', ' ORDER BY p.group_name, p.id) FROM user_test_params x JOIN test_params p ON p.id = x.param_id WHERE x.user_id = u.id AND p.active) AS params
     FROM users u ORDER BY u.active DESC, u.full_name`);
   res.render('users/list', { title: 'Người dùng', users, scope: await getSetting('knv_scope') });
@@ -24,7 +24,8 @@ async function saveParams(t, userId, u) {
   const r = await t.query('SELECT p.name FROM user_test_params x JOIN test_params p ON p.id = x.param_id WHERE x.user_id = $1 AND p.active ORDER BY p.group_name, p.id', [userId]);
   return r.rows.map((x) => x.name).join(', ');
 }
-const paramText = (u, names) => (u.role === 'analyst' ? `; chỉ tiêu: ${names || 'chưa cấp'}` : '');
+const leadText = (u) => [u.is_tech_lead && 'Phụ trách Kỹ thuật', u.is_quality_lead && 'Phụ trách Chất lượng'].filter(Boolean).map((x) => `; ${x}`).join('');
+const paramText = (u, names) => leadText(u) + (u.role === 'analyst' ? `; chỉ tiêu: ${names || 'chưa cấp'}` : '');
 
 router.get('/users/new', requirePerm('users.manage'), async (req, res) => {
   res.render('users/form', { title: 'Thêm người dùng', u: { role: 'analyst', active: true, params: [] }, errors: {}, paramList: await paramOptions() });
@@ -37,6 +38,8 @@ function readUser(body) {
     email: h.str(body.email, 160),
     role: h.oneOf(body.role, ROLES, 'analyst'),
     active: body.active === '1',
+    is_tech_lead: body.is_tech_lead === '1',
+    is_quality_lead: body.is_quality_lead === '1',
     params: [...new Set(h.arr(body.param_ids).map((x) => h.intOrNull(x)).filter(Boolean))],
     password: body.password ? String(body.password) : '',
   };
@@ -61,8 +64,8 @@ router.post('/users', requirePerm('users.manage'), async (req, res) => {
       let names = '';
       const r = await db.tx(async (t) => {
         const x = await t.query(
-        'INSERT INTO users (username, password_hash, full_name, email, role, active) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-        [u.username, hash, u.full_name, u.email, u.role, u.active],
+        'INSERT INTO users (username, password_hash, full_name, email, role, active, is_tech_lead, is_quality_lead) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id',
+        [u.username, hash, u.full_name, u.email, u.role, u.active, u.is_tech_lead, u.is_quality_lead],
         );
         names = await saveParams(t, x.rows[0].id, u);
         return x.rows[0];
@@ -81,7 +84,7 @@ router.post('/users', requirePerm('users.manage'), async (req, res) => {
 
 async function loadUserRow(id) {
   if (!/^\d+$/.test(String(id))) return null;
-  const u = await db.one('SELECT id, username, full_name, email, role, active FROM users WHERE id = $1', [id]);
+  const u = await db.one('SELECT id, username, full_name, email, role, active, is_tech_lead, is_quality_lead FROM users WHERE id = $1', [id]);
   if (u) u.params = (await db.many('SELECT param_id FROM user_test_params WHERE user_id = $1', [u.id])).map((x) => x.param_id);
   return u;
 }
@@ -104,8 +107,8 @@ router.post('/users/:id', requirePerm('users.manage'), async (req, res, next) =>
   if (!Object.keys(errors).length) {
     try {
       const names = await db.tx(async (t) => {
-        await t.query('UPDATE users SET username = $2, full_name = $3, email = $4, role = $5, active = $6 WHERE id = $1',
-          [current.id, u.username, u.full_name, u.email, u.role, u.active]);
+        await t.query('UPDATE users SET username = $2, full_name = $3, email = $4, role = $5, active = $6, is_tech_lead = $7, is_quality_lead = $8 WHERE id = $1',
+          [current.id, u.username, u.full_name, u.email, u.role, u.active, u.is_tech_lead, u.is_quality_lead]);
         return saveParams(t, current.id, u);
       });
       if (u.password) await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [current.id, await bcrypt.hash(u.password, 10)]);
